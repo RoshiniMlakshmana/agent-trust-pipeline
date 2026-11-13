@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-trust-pipeline.invalid/schemas/score.schema.json",
+  "title": "Score",
+  "description": "Gate result, sub-scores and composite grade for one scan. Hard gates come before arithmetic: Blocked and NotRated results never carry a grade.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["gate", "subscores", "composite_grade", "not_evaluated", "rubric_version"],
+  "properties": {
+    "gate": {
+      "enum": ["Blocked", "NotRated", "Passed"]
+    },
+    "subscores": {
+      "description": "Sub-score name -> number 0-100, or \"NotRated\". NotRated never counts as 100.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "number", "minimum": 0, "maximum": 100 },
+          { "const": "NotRated" }
+        ]
+      }
+    },
+    "composite_grade": {
+      "description": "Letter grade from the rated sub-scores only, or null.",
+      "enum": ["A", "B", "C", "D", "F", null]
+    },
+    "not_evaluated": {
+      "description": "Everything that could not be evaluated (scanner crash, timeout, unreadable file, offline check).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["engine", "reason"],
+        "properties": {
+          "engine": { "type": "string", "minLength": 1 },
+          "check": {
+            "description": "Optional: the specific check within the engine, e.g. dependency_check.",
+            "type": "string",
+            "minLength": 1
+          },
+          "file": {
+            "description": "Optional: the file that could not be evaluated.",
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "rubric_version": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "gate": { "enum": ["Blocked", "NotRated"] } },
+        "required": ["gate"]
+      },
+      "then": {
+        "properties": { "composite_grade": { "const": null } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "gate": { "const": "Passed" } },
+        "required": ["gate"]
+      },
+      "then": {
+        "properties": { "composite_grade": { "type": "string" } }
+      }
+    }
+  ]
+}

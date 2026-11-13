@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-trust-pipeline.invalid/schemas/finding.schema.json",
+  "title": "Finding",
+  "description": "One normalised finding row from one scanner. findings.json is an array of these.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "engine",
+    "engine_version",
+    "rule_id",
+    "file",
+    "line",
+    "severity",
+    "message",
+    "taxonomy"
+  ],
+  "properties": {
+    "engine": {
+      "description": "Scanner that produced the finding, e.g. gitleaks, semgrep, skillspector.",
+      "type": "string",
+      "minLength": 1
+    },
+    "engine_version": {
+      "description": "Exact pinned version of the scanner that produced the finding.",
+      "type": "string",
+      "minLength": 1
+    },
+    "rule_id": {
+      "description": "The scanner's own rule or check identifier.",
+      "type": "string",
+      "minLength": 1
+    },
+    "file": {
+      "description": "Path of the file, relative to the scanned root.",
+      "type": "string",
+      "minLength": 1
+    },
+    "line": {
+      "description": "1-based line number, or null when the finding applies to the whole file.",
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "severity": {
+      "description": "Normalised severity.",
+      "enum": ["info", "low", "medium", "high", "critical"]
+    },
+    "message": {
+      "description": "Human-readable description from the scanner.",
+      "type": "string",
+      "minLength": 1
+    },
+    "taxonomy": {
+      "description": "Taxonomy tags such as CWE-798 or OWASP-LLM01. May be empty.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

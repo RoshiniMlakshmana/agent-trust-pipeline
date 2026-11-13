@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-trust-pipeline.invalid/schemas/intake.schema.json",
+  "title": "Intake",
+  "description": "What was received for scanning: per-file hashes, one overall hash, rejected files and the source commit. Every scan is tied to overall_sha256.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["overall_sha256", "source", "files", "rejected_files"],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "relpath": {
+      "description": "Path relative to the submitted root, using forward slashes.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "properties": {
+    "overall_sha256": {
+      "description": "SHA-256 over the sorted (path, file sha256) pairs of all accepted files.",
+      "$ref": "#/$defs/sha256"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "location", "commit"],
+      "properties": {
+        "kind": {
+          "enum": ["local", "git"]
+        },
+        "location": {
+          "description": "Local folder path or git URL that was submitted.",
+          "type": "string",
+          "minLength": 1
+        },
+        "commit": {
+          "description": "Full 40-character git commit SHA; null for a local folder.",
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      },
+      "if": {
+        "properties": { "kind": { "const": "git" } }
+      },
+      "then": {
+        "properties": { "commit": { "type": "string" } }
+      }
+    },
+    "files": {
+      "description": "Accepted files, with their hashes.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256", "size_bytes"],
+        "properties": {
+          "path": { "$ref": "#/$defs/relpath" },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "size_bytes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "rejected_files": {
+      "description": "Files outside the file-type allowlist. They are recorded, never unpacked or scanned.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256", "reason"],
+        "properties": {
+          "path": { "$ref": "#/$defs/relpath" },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}
