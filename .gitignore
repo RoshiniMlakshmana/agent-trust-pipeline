@@ -1,0 +1,27 @@
+# Pipeline outputs
+out/
+
+# Cloned test agents (pinned commits are recorded in targets/TARGETS.md)
+targets/*
+!targets/.gitkeep
+!targets/TARGETS.md
+
+# Decoded malicious fixtures (generated at test time by fixtures/generate_malicious.py)
+fixtures/malicious/*
+!fixtures/malicious/.gitkeep
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

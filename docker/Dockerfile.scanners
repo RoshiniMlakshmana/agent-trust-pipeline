@@ -1,0 +1,179 @@
+# syntax=docker/dockerfile:1
+#
+# Agent Trust Pipeline — Phase 1 scanner image.
+#
+# Every tool is pinned to an exact version, and every download is checked against a
+# SHA-256 taken from the tool's official release checksums (or a hash-locked
+# requirements file). Base images are pinned by digest.
+#
+# Build (from the repo root):
+#   docker build -f docker/Dockerfile.scanners -t agent-trust-scanners:phase1 .
+#
+# Run (scanners always run like this — no network, read-only target, non-root):
+#   docker run --rm --network none --read-only --tmpfs /tmp \
+#     -v "<target>:/target:ro" agent-trust-scanners:phase1 <tool> ...
+#
+# Install methods (looked up from each project's official docs, 2026-11-13):
+#   gitleaks      GitHub release tarball           github.com/gitleaks/gitleaks
+#   osv-scanner   GitHub release binary            github.com/google/osv-scanner
+#   syft / grype  GitHub release tarballs          github.com/anchore/{syft,grype}
+#   aguara        GitHub release tarball           github.com/garagon/aguara
+#   semgrep       pip (PyPI "semgrep")             semgrep.dev/docs
+#   bandit        pip (PyPI "bandit")              bandit.readthedocs.io
+#   skill-scanner pip (PyPI "cisco-ai-skill-scanner") github.com/cisco-ai-defense/skill-scanner
+#   skillspector  NVIDIA GitHub release wheel, deps from upstream uv.lock
+#                 (not on PyPI as NVIDIA's package; the PyPI name "skillspector" is NOT used)
+
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+ARG DEBIAN_IMAGE=debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.8@sha256:5cc1805e2426484abca4ad46ea783bab281fdb225fd82d8ce6d66a81254bac85
+
+# ---------------------------------------------------------------------------
+# Stage 1: download and verify the Go binaries
+# ---------------------------------------------------------------------------
+FROM ${DEBIAN_IMAGE} AS fetch
+
+ARG GITLEAKS_VERSION=8.30.1
+ARG GITLEAKS_SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+ARG OSV_SCANNER_VERSION=2.7.1
+ARG OSV_SCANNER_SHA256=fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+ARG SYFT_VERSION=1.57.1
+ARG SYFT_SHA256=bf52519eb57f675d47c07d43213cb6dff6449f3d6d1147ff6701ed91f44eef0c
+ARG GRYPE_VERSION=0.121.3
+ARG GRYPE_SHA256=e9da18cc1429e786722e32161288103600efffd8e483c90761f90485bd1bec85
+ARG AGUARA_VERSION=0.28.0
+ARG AGUARA_SHA256=f1e40f0ff1acfb0a14afa7b6a15c24fa6d585a5d9feed63896be482b497e98bf
+
+RUN apt-get update \
+ && apt-get install --no-install-recommends -y ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /dl
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+RUN mkdir -p /out/bin \
+ # gitleaks
+ && curl -fsSLo gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+ && echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c - \
+ && tar -xzf gitleaks.tgz -C /out/bin gitleaks \
+ # osv-scanner (plain binary)
+ && curl -fsSLo /out/bin/osv-scanner "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64" \
+ && echo "${OSV_SCANNER_SHA256}  /out/bin/osv-scanner" | sha256sum -c - \
+ # syft
+ && curl -fsSLo syft.tgz "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz" \
+ && echo "${SYFT_SHA256}  syft.tgz" | sha256sum -c - \
+ && tar -xzf syft.tgz -C /out/bin syft \
+ # grype
+ && curl -fsSLo grype.tgz "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz" \
+ && echo "${GRYPE_SHA256}  grype.tgz" | sha256sum -c - \
+ && tar -xzf grype.tgz -C /out/bin grype \
+ # aguara
+ && curl -fsSLo aguara.tgz "https://github.com/garagon/aguara/releases/download/v${AGUARA_VERSION}/aguara_${AGUARA_VERSION}_linux_amd64.tar.gz" \
+ && echo "${AGUARA_SHA256}  aguara.tgz" | sha256sum -c - \
+ && tar -xzf aguara.tgz -C /out/bin aguara \
+ && chmod 0755 /out/bin/*
+
+# Grype needs a vulnerability database. The scan container has no network, so the
+# DB is downloaded here, at build time, and baked into the image. Its build date is
+# recorded so reports can state how fresh it is.
+RUN mkdir -p /out/grype-db \
+ && GRYPE_DB_CACHE_DIR=/out/grype-db /out/bin/grype db update \
+ && GRYPE_DB_CACHE_DIR=/out/grype-db /out/bin/grype db status > /out/grype-db/STATUS.txt \
+ && cat /out/grype-db/STATUS.txt
+
+# ---------------------------------------------------------------------------
+# Stage 2: build one isolated venv per Python tool (they have conflicting deps)
+# ---------------------------------------------------------------------------
+FROM ${UV_IMAGE} AS uv
+FROM ${PYTHON_IMAGE} AS pybuild
+
+COPY --from=uv /uv /usr/local/bin/uv
+RUN apt-get update \
+ && apt-get install --no-install-recommends -y ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+ENV UV_NO_CACHE=1 UV_PYTHON_DOWNLOADS=never UV_COMPILE_BYTECODE=1
+
+COPY docker/locks/ /locks/
+
+# Hash-locked requirements (see docker/locks/README.md for how each was produced):
+#   semgrep / bandit     -> uv pip compile of the exact top-level pin
+#   cisco-skill-scanner  -> same, constrained by Cisco's own release requirements.txt
+#   skillspector         -> uv export of NVIDIA's uv.lock at tag v2.13.4 (deps only)
+RUN for tool in semgrep bandit cisco-skill-scanner skillspector; do \
+      uv venv --python /usr/local/bin/python3 "/opt/venvs/${tool}"; \
+      uv pip install --python "/opt/venvs/${tool}/bin/python" --require-hashes -r "/locks/${tool}.txt"; \
+    done
+
+# SkillSpector itself: NVIDIA's official GitHub release wheel, checked against the
+# digest GitHub publishes for that release asset. Deps are already installed above.
+ARG SKILLSPECTOR_VERSION=2.13.4
+ARG SKILLSPECTOR_WHEEL_SHA256=c5e7f290897c65018013a6e37022fabdd2ba1aeeb4994b65df2de8b0d536bea0
+WORKDIR /build/skillspector
+RUN whl="skillspector-${SKILLSPECTOR_VERSION}-py3-none-any.whl" \
+ && curl -fsSLo "${whl}" "https://github.com/NVIDIA/SkillSpector/releases/download/v${SKILLSPECTOR_VERSION}/${whl}" \
+ && echo "${SKILLSPECTOR_WHEEL_SHA256}  ${whl}" | sha256sum -c - \
+ && uv pip install --python /opt/venvs/skillspector/bin/python --no-deps "./${whl}"
+
+# ---------------------------------------------------------------------------
+# Stage 3: runtime image
+# ---------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE}
+
+LABEL org.opencontainers.image.title="agent-trust-scanners" \
+      org.opencontainers.image.description="Phase 1 static scanners for the Agent Trust Pipeline (no network at scan time)"
+
+COPY --from=fetch /out/bin/ /usr/local/bin/
+COPY --from=fetch /out/grype-db/ /opt/grype-db/
+COPY --from=pybuild /opt/venvs/ /opt/venvs/
+
+# Expose each venv's entry point on PATH without mixing the venvs.
+RUN ln -s /opt/venvs/semgrep/bin/semgrep              /usr/local/bin/semgrep \
+ && ln -s /opt/venvs/bandit/bin/bandit                /usr/local/bin/bandit \
+ && ln -s /opt/venvs/cisco-skill-scanner/bin/skill-scanner /usr/local/bin/skill-scanner \
+ && ln -s /opt/venvs/skillspector/bin/skillspector    /usr/local/bin/skillspector
+
+COPY scripts/check_tools.sh /usr/local/bin/check_tools.sh
+RUN chmod 0755 /usr/local/bin/check_tools.sh
+
+# Pinned versions, readable at runtime (check_tools.sh compares against these).
+ENV ATP_PIN_GITLEAKS=8.30.1 \
+    ATP_PIN_OSV_SCANNER=2.7.1 \
+    ATP_PIN_SYFT=1.57.1 \
+    ATP_PIN_GRYPE=0.121.3 \
+    ATP_PIN_AGUARA=0.28.0 \
+    ATP_PIN_SEMGREP=1.185.0 \
+    ATP_PIN_BANDIT=1.9.4 \
+    ATP_PIN_SKILL_SCANNER=2.3.2 \
+    ATP_PIN_SKILLSPECTOR=2.13.4
+
+# Turn off every update check, telemetry and tracing path we know of.
+# (The container also runs with --network none; these keep the tools quiet and
+# stop them failing or slowing down while trying to reach the internet.)
+# Semgrep always writes a settings file and a log; with a read-only root filesystem
+# they must go to the /tmp tmpfs (run with --read-only --tmpfs /tmp).
+ENV SEMGREP_SEND_METRICS=off \
+    SEMGREP_ENABLE_VERSION_CHECK=0 \
+    SEMGREP_SETTINGS_FILE=/tmp/semgrep/settings.yml \
+    SEMGREP_LOG_FILE=/tmp/semgrep/semgrep.log \
+    AGUARA_NO_UPDATE_CHECK=1 \
+    SYFT_CHECK_FOR_APP_UPDATE=false \
+    GRYPE_CHECK_FOR_APP_UPDATE=false \
+    GRYPE_DB_CACHE_DIR=/opt/grype-db \
+    GRYPE_DB_AUTO_UPDATE=false \
+    GRYPE_DB_VALIDATE_AGE=false \
+    LANGCHAIN_TRACING_V2=false \
+    LANGSMITH_TRACING=false \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_INPUT=1
+
+# Non-root user. Scanners never need root.
+RUN groupadd --gid 10001 scanner \
+ && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin scanner \
+ && mkdir -p /target \
+ && chown -R scanner:scanner /opt/grype-db
+USER 10001:10001
+WORKDIR /home/scanner
+
+CMD ["check_tools.sh"]

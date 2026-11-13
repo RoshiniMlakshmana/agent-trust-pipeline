@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-trust-pipeline"
+version = "0.1.0"
+description = "Phase 1 static trust-scoring pipeline for AI agents, agent skills and MCP servers."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "jsonschema>=4.21",
+    "pyyaml>=6.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools]
+packages = ["intake", "scanners", "scoring", "report"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Never collect anything from submitted code or fixtures.
+norecursedirs = ["targets", "fixtures", "out", ".venv", "docker"]

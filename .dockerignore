@@ -1,0 +1,5 @@
+# Build context needs only docker/ and scripts/. Never send targets or fixtures.
+*
+!docker/
+!scripts/
+docker/locks/Dockerfile.lockgen
