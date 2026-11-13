@@ -48,6 +48,10 @@ docker build -f docker/Dockerfile.scanners -t agent-trust-scanners:phase1 .
 docker run --rm --network none --read-only --tmpfs /tmp agent-trust-scanners:phase1 check_tools.sh
 ```
 
+**Rebuild the image regularly (at least weekly).** Grype's vulnerability database is
+baked in at build time because scans have no network, so it gets older until the next
+build. Every report shows the DB build date from `grype db status`.
+
 `check_tools.sh` prints each tool's version, fails if it differs from the pin, confirms
 the container runs as a non-root user, and confirms there is no network (only `lo`,
 no DNS, no outbound TCP). Run it **without** `--network none` and the network checks

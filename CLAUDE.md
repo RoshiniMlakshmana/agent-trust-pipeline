@@ -47,6 +47,19 @@ a tool that needs a paid account, or one that uploads scanned code to a vendor
 6. **Never write "safe", "secure" or "approved" in reports.** Use:
    "No blocking issues found by tools X, Y, Z on hash H at date D."
 
+## Known constraints
+
+1. **SkillSpector's dependency check needs OSV.dev.** Offline (`--network none`) it falls
+   back to a small built-in list. The SkillSpector adapter must record its dependency
+   check as "not evaluated" (offline), while still reporting its other findings.
+2. **Grype's vulnerability DB is baked into the image** at build time. Every report must
+   show the DB build date (from `grype db status`), and the README must say to rebuild
+   the image regularly.
+3. **All scanner containers run with `--network none --read-only --tmpfs /tmp`** and the
+   non-root user (`scanner`, uid 10001).
+4. **Never install the PyPI package `skillspector`;** it is not NVIDIA's. SkillSpector is
+   installed only from NVIDIA's GitHub release wheel (see `docker/Dockerfile.scanners`).
+
 ## Malicious test fixtures — important
 
 `fixtures/malicious/` contains prompt-injection payloads designed to hijack AI agents,
