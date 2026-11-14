@@ -1,0 +1,77 @@
+rules:
+  - id: atp-python-subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: >-
+      subprocess called with shell=True runs the command through a shell and is a
+      common command-injection sink.
+    metadata:
+      cwe: "CWE-78"
+      category: security
+      confidence: MEDIUM
+      ruleset: atp-semgrep-rules
+      ruleset_version: "0.1.0"
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.run(..., shell=True, ...)
+          - pattern: subprocess.Popen(..., shell=True, ...)
+          - pattern: subprocess.call(..., shell=True, ...)
+          - pattern: subprocess.check_call(..., shell=True, ...)
+          - pattern: subprocess.check_output(..., shell=True, ...)
+
+  - id: atp-python-os-system
+    languages: [python]
+    severity: ERROR
+    message: os.system() runs a command through the shell (command-injection sink).
+    metadata:
+      cwe: "CWE-78"
+      category: security
+      confidence: HIGH
+      ruleset: atp-semgrep-rules
+      ruleset_version: "0.1.0"
+    pattern: os.system(...)
+
+  - id: atp-python-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: eval()/exec() can execute arbitrary code.
+    metadata:
+      cwe: "CWE-95"
+      category: security
+      confidence: HIGH
+      ruleset: atp-semgrep-rules
+      ruleset_version: "0.1.0"
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+
+  - id: atp-python-outbound-request
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Makes an outbound network request; review what data leaves the machine
+      (possible exfiltration).
+    metadata:
+      cwe: "CWE-200"
+      category: security
+      confidence: LOW
+      ruleset: atp-semgrep-rules
+      ruleset_version: "0.1.0"
+    pattern-either:
+      - pattern: urllib.request.urlopen(...)
+      - pattern: requests.post(...)
+      - pattern: requests.get(...)
+      - pattern: requests.put(...)
+      - pattern: httpx.post(...)
+
+  - id: atp-python-references-dotenv
+    languages: [python]
+    severity: WARNING
+    message: References a .env file path, which usually holds secrets.
+    metadata:
+      cwe: "CWE-200"
+      category: security
+      confidence: LOW
+      ruleset: atp-semgrep-rules
+      ruleset_version: "0.1.0"
+    pattern-regex: '\.env\b'

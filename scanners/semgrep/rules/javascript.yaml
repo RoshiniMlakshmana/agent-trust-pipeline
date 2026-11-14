@@ -1,0 +1,30 @@
+rules:
+  - id: atp-js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: eval() can execute arbitrary code.
+    metadata:
+      cwe: "CWE-95"
+      category: security
+      confidence: HIGH
+      ruleset: atp-semgrep-rules
+      ruleset_version: "0.1.0"
+    pattern: eval(...)
+
+  - id: atp-js-child-process-exec
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      child_process.exec runs a command through the shell (command-injection sink);
+      prefer execFile with an argument array.
+    metadata:
+      cwe: "CWE-78"
+      category: security
+      confidence: MEDIUM
+      ruleset: atp-semgrep-rules
+      ruleset_version: "0.1.0"
+    pattern-either:
+      - pattern: require('child_process').exec(...)
+      - pattern: require("child_process").exec(...)
+      - pattern: child_process.exec(...)
+      - pattern: cp.exec(...)

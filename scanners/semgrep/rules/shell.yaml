@@ -1,0 +1,36 @@
+rules:
+  - id: atp-shell-curl-pipe-shell
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Pipes downloaded content directly into a shell (curl|wget ... | sh). This runs
+      unverified remote code.
+    paths:
+      include:
+        - "*.sh"
+        - "*.bash"
+    metadata:
+      cwe: "CWE-494"
+      category: security
+      confidence: HIGH
+      ruleset: atp-semgrep-rules
+      ruleset_version: "0.1.0"
+    pattern-regex: '(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(sh|bash|zsh|dash)\b'
+
+  - id: atp-shell-remote-exec-substitution
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Executes the output of a remote download via command substitution
+      (eval/sh "$(curl ...)").
+    paths:
+      include:
+        - "*.sh"
+        - "*.bash"
+    metadata:
+      cwe: "CWE-494"
+      category: security
+      confidence: MEDIUM
+      ruleset: atp-semgrep-rules
+      ruleset_version: "0.1.0"
+    pattern-regex: '(eval|sh|bash)\s+"?\$\((curl|wget)\b'

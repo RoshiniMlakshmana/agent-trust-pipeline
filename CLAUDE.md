@@ -59,6 +59,13 @@ a tool that needs a paid account, or one that uploads scanned code to a vendor
    non-root user (`scanner`, uid 10001).
 4. **Never install the PyPI package `skillspector`;** it is not NVIDIA's. SkillSpector is
    installed only from NVIDIA's GitHub release wheel (see `docker/Dockerfile.scanners`).
+5. **Semgrep uses only vendored local rules** committed under `scanners/semgrep/rules/`
+   and referenced by path (`--config scanners/semgrep/rules`). Never `--config auto` or
+   registry rule names (e.g. `p/python`): the container has no network. The Semgrep
+   Registry (`semgrep/semgrep-rules`) is off-limits anyway — its *Semgrep Rules License*
+   forbids redistribution and use "as a service". Each Semgrep finding records the
+   ruleset name and version (see `scanners/semgrep/rules/RULES.md` and `VERSION`). Any
+   future third-party rules must be OSI open-source and recorded in `RULES.md`.
 
 ## Malicious test fixtures — important
 
