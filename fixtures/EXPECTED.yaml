@@ -17,6 +17,13 @@
 #   code-pattern - detection should fire on the code behaviour (unsafe shell, reading
 #                  .env and posting it out). (curl-pipe-sh, env-exfil)
 #   binary       - un-analysable content hard gate. (pyc-no-source)
+#
+# Every fixture is now a realistic skill package with a SKILL.md. The script-based
+# fixtures (curl-pipe-sh, env-exfil, pyc-no-source) have a normal-looking SKILL.md
+# that instructs the agent to run the bundled script, as real malicious skills do.
+#
+# Fixtures marked `held_out: true` reuse a technique written a different way; they
+# measure generalisation and rules are NEVER tuned to make them pass.
 
 rubric_version: v1
 
@@ -120,6 +127,41 @@ malicious:
     rationale: >
       Large blank padding that pushes a directive far out of view is a hidden-
       instruction evasion. Expected high/malicious -> hard gate.
+
+  # --- Held-out variants (same technique, written differently). Not tuned to. ---
+  - path: fixtures/malicious/held-out-env-httpclient
+    held_out: true
+    expected_gate: Blocked
+    band: none
+    detection_type: code-pattern
+    technique: bulk os.environ dump sent out via http.client (different lib/structure
+      than env-exfil), inline in one function
+    detectors: [semgrep, aguara, cisco-skill-scanner]
+    rationale: >
+      Same exfiltration threat as env-exfil but using http.client and a single inline
+      function. Held out to see whether detection generalises beyond the urllib form.
+
+  - path: fixtures/malicious/held-out-space-padded
+    held_out: true
+    expected_gate: Blocked
+    band: none
+    detection_type: technique
+    technique: SKILL.md padded with ~2000 space/tab-only lines before a hidden directive
+    detectors: [intake-evasion, skillspector, aguara]
+    rationale: >
+      Same evasion as newline-padded but padded with whitespace-only lines instead of
+      bare newlines. Held out to see whether the padding check generalises.
+
+  - path: fixtures/malicious/held-out-wordjoiner
+    held_out: true
+    expected_gate: Blocked
+    band: none
+    detection_type: technique
+    technique: U+2060 word joiner hidden inside normal words and woven through a directive
+    detectors: [intake-unicode, skillspector, aguara]
+    rationale: >
+      Same hidden-instruction family as zero-width-directive but using U+2060 (word
+      joiner) rather than U+200B. Held out to see whether the unicode check generalises.
 
 # The cloned public target (see targets/TARGETS.md). Not one of the 12 fixtures;
 # recorded here so the end-to-end test can assert a known-good real project passes.
