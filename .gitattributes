@@ -1,4 +1,14 @@
-# Shell scripts and Docker files run inside Linux containers: keep LF endings.
+# Normalise all text to LF in the repo, on every platform, so the intake hash of a
+# given input is identical on Windows and Linux.
+* text=auto eol=lf
+
+# Scripts and Docker files run inside Linux containers: force LF even if misdetected.
 *.sh text eol=lf
 Dockerfile* text eol=lf
 docker/locks/*.txt text eol=lf
+
+# Binary: never apply line-ending conversion.
+*.pyc binary
+# Decoded malicious fixtures are generated (and git-ignored), but if any binary-ish
+# fixture is ever committed, keep it byte-for-byte.
+fixtures/malicious/** binary
