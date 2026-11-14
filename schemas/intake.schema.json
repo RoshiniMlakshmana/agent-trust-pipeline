@@ -19,7 +19,7 @@
   },
   "properties": {
     "overall_sha256": {
-      "description": "SHA-256 over the sorted (path, file sha256) pairs of all accepted files.",
+      "description": "SHA-256 over the sorted (path, file sha256) pairs of all received files (accepted and rejected). Adding or changing any file, accepted or not, changes this hash.",
       "$ref": "#/$defs/sha256"
     },
     "source": {
@@ -58,7 +58,21 @@
         "properties": {
           "path": { "$ref": "#/$defs/relpath" },
           "sha256": { "$ref": "#/$defs/sha256" },
-          "size_bytes": { "type": "integer", "minimum": 0 }
+          "size_bytes": { "type": "integer", "minimum": 0 },
+          "unicode_flags": {
+            "description": "Hidden/obfuscating Unicode found in the file. Present only when something was found; the file is still accepted and scanned, but flagged.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["category", "count"],
+              "properties": {
+                "category": { "enum": ["zero_width", "bidirectional"] },
+                "count": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
         }
       }
     },

@@ -1,0 +1,18 @@
+# syntax=docker/dockerfile:1
+# Test runner image: pinned Python + git (intake clones at a commit) + pinned test deps.
+# Used by scripts/run_tests.sh on machines without a local Python. Not a scanner image.
+FROM python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+
+RUN apt-get update \
+ && apt-get install --no-install-recommends -y git \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir --root-user-action=ignore \
+      pytest==9.2.0 jsonschema==4.26.0 pyyaml==6.0.3
+
+# A deterministic git identity so test clones/commits don't depend on host config.
+ENV GIT_AUTHOR_NAME=atp GIT_AUTHOR_EMAIL=atp@example.invalid \
+    GIT_COMMITTER_NAME=atp GIT_COMMITTER_EMAIL=atp@example.invalid \
+    GIT_CONFIG_NOSYSTEM=1
+
+WORKDIR /repo
