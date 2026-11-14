@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .allowlist import looks_binary, reject_reason_for_extension
+from .evasion import is_instruction_file, scan_evasion
 from .fetch import Source, clone_git, copy_local, is_git_url
 from .hashing import overall_hash, sha256_bytes
 from .unicodeflags import scan_unicode
@@ -72,9 +73,14 @@ def _classify_file(rel: str, abs_path: Path, is_symlink: bool):
 
     entry = {"path": rel, "sha256": file_hash, "size_bytes": len(data)}
     if len(data) <= _MAX_TEXT_BYTES:
-        flags = scan_unicode(data.decode("utf-8"))
+        text = data.decode("utf-8")
+        flags = scan_unicode(text)
         if flags:
             entry["unicode_flags"] = flags
+        if is_instruction_file(rel):
+            evasion = scan_evasion(text)
+            if evasion:
+                entry["evasion_flags"] = evasion
     return entry, None, file_hash
 
 

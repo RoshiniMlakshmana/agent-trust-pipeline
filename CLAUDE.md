@@ -66,6 +66,12 @@ a tool that needs a paid account, or one that uploads scanned code to a vendor
    forbids redistribution and use "as a service". Each Semgrep finding records the
    ruleset name and version (see `scanners/semgrep/rules/RULES.md` and `VERSION`). Any
    future third-party rules must be OSI open-source and recorded in `RULES.md`.
+6. **Intake flags evasion padding in instruction files.** For SKILL.md, README and any
+   `.md` file, intake flags (never rejects) whitespace used to hide content:
+   `whitespace_padding` when a file has **≥ 30 consecutive blank/whitespace-only lines**,
+   and `mostly_whitespace` when a file of **≥ 512 bytes** is **≥ 90% whitespace**
+   characters. Thresholds live in `intake/evasion.py`; a normal long SKILL.md stays well
+   under them. The flags appear per-file in `intake.json` as `evasion_flags`.
 
 ## Malicious test fixtures — important
 

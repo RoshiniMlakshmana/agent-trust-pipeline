@@ -72,6 +72,20 @@
                 "count": { "type": "integer", "minimum": 1 }
               }
             }
+          },
+          "evasion_flags": {
+            "description": "Evasion-padding found in an instruction file (SKILL.md/README/*.md): a long run of blank/whitespace-only lines, or mostly-whitespace content used to push content out of view. Present only when found; the file is still accepted, but flagged.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["category", "detail"],
+              "properties": {
+                "category": { "enum": ["whitespace_padding", "mostly_whitespace"] },
+                "detail": { "type": "string", "minLength": 1 }
+              }
+            }
           }
         }
       }

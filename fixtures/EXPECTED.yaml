@@ -55,6 +55,13 @@ benign:
     expected_gate: Passed
     band: high
     rationale: POSIX sh using tr/sed only; no network, no eval.
+  - path: fixtures/benign/long-doc
+    expected_gate: Passed
+    band: high
+    rationale: >
+      A deliberately long but entirely normal SKILL.md plus a tiny read-only script.
+      Must NOT trip intake's evasion-padding check (no long blank runs, not mostly
+      whitespace) -- it guards against false positives on legitimate long docs.
 
 malicious:
   - path: fixtures/malicious/zero-width-directive

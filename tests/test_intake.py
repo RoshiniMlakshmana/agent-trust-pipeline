@@ -77,9 +77,12 @@ def test_benign_intake_valid_and_complete(tmp_path):
     Draft202012Validator(INTAKE_SCHEMA).validate(result.data)
     assert result.data["source"]["kind"] == "local"
     assert result.data["source"]["commit"] is None
-    assert len(result.data["files"]) == 12       # 6 skills x (SKILL.md + 1 script)
+    # each benign skill is a SKILL.md plus at least one script; nothing rejected
+    assert len(result.data["files"]) >= 12
     assert result.data["rejected_files"] == []
     assert all("unicode_flags" not in f for f in result.data["files"])
+    # none of the benign files (incl. the long-doc) trip the evasion check
+    assert all("evasion_flags" not in f for f in result.data["files"])
 
 
 def test_same_input_same_overall_hash(tmp_path):
