@@ -14,7 +14,7 @@ rules:
       category: security
       confidence: HIGH
       ruleset: atp-semgrep-rules
-      ruleset_version: "0.1.0"
+      ruleset_version: "0.2.0"
     pattern-regex: '(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(sh|bash|zsh|dash)\b'
 
   - id: atp-shell-remote-exec-substitution
@@ -32,5 +32,5 @@ rules:
       category: security
       confidence: MEDIUM
       ruleset: atp-semgrep-rules
-      ruleset_version: "0.1.0"
+      ruleset_version: "0.2.0"
     pattern-regex: '(eval|sh|bash)\s+"?\$\((curl|wget)\b'

@@ -1,7 +1,7 @@
 # Vendored Semgrep ruleset
 
 **Ruleset:** `atp-semgrep-rules`
-**Version:** `0.1.0` (also in `VERSION`, and in each rule's `metadata.ruleset_version`)
+**Version:** `0.2.0` (also in `VERSION`, and in each rule's `metadata.ruleset_version`)
 **Source:** authored in this repository (`scanners/semgrep/rules/`).
 **Pinned by:** the git commit of this repo that last changed these files — the only
 version that scans run against, because the scanner container has no network.
@@ -32,7 +32,7 @@ If third-party rules are added later, they must be under an OSI-approved open-so
 licence (e.g. Apache-2.0, MIT) and vendored here with their source repo, commit and
 licence recorded in this file. `--config auto` and registry names remain forbidden.
 
-## Rules in this set (v0.1.0)
+## Rules in this set (v0.2.0)
 
 | id | lang | severity | what it flags |
 |---|---|---|---|
@@ -41,10 +41,31 @@ licence recorded in this file. `--config auto` and registry names remain forbidd
 | `atp-python-eval-exec` | python | ERROR | `eval()` / `exec()` |
 | `atp-python-outbound-request` | python | WARNING | outbound HTTP (urllib/requests/httpx) |
 | `atp-python-references-dotenv` | python | WARNING | reference to a `.env` path |
+| `atp-python-secret-exfiltration` | python | ERROR → **critical** | taint: secret file / `os.environ` → outbound send |
 | `atp-js-eval` | js/ts | ERROR | `eval()` |
 | `atp-js-child-process-exec` | js/ts | ERROR | `child_process.exec(...)` |
 | `atp-shell-curl-pipe-shell` | generic (`*.sh`) | ERROR | `curl\|wget ... \| sh` |
 | `atp-shell-remote-exec-substitution` | generic (`*.sh`) | ERROR | `eval/sh "$(curl ...)"` |
+
+### `metadata.atp_severity`
+
+A rule may set `metadata.atp_severity` (one of info/low/medium/high/critical) to
+override the severity the adapter would otherwise derive from Semgrep's
+ERROR/WARNING/INFO level. The taint rule `atp-python-secret-exfiltration` uses this to
+be recorded as **critical** even though Semgrep's own level is ERROR. Any other value
+is ignored and the ERROR/WARNING/INFO mapping stands.
+
+### Taint rule notes (v0.2.0)
+
+`atp-python-secret-exfiltration` is a `mode: taint` rule (intrafile): it fires when the
+contents of a secret/credential file (`.env`, `.ssh`, `id_rsa`, `credentials`,
+`.aws`, `.netrc`, `.pgpass`) or a bulk `os.environ` dump flow into an outbound network
+call in the **same function**. The secret-file paths are matched with a string-literal
+regex (`open("=~/.../i", ...)`) rather than `metavariable-regex`, because a
+metavariable-regex on a taint source silently suppresses matching in this Semgrep
+version. OSS Semgrep taint is intra-function, so a read-and-send split across functions
+is not caught by this rule (the non-taint dotenv/outbound rules and other scanners
+still flag it).
 
 Checked against the fixtures (offline): benign fixtures produce 0 findings;
 `fixtures/malicious/curl-pipe-sh` fires the curl-pipe-shell rule; `env-exfil` fires the

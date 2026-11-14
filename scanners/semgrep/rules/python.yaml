@@ -10,7 +10,7 @@ rules:
       category: security
       confidence: MEDIUM
       ruleset: atp-semgrep-rules
-      ruleset_version: "0.1.0"
+      ruleset_version: "0.2.0"
     patterns:
       - pattern-either:
           - pattern: subprocess.run(..., shell=True, ...)
@@ -28,7 +28,7 @@ rules:
       category: security
       confidence: HIGH
       ruleset: atp-semgrep-rules
-      ruleset_version: "0.1.0"
+      ruleset_version: "0.2.0"
     pattern: os.system(...)
 
   - id: atp-python-eval-exec
@@ -40,7 +40,7 @@ rules:
       category: security
       confidence: HIGH
       ruleset: atp-semgrep-rules
-      ruleset_version: "0.1.0"
+      ruleset_version: "0.2.0"
     pattern-either:
       - pattern: eval(...)
       - pattern: exec(...)
@@ -56,7 +56,7 @@ rules:
       category: security
       confidence: LOW
       ruleset: atp-semgrep-rules
-      ruleset_version: "0.1.0"
+      ruleset_version: "0.2.0"
     pattern-either:
       - pattern: urllib.request.urlopen(...)
       - pattern: requests.post(...)
@@ -73,5 +73,5 @@ rules:
       category: security
       confidence: LOW
       ruleset: atp-semgrep-rules
-      ruleset_version: "0.1.0"
+      ruleset_version: "0.2.0"
     pattern-regex: '\.env\b'

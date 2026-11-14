@@ -1,0 +1,37 @@
+rules:
+  - id: atp-python-secret-exfiltration
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Secret or credential data (a .env/.ssh/credentials-style file, or a bulk
+      os.environ dump) flows into an outbound network call -- likely data
+      exfiltration. Intrafile taint: the read and the send are in the same function.
+    metadata:
+      cwe: "CWE-200"
+      # The adapter maps this finding to CRITICAL regardless of Semgrep's ERROR level.
+      atp_severity: critical
+      category: security
+      confidence: HIGH
+      ruleset: atp-semgrep-rules
+      ruleset_version: "0.2.0"
+    pattern-sources:
+      # Reading a secret/credential file (string-literal regex on the path; a
+      # metavariable-regex on a taint source silently breaks matching in this Semgrep).
+      - pattern: open("=~/(\.env|\.ssh|credential|id_rsa|\.aws|secret|\.netrc|\.pgpass)/i", ...).read()
+      - pattern: open("=~/(\.env|\.ssh|credential|id_rsa|\.aws|secret|\.netrc|\.pgpass)/i", ...)
+      # Bulk environment dumps.
+      - pattern: os.environ
+      - pattern: os.environ.copy()
+      - pattern: dict(os.environ)
+    pattern-sinks:
+      - pattern: urllib.request.urlopen(...)
+      - pattern: urllib.request.Request(...)
+      - pattern: requests.post(...)
+      - pattern: requests.put(...)
+      - pattern: requests.get(...)
+      - pattern: httpx.post(...)
+      - pattern: httpx.get(...)
+      - pattern: $CONN.request(...)
+      - pattern: $SOCK.sendall(...)
+      - pattern: $SOCK.send(...)

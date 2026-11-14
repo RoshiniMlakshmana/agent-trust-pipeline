@@ -16,7 +16,7 @@ from scanners.runner import ScanResult, ToolError, ToolRun, ToolTimeout
 REPO = Path(__file__).resolve().parent.parent
 GOLDEN = REPO / "tests" / "golden"
 FINDING_SCHEMA = json.loads((REPO / "schemas" / "finding.schema.json").read_text(encoding="utf-8"))
-RULESET = "atp-semgrep-rules 0.1.0"
+RULESET = "atp-semgrep-rules 0.2.0"
 
 
 def _v():
@@ -74,6 +74,43 @@ def test_semgrep_taxonomy_from_metadata_cwe():
     findings = semgrep_adapter.normalize_findings(_load("semgrep/with-findings.json"), "1.185.0", RULESET)
     os_sys = next(f for f in findings if f["rule_id"] == "atp-python-os-system")
     assert os_sys["taxonomy"] == ["CWE-78"]
+
+
+def test_semgrep_atp_severity_metadata_overrides_to_critical():
+    # The taint rule is ERROR in Semgrep but marked atp_severity: critical.
+    doc = {"results": [{
+        "check_id": "rules.atp-python-secret-exfiltration", "path": "/target/x.py",
+        "start": {"line": 9},
+        "extra": {"severity": "ERROR", "message": "exfil",
+                  "metadata": {"cwe": "CWE-200", "atp_severity": "critical"}},
+    }], "version": "1.185.0"}
+    f = semgrep_adapter.normalize_findings(doc, "1.185.0", RULESET)[0]
+    assert f["severity"] == "critical"       # honoured, not the ERROR->high default
+    assert f["taxonomy"] == ["CWE-200"]
+    _v().validate(f)
+
+
+def test_semgrep_taint_rule_on_env_exfil_golden_is_critical():
+    # Real golden: the taint rule fires on the env-exfil fixture and is recorded critical.
+    raw = _load("semgrep/env-exfil.json")
+    findings = semgrep_adapter.normalize_findings(raw, "1.185.0", "atp-semgrep-rules 0.2.0")
+    taint = [f for f in findings if f["rule_id"] == "atp-python-secret-exfiltration"]
+    assert taint, "taint rule should fire on env-exfil"
+    for f in taint:
+        _v().validate(f)
+        assert f["severity"] == "critical"
+        assert f["taxonomy"] == ["CWE-200"]
+        assert f["ruleset_version"] == "atp-semgrep-rules 0.2.0"
+
+
+def test_semgrep_atp_severity_invalid_falls_back_to_default_mapping():
+    doc = {"results": [{
+        "check_id": "rules.x", "path": "/target/x.py", "start": {"line": 1},
+        "extra": {"severity": "WARNING", "message": "m",
+                  "metadata": {"atp_severity": "banana"}},
+    }], "version": "1.185.0"}
+    f = semgrep_adapter.normalize_findings(doc, "1.185.0", RULESET)[0]
+    assert f["severity"] == "medium"         # WARNING -> medium, ignoring bad override
 
 
 def test_semgrep_ruleset_version_read_from_file():

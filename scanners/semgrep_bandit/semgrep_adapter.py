@@ -27,6 +27,7 @@ RULES_DIR = Path(__file__).resolve().parent.parent / "semgrep" / "rules"
 RULES_MOUNT = "/rules"
 
 _SEVERITY = {"ERROR": "high", "WARNING": "medium", "INFO": "low"}
+_NORMALISED = {"info", "low", "medium", "high", "critical"}
 
 
 def read_ruleset_version(rules_dir: Path = RULES_DIR) -> str:
@@ -65,7 +66,14 @@ def normalize_findings(raw: dict, engine_version: str, ruleset_version: str,
     for res in raw.get("results", []):
         extra = res.get("extra", {}) or {}
         metadata = extra.get("metadata", {}) or {}
-        severity = _SEVERITY.get(str(extra.get("severity", "")).upper(), "low")
+        # A rule may override the normalised severity via metadata.atp_severity
+        # (e.g. the taint rule is ERROR in Semgrep but marked critical here). Only an
+        # explicit, valid value wins; anything else falls back to the ERROR/WARNING/INFO map.
+        override = str(metadata.get("atp_severity", "")).lower()
+        if override in _NORMALISED:
+            severity = override
+        else:
+            severity = _SEVERITY.get(str(extra.get("severity", "")).upper(), "low")
         start = res.get("start", {}) or {}
         line = start.get("line")
         line = line if isinstance(line, int) and line >= 1 else None
