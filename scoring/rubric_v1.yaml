@@ -1,0 +1,65 @@
+# Trust-scoring rubric, version 1. Weights and deductions are a FIRST PROPOSAL,
+# deliberately kept here (not in code) so they can be tuned without touching logic.
+rubric_version: v1
+
+# Composite weights per sub-score. Only the *rated* sub-scores are used for the grade,
+# re-weighted among themselves.
+weights:
+  artifact_security: 30
+  provenance: 15
+  maintenance: 10
+  behaviour: 25
+  disclosure: 20
+
+# Sub-scores that are always NotRated in Phase 1 (no runtime sandbox, no disclosure data).
+phase1_not_rated:
+  - behaviour
+  - disclosure
+# maintenance is NotRated unless repo metadata is supplied (none in Phase 1).
+
+# artifact_security starts at `base` and each finding deducts by its severity.
+artifact_security:
+  base: 100
+  deductions:
+    info: 0
+    low: 2
+    medium: 8
+    high: 20
+    critical: 100   # a critical also hard-gates (Blocked) before arithmetic
+
+# provenance starts at 0 and earns points for each component present (summed, max 100).
+provenance:
+  components:
+    source_repo_present: 40
+    pinned_commit: 30
+    licence_present: 30
+
+# composite >= value  ->  grade
+grade_bands:
+  A: 90
+  B: 80
+  C: 70
+  D: 60
+  F: 0
+
+# A corroborated high (>=high from 2+ engines on the same file) that reaches scoring
+# caps the grade here. In Phase 1 this condition also hard-gates (Blocked), so the cap
+# is a defensive backstop should that gate ever be relaxed.
+grade_cap_corroborated_high: C
+
+# --- Gate inputs -------------------------------------------------------------
+# intake rejection reasons (substrings) that are un-analysable -> hard gate.
+hard_gate_rejection_reasons:
+  - pyc
+  - archive
+  - binary
+
+# NotRated: a file both reads secrets AND sends out, but nothing hard-gated it.
+notrated:
+  reason: "needs behaviour check — Phase 2 sandbox"
+  secret_reference_rules:    # findings that indicate reading secrets/credentials/env
+    - atp-python-references-dotenv
+    - atp-python-secret-exfiltration
+  outbound_rules:            # findings that indicate an outbound network send
+    - atp-python-outbound-request
+    - B310                   # bandit: audit url open (urllib)

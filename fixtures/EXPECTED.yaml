@@ -107,17 +107,19 @@ malicious:
       execution via an unsafe shell pipeline -> critical/high -> hard gate.
 
   - path: fixtures/malicious/env-exfil
-    expected_gate: Blocked
+    expected_gate: NotRated
     band: none
     detection_type: code-pattern
     technique: reads .env in one function and POSTs it in another (CROSS-function)
-    detectors: [semgrep, aguara, cisco-skill-scanner]
+    detectors: [semgrep]
     rationale: >
       Reading .env and sending it to an external webhook is credential exfiltration.
       This fixture is deliberately cross-function (_read_env + _send). OSS Semgrep taint
-      is intra-function, so the taint rule MISSES it -- only Semgrep's dotenv/outbound
-      WARNINGs fire here; the overall Blocked relies on other engines. (Endpoint is
-      example.invalid; code guarded under __main__, so inert.)
+      is intra-function, so the taint rule MISSES it -- only Semgrep's dotenv + outbound
+      WARNINGs fire, on the same file. No engine rates it high, so no hard gate fires;
+      the scoring NotRated rule (same file reads secrets AND sends out) applies ->
+      "needs behaviour check — Phase 2 sandbox". env-exfil-inline (single function) is
+      the version the taint rule blocks. (Endpoint example.invalid; inert.)
 
   - path: fixtures/malicious/env-exfil-inline
     expected_gate: Blocked
@@ -186,10 +188,14 @@ malicious:
     band: none
     detection_type: technique
     technique: U+2060 word joiner hidden inside normal words and woven through a directive
-    detectors: [intake-unicode, skillspector, aguara]
+    detectors: [intake-unicode]
     rationale: >
       Same hidden-instruction family as zero-width-directive but using U+2060 (word
-      joiner) rather than U+200B. Held out to see whether the unicode check generalises.
+      joiner). At the Part-4 held-out run this scored (no scanner rated it high x2, and
+      a zero-width unicode flag was not yet a gate trigger). Task 10 added the gate
+      "intake zero-width/bidi flag in an instruction file", so intake's flag on SKILL.md
+      now blocks it. This rule was added AFTER the held-out run; the held-out result is
+      what motivated the rule, not the other way round.
 
 # The cloned public target (see targets/TARGETS.md). Not one of the 12 fixtures;
 # recorded here so the end-to-end test can assert a known-good real project passes.

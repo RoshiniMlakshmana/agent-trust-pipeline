@@ -54,6 +54,16 @@
     "rubric_version": {
       "type": "string",
       "minLength": 1
+    },
+    "gate_reason": {
+      "description": "Which gate rule(s) fired and the engines/findings that triggered them. Empty rules means no gate fired (Passed).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rules", "triggers"],
+      "properties": {
+        "rules": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "triggers": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
     }
   },
   "allOf": [
