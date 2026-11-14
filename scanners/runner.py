@@ -38,9 +38,15 @@ class ToolError(Exception):
 
 @dataclass
 class ScanResult:
-    """Normalised output of one adapter."""
+    """Normalised output of one adapter.
+
+    summary holds optional engine-level, non-per-finding data that scoring needs, such
+    as a scanner's overall verdict or risk score (e.g. SkillSpector's
+    recommendation/score). Most adapters leave it empty.
+    """
     findings: list = field(default_factory=list)
     not_evaluated: list = field(default_factory=list)
+    summary: dict = field(default_factory=dict)
 
 
 def not_evaluated(engine: str, reason: str, *, check: str | None = None,
