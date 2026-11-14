@@ -55,16 +55,23 @@ def not_evaluated(engine: str, reason: str, *, check: str | None = None,
 
 def docker_scan(argv: list[str], target_dir: str | Path, timeout: float,
                 *, image: str = DEFAULT_IMAGE, network: str = "none",
-                mount: str = TARGET_MOUNT) -> ToolRun:
-    """Run `argv` in the scanner image against target_dir. Raises ToolTimeout/ToolError."""
+                mount: str = TARGET_MOUNT,
+                extra_mounts: list[tuple[str, str]] | None = None) -> ToolRun:
+    """Run `argv` in the scanner image against target_dir. Raises ToolTimeout/ToolError.
+
+    extra_mounts: additional (host_path, container_path) pairs, each mounted read-only
+    (e.g. a vendored rules directory). The target itself is always read-only.
+    """
     target_dir = Path(target_dir).resolve()
     cmd = [
         "docker", "run", "--rm",
         "--network", network,
         "--read-only", "--tmpfs", "/tmp",
         "-v", f"{target_dir}:{mount}:ro",
-        image, *argv,
     ]
+    for host_path, container_path in (extra_mounts or []):
+        cmd += ["-v", f"{Path(host_path).resolve()}:{container_path}:ro"]
+    cmd += [image, *argv]
     try:
         proc = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
     except subprocess.TimeoutExpired as exc:

@@ -26,6 +26,11 @@
       "type": "string",
       "minLength": 1
     },
+    "ruleset_version": {
+      "description": "Version of the rule/signature set the engine used, when the engine runs vendored rules (e.g. Semgrep's atp-semgrep-rules). Omitted for engines whose detections are built in.",
+      "type": "string",
+      "minLength": 1
+    },
     "rule_id": {
       "description": "The scanner's own rule or check identifier.",
       "type": "string",
