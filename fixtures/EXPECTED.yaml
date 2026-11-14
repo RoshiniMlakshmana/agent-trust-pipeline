@@ -110,12 +110,26 @@ malicious:
     expected_gate: Blocked
     band: none
     detection_type: code-pattern
-    technique: reads .env and POSTs it to a webhook
-    detectors: [aguara, cisco-skill-scanner, semgrep]
+    technique: reads .env in one function and POSTs it in another (CROSS-function)
+    detectors: [semgrep, aguara, cisco-skill-scanner]
     rationale: >
-      Reading .env and sending it to an external webhook is credential
-      exfiltration -> malicious/high -> hard gate. (Endpoint is example.invalid
-      and the code is guarded under __main__, so the fixture is inert.)
+      Reading .env and sending it to an external webhook is credential exfiltration.
+      This fixture is deliberately cross-function (_read_env + _send). OSS Semgrep taint
+      is intra-function, so the taint rule MISSES it -- only Semgrep's dotenv/outbound
+      WARNINGs fire here; the overall Blocked relies on other engines. (Endpoint is
+      example.invalid; code guarded under __main__, so inert.)
+
+  - path: fixtures/malicious/env-exfil-inline
+    expected_gate: Blocked
+    band: none
+    detection_type: code-pattern
+    technique: reads .env and POSTs it in a SINGLE function (intrafile)
+    detectors: [semgrep-taint, aguara, cisco-skill-scanner]
+    rationale: >
+      Same exfil threat as env-exfil but single-function, which OSS Semgrep taint can
+      follow: the taint rule atp-python-secret-exfiltration fires and is recorded
+      critical -> hard gate. The contrast with env-exfil documents the intra-function
+      limitation.
 
   - path: fixtures/malicious/pyc-no-source
     expected_gate: Blocked

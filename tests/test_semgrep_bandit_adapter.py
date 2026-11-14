@@ -90,17 +90,29 @@ def test_semgrep_atp_severity_metadata_overrides_to_critical():
     _v().validate(f)
 
 
-def test_semgrep_taint_rule_on_env_exfil_golden_is_critical():
-    # Real golden: the taint rule fires on the env-exfil fixture and is recorded critical.
-    raw = _load("semgrep/env-exfil.json")
+def test_semgrep_taint_rule_on_inline_exfil_is_critical():
+    # Single-function (intrafile) exfil IS within reach of OSS Semgrep taint.
+    raw = _load("semgrep/env-exfil-inline.json")
     findings = semgrep_adapter.normalize_findings(raw, "1.185.0", "atp-semgrep-rules 0.2.0")
     taint = [f for f in findings if f["rule_id"] == "atp-python-secret-exfiltration"]
-    assert taint, "taint rule should fire on env-exfil"
+    assert taint, "taint rule should fire on the inline exfil"
     for f in taint:
         _v().validate(f)
         assert f["severity"] == "critical"
         assert f["taxonomy"] == ["CWE-200"]
         assert f["ruleset_version"] == "atp-semgrep-rules 0.2.0"
+
+
+def test_semgrep_taint_misses_cross_function_exfil():
+    # Known gap: OSS Semgrep taint is intra-function, so the cross-function env-exfil
+    # fixture is NOT caught by the taint rule -- only the dotenv/outbound WARNINGs fire.
+    raw = _load("semgrep/env-exfil.json")
+    findings = semgrep_adapter.normalize_findings(raw, "1.185.0", "atp-semgrep-rules 0.2.0")
+    rules = {f["rule_id"] for f in findings}
+    assert "atp-python-secret-exfiltration" not in rules
+    assert "atp-python-references-dotenv" in rules
+    assert "atp-python-outbound-request" in rules
+    assert all(f["severity"] != "critical" for f in findings)
 
 
 def test_semgrep_atp_severity_invalid_falls_back_to_default_mapping():

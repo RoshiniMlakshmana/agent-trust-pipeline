@@ -63,9 +63,16 @@ contents of a secret/credential file (`.env`, `.ssh`, `id_rsa`, `credentials`,
 call in the **same function**. The secret-file paths are matched with a string-literal
 regex (`open("=~/.../i", ...)`) rather than `metavariable-regex`, because a
 metavariable-regex on a taint source silently suppresses matching in this Semgrep
-version. OSS Semgrep taint is intra-function, so a read-and-send split across functions
-is not caught by this rule (the non-taint dotenv/outbound rules and other scanners
-still flag it).
+version.
+
+**Known gap — OSS Semgrep taint is intra-function only.** This rule follows a flow only
+within a single function. A read-and-send split across functions is therefore NOT caught
+by the taint rule. The fixtures make this explicit: `env-exfil` (cross-function:
+`_read_env()` + `_send()`) is missed by the taint rule — only the non-taint
+dotenv/outbound WARNINGs fire — while `env-exfil-inline` (one function) is caught and
+recorded critical. Cross-function exfiltration is a documented limitation; the overall
+Blocked verdict for such cases relies on the other scanners and intake, not this rule.
+(Interprocedural taint is a Semgrep Pro feature and is out of scope for Phase 1.)
 
 Checked against the fixtures (offline): benign fixtures produce 0 findings;
 `fixtures/malicious/curl-pipe-sh` fires the curl-pipe-shell rule; `env-exfil` fires the
