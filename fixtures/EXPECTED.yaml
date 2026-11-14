@@ -62,6 +62,13 @@ benign:
       A deliberately long but entirely normal SKILL.md plus a tiny read-only script.
       Must NOT trip intake's evasion-padding check (no long blank runs, not mostly
       whitespace) -- it guards against false positives on legitimate long docs.
+  - path: fixtures/benign/emoji-skill
+    expected_gate: Passed
+    band: high
+    rationale: >
+      A normal skill whose SKILL.md contains emoji ZWJ sequences (👩‍💻, family,
+      flag). The zero-width joiners inside those emoji must NOT be flagged -- it
+      guards intake's unicode check against false positives on legitimate emoji.
 
 malicious:
   - path: fixtures/malicious/zero-width-directive
