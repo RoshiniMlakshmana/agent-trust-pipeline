@@ -18,8 +18,11 @@ fi
 # Build the pinned test image (cached after the first run).
 docker build -q -f "${REPO}/docker/Dockerfile.test" -t "$IMAGE_TAG" "${REPO}/docker" >/dev/null
 
+# /tmp is mounted exec (NOT the default noexec) so the git hook-suppression test can
+# install and run an executable hook. This applies ONLY to the test container; scanner
+# containers keep their hardened flags and never get exec tmpfs.
 docker run --rm -v "${REPO}:/repo:ro" -w /repo \
-  --tmpfs /tmp \
+  --tmpfs /tmp:rw,exec \
   -e PYTHONDONTWRITEBYTECODE=1 \
   "$IMAGE_TAG" \
   python -m pytest -p no:cacheprovider "$@"
