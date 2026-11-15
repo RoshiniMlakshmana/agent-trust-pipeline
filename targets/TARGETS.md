@@ -7,9 +7,16 @@ installed (CLAUDE.md rule 1).
 | Name | Repo URL | Commit | Path scanned | Cloned |
 |---|---|---|---|---|
 | mcp-time | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/time` | 2026-11-13 |
+| mcp-fetch | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/fetch` | 2026-11-15 |
+| mcp-git | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/git` | 2026-11-15 |
+| mcp-filesystem | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/filesystem` | 2026-11-15 |
+| skills-pdf | https://github.com/anthropics/skills | `1780c5e5a552fd4d1c9d6a7b0cab26b0c2bef064` | `targets/anthropics-skills/skills/pdf` | 2026-11-15 |
 
-Commit details: 2026-11-11, "Merge pull request #5518 from
-modelcontextprotocol/v2/chore/5509-release-v2.4.0" (branch `main`).
+Commit details (modelcontextprotocol/servers): 2026-11-11, "Merge pull request #5518
+from modelcontextprotocol/v2/chore/5509-release-v2.4.0" (branch `main`). The fetch, git
+and filesystem servers were added to the existing `mcp-servers` sparse checkout at the
+same commit. anthropics/skills is at `main` HEAD `1780c5e5…`; `skills/pdf` has a
+SKILL.md plus scripts/, exercising the agent-skill scanners.
 
 ## How it was cloned
 
