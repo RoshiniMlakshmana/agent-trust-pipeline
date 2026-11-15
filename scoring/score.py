@@ -141,15 +141,26 @@ def _artifact_security(findings: list, rubric: dict) -> float:
     return max(0.0, min(100.0, score))
 
 
-def _provenance(intake: dict, rubric: dict) -> float:
+def _provenance(intake: dict, rubric: dict):
+    """Provenance score 0-100, or "NotRated" when there is nothing to rate.
+
+    A local submission with no source repo and no licence file has no provenance
+    signal at all; that is unrated, not a measured zero, so it is NotRated (excluded
+    from the composite) rather than scored 0.
+    """
     comp = rubric["provenance"]["components"]
     src = intake.get("source", {}) or {}
+    is_git = src.get("kind") == "git"
+    has_licence = _licence_present(intake)
+    if not is_git and not has_licence:
+        return "NotRated"
+
     total = 0
-    if src.get("kind") == "git":
+    if is_git:
         total += comp["source_repo_present"]
         if src.get("commit"):
             total += comp["pinned_commit"]
-    if _licence_present(intake):
+    if has_licence:
         total += comp["licence_present"]
     return float(min(100, total))
 

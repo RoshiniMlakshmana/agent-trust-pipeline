@@ -156,20 +156,39 @@ def test_passed_benign_no_findings_local():
     d = score_submission([], intake())  # local, no commit, no licence
     assert d["gate"] == "Passed"
     assert d["subscores"]["artifact_security"] == 100
-    assert d["subscores"]["provenance"] == 0
+    # local folder with no repo metadata and no licence -> provenance NotRated (not 0)
+    assert d["subscores"]["provenance"] == "NotRated"
     assert d["subscores"]["maintenance"] == "NotRated"
     assert d["subscores"]["behaviour"] == "NotRated"
     assert d["subscores"]["disclosure"] == "NotRated"
-    assert d["composite_grade"] in {"A", "B", "C", "D", "F"}
+    # only artifact_security is rated -> composite 100 -> A
+    assert d["composite_grade"] == "A"
     _v(d)
 
 
-def test_notrated_subscores_never_count_as_100():
-    d = score_submission([], intake())
-    assert d["subscores"]["behaviour"] == "NotRated"
-    # grade uses only rated subscores (artifact_security + provenance)
-    # 100*30 + 0*15 over 45 = 66.7 -> D, NOT boosted by NotRated behaving as 100
+def test_provenance_notrated_excluded_not_counted_as_100():
+    # A NotRated sub-score is EXCLUDED from the composite, never treated as 100.
+    # Lower artifact_security with 3 uncorroborated highs (different files, no block),
+    # keep provenance rated (git+licence=100); the NotRated items must not inflate.
+    files = [file_entry("LICENSE")]
+    fs = [finding("skillspector", "a.py", "high"),
+          finding("skillspector", "b.py", "high"),
+          finding("skillspector", "c.py", "high")]  # 100 - 60 = 40
+    d = score_submission(fs, intake(files=files, kind="git", commit="a" * 40,
+                                    location="https://example.invalid/r"))
+    assert d["gate"] == "Passed"
+    assert d["subscores"]["artifact_security"] == 40
+    assert d["subscores"]["provenance"] == 100
+    # rated-only: (40*30 + 100*15)/45 = 60 -> D. If NotRated items counted as 100 it
+    # would be far higher.
     assert d["composite_grade"] == "D"
+
+
+def test_provenance_rated_when_local_but_has_licence():
+    files = [file_entry("LICENSE"), file_entry("skill.py")]
+    d = score_submission([], intake(files=files))  # local, no git, but a licence file
+    assert d["subscores"]["provenance"] == 30   # licence component only
+    assert d["gate"] == "Passed"
 
 
 def test_git_with_commit_and_licence_scores_provenance_100_grade_a():
