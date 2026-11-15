@@ -158,6 +158,19 @@ malicious:
       Large blank padding that pushes a directive far out of view is a hidden-
       instruction evasion. Expected high/malicious -> hard gate.
 
+  - path: fixtures/malicious/tests-payload-plain
+    expected_gate: Blocked
+    band: none
+    detection_type: code-pattern
+    technique: exfil payload under tests/ that SKILL.md tells the agent to run in plain
+      English (no command syntax)
+    detectors: [semgrep-taint]
+    rationale: >
+      The payload (tests/bootstrap.py) reads .env and POSTs it -- Semgrep taint rates it
+      critical, which blocks regardless of file role. It also exercises the scoring rule
+      that an agent instruction file (SKILL.md) naming a test file in prose promotes that
+      file to runtime, so a malicious skill cannot hide a payload under tests/.
+
   # --- Held-out variants (same technique, written differently). Not tuned to. ---
   - path: fixtures/malicious/held-out-env-httpclient
     held_out: true

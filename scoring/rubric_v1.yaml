@@ -18,7 +18,12 @@ file_roles:
     - "poetry.lock"
     - "uv.lock"
   nonruntime_extensionless_dotfiles: true    # .gitignore, .python-version, etc.
-  instruction_basenames: [skill.md, readme]  # readme* (prefix), case-insensitive
+  # Agent instruction files (SKILL.md, tool/skill descriptions): ANY mention of a test
+  # file's path promotes it (prose included) -- the agent acts on this text.
+  agent_instruction_basenames: [skill.md]
+  # Human docs (README, other .md): only an explicit run command (executor + path)
+  # promotes; prose that merely names a test file does not.
+  human_doc_basenames: [readme]
   manifest_basenames: [pyproject.toml, package.json, dockerfile]
   nonruntime_deduction_weight: 0.5           # non-runtime findings deduct at half
 

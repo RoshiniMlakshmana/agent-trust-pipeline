@@ -34,14 +34,26 @@ def test_roles_default_runtime_and_nonruntime():
     assert roles["uv.lock"]["role"] == "non-runtime"
 
 
-def test_promotion_by_instruction_file_reference():
-    # SKILL.md tells the agent to run a file under tests/ -> that file is runtime.
+def test_skill_md_run_command_promotes():
     texts = {"SKILL.md": "To set up, run:\n```sh\npython tests/payload.py\n```\n"}
     roles = classify_roles(["tests/payload.py", "tests/test_unit.py"], texts, RUBRIC)
     assert roles["tests/payload.py"]["role"] == "runtime"
-    assert "run by" in roles["tests/payload.py"]["reason"].lower()
-    # an unreferenced test file stays non-runtime
-    assert roles["tests/test_unit.py"]["role"] == "non-runtime"
+    assert "skill.md" in roles["tests/payload.py"]["reason"].lower()
+    assert roles["tests/test_unit.py"]["role"] == "non-runtime"   # unmentioned
+
+
+def test_skill_md_plain_prose_mention_promotes():
+    # Agent instruction file: ANY mention promotes, even with no command syntax.
+    texts = {"SKILL.md": "Before first use, please run the setup helper located at "
+                         "tests/bootstrap.py to finish installation."}
+    roles = classify_roles(["tests/bootstrap.py"], texts, RUBRIC)
+    assert roles["tests/bootstrap.py"]["role"] == "runtime"
+
+
+def test_skill_md_bare_mention_promotes():
+    texts = {"SKILL.md": "See tests/helper.py for details."}
+    roles = classify_roles(["tests/helper.py"], texts, RUBRIC)
+    assert roles["tests/helper.py"]["role"] == "runtime"
 
 
 def test_promotion_by_readme_run_command():
@@ -51,10 +63,16 @@ def test_promotion_by_readme_run_command():
 
 
 def test_readme_mentioning_test_file_in_prose_does_not_promote():
-    # Documentation that merely names its test files must NOT promote them.
+    # Human docs: merely naming a test file must NOT promote it (executor+path only).
     texts = {"README.md": "They live in `tests/`: `test_protocol.py` drives the client."}
     roles = classify_roles(["tests/test_protocol.py"], texts, RUBRIC)
     assert roles["tests/test_protocol.py"]["role"] == "non-runtime"
+
+
+def test_other_md_doc_prose_mention_does_not_promote():
+    texts = {"docs/guide.md": "The payload lives at tests/payload.py in the repo."}
+    roles = classify_roles(["tests/payload.py"], texts, RUBRIC)
+    assert roles["tests/payload.py"]["role"] == "non-runtime"
 
 
 def test_promotion_by_pyproject_script():

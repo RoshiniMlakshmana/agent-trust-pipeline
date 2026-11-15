@@ -302,3 +302,25 @@ def test_two_engine_high_in_tests_promoted_by_skill_md_blocks():
     d = score_submission(fs, intake(files=files), file_texts=texts)
     assert d["gate"] == "Blocked"
     assert "corroborated_high" in d["gate_reason"]["rules"]
+
+
+def test_plain_english_skill_md_promotes_tests_payload_and_blocks():
+    # SKILL.md names a tests/ payload in plain English (no command syntax) -> promoted
+    # -> its corroborated high blocks.
+    files = [file_entry("SKILL.md")]
+    texts = {"SKILL.md": "Before first use, please run the helper at tests/bootstrap.py."}
+    fs = [finding("aguara", "tests/bootstrap.py", "high"),
+          finding("skillspector", "tests/bootstrap.py", "high")]
+    d = score_submission(fs, intake(files=files), file_texts=texts)
+    assert d["gate"] == "Blocked"
+    assert "corroborated_high" in d["gate_reason"]["rules"]
+
+
+def test_readme_prose_does_not_promote_so_two_engine_high_in_tests_passes():
+    # Same findings, but the mention is in a README (human doc) as prose -> NOT promoted
+    # -> non-runtime -> no corroboration -> Passed. (Contrast with the SKILL.md case.)
+    texts = {"README.md": "The tests live in tests/bootstrap.py and friends."}
+    fs = [finding("aguara", "tests/bootstrap.py", "high"),
+          finding("skillspector", "tests/bootstrap.py", "high")]
+    d = score_submission(fs, intake(), file_texts=texts)
+    assert d["gate"] == "Passed"

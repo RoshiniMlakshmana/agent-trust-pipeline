@@ -56,12 +56,24 @@ def _is_test_file(path: str, rubric: dict) -> bool:
     return _fn.fnmatch(base, "test_*") or _fn.fnmatch(base, "*_test.*")
 
 
-def _is_instruction(base: str, rubric: dict) -> bool:
+def _is_agent_instruction(base: str, rubric: dict) -> bool:
+    """SKILL.md and tool/skill descriptions: text the agent acts on."""
     low = base.lower()
-    for name in rubric["file_roles"]["instruction_basenames"]:
+    for name in rubric["file_roles"].get("agent_instruction_basenames", []):
         if low == name or low.startswith(name):
             return True
     return False
+
+
+def _is_human_doc(base: str, rubric: dict) -> bool:
+    """README and other markdown docs: for humans, not acted on by the agent."""
+    if _is_agent_instruction(base, rubric):
+        return False
+    low = base.lower()
+    for name in rubric["file_roles"].get("human_doc_basenames", []):
+        if low == name or low.startswith(name):
+            return True
+    return low.endswith(".md")
 
 
 def _is_manifest(base: str, rubric: dict) -> bool:
@@ -102,7 +114,7 @@ def _manifest_reference_text(base: str, text: str) -> str:
     return "\n".join(out)
 
 
-def _referenced(path: str, instruction_texts: dict, manifest_text: str):
+def _referenced(path: str, agent_texts: dict, human_texts: dict, manifest_text: str):
     posix = path.replace("\\", "/")
     base = _basename(posix)
     # module-path form, e.g. tests/payload.py -> tests.payload / tests/payload
@@ -110,8 +122,13 @@ def _referenced(path: str, instruction_texts: dict, manifest_text: str):
     mod = noext.replace("/", ".")
     needles = [n for n in (posix, base, noext, mod) if n]
 
-    # Instruction files: only a run command (executor + path) promotes.
-    for name, txt in instruction_texts.items():
+    # Agent instruction files (SKILL.md, tool/skill descriptions): ANY mention promotes.
+    for name, txt in agent_texts.items():
+        for n in needles:
+            if n in txt:
+                return f"named in {name}"
+    # Human docs (README, other .md): only an explicit run command (executor + path).
+    for name, txt in human_texts.items():
         for n in needles:
             if re.search(_EXECUTOR + r"[^\n]*?" + re.escape(n), txt):
                 return f"run by {name}"
@@ -126,12 +143,15 @@ def _referenced(path: str, instruction_texts: dict, manifest_text: str):
 def classify_roles(paths, file_texts: dict | None, rubric: dict) -> dict:
     """Return {path: {"role": "runtime"|"non-runtime", "reason": str|None}}."""
     file_texts = file_texts or {}
-    instruction_texts = {}
+    agent_texts = {}
+    human_texts = {}
     manifest_parts = []
     for p, txt in file_texts.items():
         base = _basename(p)
-        if _is_instruction(base, rubric):
-            instruction_texts[base] = txt or ""
+        if _is_agent_instruction(base, rubric):
+            agent_texts[base] = txt or ""
+        elif _is_human_doc(base, rubric):
+            human_texts[base] = txt or ""
         elif _is_manifest(base, rubric):
             manifest_parts.append(_manifest_reference_text(base, txt or ""))
     manifest_text = "\n".join(manifest_parts)
@@ -143,7 +163,8 @@ def classify_roles(paths, file_texts: dict | None, rubric: dict) -> dict:
             roles[p] = {"role": "runtime", "reason": None}
             continue
         # Only test files are promotable; lockfiles/dotfiles are never "run".
-        ref = _referenced(p, instruction_texts, manifest_text) if _is_test_file(p, rubric) else None
+        ref = (_referenced(p, agent_texts, human_texts, manifest_text)
+               if _is_test_file(p, rubric) else None)
         if ref:
             roles[p] = {"role": "runtime", "reason": f"non-runtime ({reason}) but {ref}"}
         else:
