@@ -1,6 +1,6 @@
 # Trust-scoring rubric. Weights and deductions are a FIRST PROPOSAL, deliberately kept
 # here (not in code) so they can be tuned without touching logic.
-rubric_version: v1.1
+rubric_version: v1.2
 
 # --- File roles -------------------------------------------------------------
 # A file is "non-runtime" (test/config/lockfile) unless it is referenced by an
@@ -45,6 +45,12 @@ phase1_not_rated:
 # artifact_security starts at `base` and each finding deducts by its severity.
 artifact_security:
   base: 100
+  # Count each (engine, rule_id) at most once per file, so one noisy rule firing across
+  # a file (or two engines double-reporting) is not multiplied.
+  dedup_by: [engine, rule_id, file]
+  # Cap the TOTAL deduction from low + info findings (they are volume-noisy). Medium,
+  # high and critical deductions are never capped.
+  low_info_deduction_cap: 15
   deductions:
     info: 0
     low: 2

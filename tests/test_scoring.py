@@ -224,7 +224,53 @@ def test_not_evaluated_passed_through():
 
 def test_rubric_version_recorded():
     d = score_submission([], intake())
-    assert d["rubric_version"] == "v1.1"
+    assert d["rubric_version"] == "v1.2"
+
+
+# ---------------------------------------------------------------------------
+# artifact_security (v1.2): dedup per (engine, rule_id, file) + low/info cap
+# ---------------------------------------------------------------------------
+
+def test_dedup_same_engine_rule_file_counted_once():
+    fs = [finding("aguara", "a.py", "medium", rule_id="R1"),
+          finding("aguara", "a.py", "medium", rule_id="R1")]   # duplicate
+    d = score_submission(fs, intake())
+    assert d["subscores"]["artifact_security"] == 92    # one -8, not two
+
+
+def test_same_rule_different_files_counted_separately():
+    fs = [finding("aguara", "a.py", "medium", rule_id="R1"),
+          finding("aguara", "b.py", "medium", rule_id="R1")]
+    d = score_submission(fs, intake())
+    assert d["subscores"]["artifact_security"] == 84    # -8 -8
+
+
+def test_different_engines_same_rule_counted_separately():
+    fs = [finding("aguara", "a.py", "medium", rule_id="R1"),
+          finding("cisco-skill-scanner", "a.py", "medium", rule_id="R1")]
+    d = score_submission(fs, intake())
+    assert d["subscores"]["artifact_security"] == 84    # distinct engines
+
+
+def test_low_info_deduction_capped_at_15():
+    # 20 distinct low findings would be -40; capped at -15.
+    fs = [finding("bandit", f"f{i}.py", "low", rule_id=f"B{i}") for i in range(20)]
+    d = score_submission(fs, intake())
+    assert d["subscores"]["artifact_security"] == 85    # 100 - 15 (capped)
+
+
+def test_cap_does_not_touch_medium_high_critical():
+    fs = [finding("bandit", f"f{i}.py", "low", rule_id=f"B{i}") for i in range(20)]
+    fs += [finding("semgrep", "x.py", "high", rule_id="H1")]   # -20 uncapped
+    d = score_submission(fs, intake())
+    assert d["subscores"]["artifact_security"] == 65    # 100 - 15(cap) - 20(high)
+
+
+def test_cap_applies_after_half_weight_on_non_runtime():
+    # 100 low findings in test files -> each 2*0.5=1 -> 100, capped at 15.
+    fs = [finding("bandit", f"tests/f{i}.py", "low", rule_id=f"B{i}") for i in range(100)]
+    d = score_submission(fs, intake())
+    assert d["subscores"]["artifact_security"] == 85    # 100 - 15
 
 
 # ---------------------------------------------------------------------------

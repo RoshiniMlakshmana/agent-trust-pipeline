@@ -157,13 +157,29 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
 def _artifact_security(findings: list, rubric: dict, role_of) -> float:
     cfg = rubric["artifact_security"]
     weight = rubric["file_roles"]["nonruntime_deduction_weight"]
-    score = float(cfg["base"])
+    dedup_keys = cfg.get("dedup_by", ["engine", "rule_id", "file"])
+    cap = cfg.get("low_info_deduction_cap")
+
+    seen = set()
+    low_info = 0.0   # capped
+    other = 0.0      # medium/high/critical, uncapped
     for f in findings:
-        d = cfg["deductions"].get(f.get("severity", "info"), 0)
+        key = tuple(f.get(k, "") for k in dedup_keys)
+        if key in seen:
+            continue                       # count each (engine, rule_id) once per file
+        seen.add(key)
+        sev = f.get("severity", "info")
+        d = cfg["deductions"].get(sev, 0)
         if role_of(f.get("file", "")) == "non-runtime":
             d *= weight
-        score -= d
-    return max(0.0, min(100.0, score))
+        if sev in ("low", "info"):
+            low_info += d
+        else:
+            other += d
+
+    if cap is not None:
+        low_info = min(low_info, cap)
+    return max(0.0, min(100.0, float(cfg["base"]) - low_info - other))
 
 
 def _provenance(intake: dict, rubric: dict):
