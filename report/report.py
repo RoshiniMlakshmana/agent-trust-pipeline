@@ -82,17 +82,26 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
     for f in findings:
         if f.get("engine") in FINDING_ENGINES:
             file_engines.setdefault(f.get("file", ""), set()).add(f["engine"])
+    # Show all runtime findings and all medium+ findings in full; collapse low/info
+    # findings in non-runtime files into one summary line per (engine, rule_id).
     seen = set()
     rows = []
+    collapsed = {}   # (engine, rule_id) -> {occ: set((file,line)), files: set, msg}
     for f in findings:
         key = (f.get("engine"), f.get("rule_id"), f.get("file"), f.get("line"))
         if key in seen:
             continue
         seen.add(key)
         role = _role_of(roles, f.get("file", ""))
-        n = len(file_engines.get(f.get("file", ""), set()))
-        rows.append((f, role, n))
-    # runtime first, then severity desc, then file
+        sev = f.get("severity", "info")
+        if role == "non-runtime" and sev in ("low", "info"):
+            g = collapsed.setdefault((f.get("engine"), f.get("rule_id")),
+                                     {"occ": set(), "files": set(), "msg": f.get("message", "")})
+            g["occ"].add((f.get("file"), f.get("line")))
+            g["files"].add(f.get("file"))
+        else:
+            rows.append((f, role, len(file_engines.get(f.get("file", ""), set()))))
+
     rows.sort(key=lambda r: (r[1] != "runtime", -_SEV_RANK.get(r[0].get("severity", "info"), 0),
                              r[0].get("file", "")))
     L += ["## Findings", ""]
@@ -104,8 +113,18 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
             line = f.get("line") if f.get("line") is not None else "—"
             L.append(f"| {f.get('file')} | {line} | {f.get('severity')} | {f.get('engine')} "
                      f"| {f.get('rule_id')} | {role} | {n} of {m} engines |")
-    else:
+    elif not collapsed:
         L.append("No findings reported by any tool.")
+
+    if collapsed:
+        L += ["", "Collapsed (low/info findings in non-runtime files; full list in "
+              "findings.json):", ""]
+        for (eng, rid), g in sorted(collapsed.items()):
+            msg = (g["msg"] or "").strip()
+            short = (msg[:60] + "…") if len(msg) > 60 else msg
+            label = f"{eng} {rid}" + (f": {short}" if short else "")
+            L.append(f"- {label} — {len(g['occ'])} occurrences in {len(g['files'])} "
+                     "non-runtime files")
     L.append("")
 
     # 6. Scanners disagreed -----------------------------------------------------
