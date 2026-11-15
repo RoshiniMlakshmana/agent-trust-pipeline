@@ -18,6 +18,7 @@ from pathlib import Path
 import yaml
 
 from intake.evasion import is_instruction_file
+from .file_roles import classify_roles
 
 _SEV_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 _RUBRIC_DIR = Path(__file__).resolve().parent
@@ -59,21 +60,24 @@ def _licence_present(intake: dict) -> bool:
 # gate
 # ---------------------------------------------------------------------------
 
-def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict):
-    """Return (gate, gate_reason). gate in {Blocked, NotRated, Passed}."""
+def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, role_of):
+    """Return (gate, gate_reason). gate in {Blocked, NotRated, Passed}.
+
+    role_of(path) -> "runtime" | "non-runtime".
+    """
     rules: list = []
     triggers: list = []
 
+    def runtime(f):
+        return role_of(f.get("file", "")) == "runtime"
+
     # --- Blocked rules (all evaluated; all fired ones recorded) ---
+    # A critical blocks regardless of file role.
     criticals = [f for f in findings if f.get("severity") == "critical"]
     if criticals:
         rules.append("critical_finding")
         triggers += [f"critical: {f.get('engine')} {f.get('rule_id')} @ {f.get('file')}"
                      for f in criticals]
-
-    if (summaries.get("skillspector") or {}).get("recommendation") == "DO_NOT_INSTALL":
-        rules.append("skillspector_do_not_install")
-        triggers.append("skillspector verdict: DO_NOT_INSTALL")
 
     reject_subs = rubric["hard_gate_rejection_reasons"]
     for rj in intake.get("rejected_files", []):
@@ -94,21 +98,35 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict):
             cats = ",".join(e["category"] for e in f["unicode_flags"])
             triggers.append(f"intake hidden unicode in {f.get('path')}: {cats}")
 
-    corr = corroborated_high_files(findings)
+    # corroborated high -- runtime files only (non-runtime findings don't corroborate).
+    corr = corroborated_high_files([f for f in findings if runtime(f)])
     if corr:
         rules.append("corroborated_high")
         for fp, engs in sorted(corr.items()):
             triggers.append(f"high from {len(engs)} engines on {fp}: {','.join(sorted(engs))}")
 
     if rules:
-        # de-duplicate rule names, preserve order
         seen = []
         for r in rules:
             if r not in seen:
                 seen.append(r)
         return "Blocked", {"rules": seen, "triggers": triggers}
 
-    # --- NotRated: secret-read + outbound on the same file ---
+    # --- NotRated tier (if nothing blocked) ---
+    nr_rules: list = []
+    nr_triggers: list = []
+
+    # SkillSpector DO_NOT_INSTALL: review only if it has a high/critical in a RUNTIME file.
+    if (summaries.get("skillspector") or {}).get("recommendation") == "DO_NOT_INSTALL":
+        ss_runtime = [f for f in findings if f.get("engine") == "skillspector"
+                      and _is_high_or_worse(f.get("severity", "")) and runtime(f)]
+        if ss_runtime:
+            nr_rules.append("skillspector_needs_review")
+            files = sorted({f.get("file") for f in ss_runtime})
+            nr_triggers.append("skillspector DO_NOT_INSTALL with runtime high/critical in: "
+                               + ",".join(files))
+
+    # secret-read + outbound on the same file.
     secret_rules = set(rubric["notrated"]["secret_reference_rules"])
     outbound_rules = set(rubric["notrated"]["outbound_rules"])
     by_file: dict = {}
@@ -120,11 +138,14 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict):
             entry["outbound"].append(f)
     for fp, e in sorted(by_file.items()):
         if e["secret"] and e["outbound"]:
-            trig = (f"{fp}: reads secrets ("
-                    + ",".join(sorted({f['rule_id'] for f in e['secret']}))
-                    + ") and sends out ("
-                    + ",".join(sorted({f['rule_id'] for f in e['outbound']})) + ")")
-            return "NotRated", {"rules": ["needs_behaviour_check"], "triggers": [trig]}
+            nr_rules.append("needs_behaviour_check")
+            nr_triggers.append(
+                f"{fp}: reads secrets (" + ",".join(sorted({f['rule_id'] for f in e['secret']}))
+                + ") and sends out (" + ",".join(sorted({f['rule_id'] for f in e['outbound']})) + ")")
+            break
+
+    if nr_rules:
+        return "NotRated", {"rules": nr_rules, "triggers": nr_triggers}
 
     return "Passed", {"rules": [], "triggers": []}
 
@@ -133,11 +154,15 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict):
 # sub-scores + grade
 # ---------------------------------------------------------------------------
 
-def _artifact_security(findings: list, rubric: dict) -> float:
+def _artifact_security(findings: list, rubric: dict, role_of) -> float:
     cfg = rubric["artifact_security"]
+    weight = rubric["file_roles"]["nonruntime_deduction_weight"]
     score = float(cfg["base"])
     for f in findings:
-        score -= cfg["deductions"].get(f.get("severity", "info"), 0)
+        d = cfg["deductions"].get(f.get("severity", "info"), 0)
+        if role_of(f.get("file", "")) == "non-runtime":
+            d *= weight
+        score -= d
     return max(0.0, min(100.0, score))
 
 
@@ -165,10 +190,10 @@ def _provenance(intake: dict, rubric: dict):
     return float(min(100, total))
 
 
-def compute_subscores(findings: list, intake: dict, rubric: dict,
+def compute_subscores(findings: list, intake: dict, rubric: dict, role_of,
                       maintenance_metadata: dict | None = None) -> dict:
     subscores: dict = {
-        "artifact_security": _artifact_security(findings, rubric),
+        "artifact_security": _artifact_security(findings, rubric, role_of),
         "provenance": _provenance(intake, rubric),
         "maintenance": "NotRated",
         "behaviour": "NotRated",
@@ -208,10 +233,22 @@ def composite_grade(subscores: dict, rubric: dict, corroborated: bool) -> str:
 
 def score_submission(findings: list, intake: dict, summaries: dict | None = None,
                      not_evaluated: list | None = None, rubric: dict | None = None,
+                     file_texts: dict | None = None,
                      maintenance_metadata: dict | None = None) -> dict:
     rubric = rubric or load_rubric()
     summaries = summaries or {}
-    gate, gate_reason = evaluate_gate(findings, intake, summaries, rubric)
+
+    # Classify every file that appears (findings, accepted, rejected).
+    paths = {f.get("file", "") for f in findings}
+    paths |= {e.get("path", "") for e in intake.get("files", [])}
+    paths |= {e.get("path", "") for e in intake.get("rejected_files", [])}
+    paths.discard("")
+    roles = classify_roles(sorted(paths), file_texts, rubric)
+
+    def role_of(p):
+        return (roles.get(p) or {}).get("role", "runtime")
+
+    gate, gate_reason = evaluate_gate(findings, intake, summaries, rubric, role_of)
 
     if gate in ("Blocked", "NotRated"):
         subscores = {
@@ -220,10 +257,12 @@ def score_submission(findings: list, intake: dict, summaries: dict | None = None
         }
         grade = None
     else:
-        subscores = compute_subscores(findings, intake, rubric, maintenance_metadata)
-        grade = composite_grade(subscores, rubric, corroborated=bool(corroborated_high_files(findings)))
+        subscores = compute_subscores(findings, intake, rubric, role_of, maintenance_metadata)
+        runtime_findings = [f for f in findings if role_of(f.get("file", "")) == "runtime"]
+        grade = composite_grade(subscores, rubric,
+                                corroborated=bool(corroborated_high_files(runtime_findings)))
 
-    return {
+    out = {
         "gate": gate,
         "subscores": subscores,
         "composite_grade": grade,
@@ -231,3 +270,9 @@ def score_submission(findings: list, intake: dict, summaries: dict | None = None
         "rubric_version": rubric["rubric_version"],
         "gate_reason": gate_reason,
     }
+    # Record non-runtime classifications and any promotions (with reasons).
+    recorded = [{"path": p, "role": r["role"], **({"reason": r["reason"]} if r.get("reason") else {})}
+                for p, r in sorted(roles.items()) if r["role"] == "non-runtime" or r.get("reason")]
+    if recorded:
+        out["file_roles"] = recorded
+    return out

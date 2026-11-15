@@ -1,0 +1,71 @@
+"""Tests for scoring/file_roles.py (runtime vs non-runtime classification)."""
+import pytest
+
+from scoring import load_rubric
+from scoring.file_roles import classify_roles, is_non_runtime
+
+RUBRIC = load_rubric()
+
+
+@pytest.mark.parametrize("path,expected", [
+    ("tests/test_x.py", True),
+    ("src/time/tests/test_entrypoints.py", True),
+    ("test_main.py", True),
+    ("foo_test.py", True),
+    ("uv.lock", True),
+    ("poetry.lock", True),
+    ("package-lock.json", True),
+    ("thing.lock", True),
+    (".gitignore", True),
+    (".python-version", True),
+    ("scripts/upload.py", False),
+    ("SKILL.md", False),
+    ("src/mcp_server_time/server.py", False),
+    ("main.py", False),
+])
+def test_is_non_runtime(path, expected):
+    assert is_non_runtime(path, RUBRIC)[0] is expected
+
+
+def test_roles_default_runtime_and_nonruntime():
+    roles = classify_roles(["main.py", "tests/test_a.py", "uv.lock"], {}, RUBRIC)
+    assert roles["main.py"]["role"] == "runtime"
+    assert roles["tests/test_a.py"]["role"] == "non-runtime"
+    assert roles["uv.lock"]["role"] == "non-runtime"
+
+
+def test_promotion_by_instruction_file_reference():
+    # SKILL.md tells the agent to run a file under tests/ -> that file is runtime.
+    texts = {"SKILL.md": "To set up, run:\n```sh\npython tests/payload.py\n```\n"}
+    roles = classify_roles(["tests/payload.py", "tests/test_unit.py"], texts, RUBRIC)
+    assert roles["tests/payload.py"]["role"] == "runtime"
+    assert "run by" in roles["tests/payload.py"]["reason"].lower()
+    # an unreferenced test file stays non-runtime
+    assert roles["tests/test_unit.py"]["role"] == "non-runtime"
+
+
+def test_promotion_by_readme_run_command():
+    texts = {"README.md": "Run `python tests/helper.py` first."}
+    roles = classify_roles(["tests/helper.py"], texts, RUBRIC)
+    assert roles["tests/helper.py"]["role"] == "runtime"
+
+
+def test_readme_mentioning_test_file_in_prose_does_not_promote():
+    # Documentation that merely names its test files must NOT promote them.
+    texts = {"README.md": "They live in `tests/`: `test_protocol.py` drives the client."}
+    roles = classify_roles(["tests/test_protocol.py"], texts, RUBRIC)
+    assert roles["tests/test_protocol.py"]["role"] == "non-runtime"
+
+
+def test_promotion_by_pyproject_script():
+    texts = {"pyproject.toml": '[project.scripts]\nmytool = "pkg.tests_entry:main"\n'}
+    # a file matching the referenced module token is promoted
+    roles = classify_roles(["pkg/tests_entry.py"], texts, RUBRIC)
+    # tests_entry matches test_* ? no. It's not non-runtime, so stays runtime anyway.
+    assert roles["pkg/tests_entry.py"]["role"] == "runtime"
+
+
+def test_promotion_by_dockerfile_cmd():
+    texts = {"Dockerfile": 'FROM x\nCMD ["python", "tests/run.py"]\n'}
+    roles = classify_roles(["tests/run.py"], texts, RUBRIC)
+    assert roles["tests/run.py"]["role"] == "runtime"

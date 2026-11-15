@@ -1,6 +1,26 @@
-# Trust-scoring rubric, version 1. Weights and deductions are a FIRST PROPOSAL,
-# deliberately kept here (not in code) so they can be tuned without touching logic.
-rubric_version: v1
+# Trust-scoring rubric. Weights and deductions are a FIRST PROPOSAL, deliberately kept
+# here (not in code) so they can be tuned without touching logic.
+rubric_version: v1.1
+
+# --- File roles -------------------------------------------------------------
+# A file is "non-runtime" (test/config/lockfile) unless it is referenced by an
+# instruction file, an entrypoint or a package script (then it is promoted to runtime,
+# with the reason recorded). Findings in non-runtime files still report, still deduct
+# (at half weight), and a critical still blocks; but they do NOT count toward the
+# corroborated-high gate, and SkillSpector highs there do not drive its verdict gate.
+file_roles:
+  nonruntime_dir_components: [tests, test]
+  nonruntime_basename_globs:
+    - "test_*"
+    - "*_test.*"
+    - "*.lock"
+    - "package-lock.json"
+    - "poetry.lock"
+    - "uv.lock"
+  nonruntime_extensionless_dotfiles: true    # .gitignore, .python-version, etc.
+  instruction_basenames: [skill.md, readme]  # readme* (prefix), case-insensitive
+  manifest_basenames: [pyproject.toml, package.json, dockerfile]
+  nonruntime_deduction_weight: 0.5           # non-runtime findings deduct at half
 
 # Composite weights per sub-score. Only the *rated* sub-scores are used for the grade,
 # re-weighted among themselves.

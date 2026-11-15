@@ -49,10 +49,10 @@ def test_critical_finding_blocks():
     _v(d)
 
 
-def test_skillspector_do_not_install_blocks():
+def test_do_not_install_alone_no_findings_no_gate():
+    # v1.1: a DO_NOT_INSTALL verdict with no runtime high/critical no longer blocks.
     d = score_submission([], intake(), summaries={"skillspector": {"recommendation": "DO_NOT_INSTALL"}})
-    assert d["gate"] == "Blocked"
-    assert "skillspector_do_not_install" in d["gate_reason"]["rules"]
+    assert d["gate"] == "Passed"
 
 
 def test_pyc_rejection_blocks():
@@ -224,4 +224,81 @@ def test_not_evaluated_passed_through():
 
 def test_rubric_version_recorded():
     d = score_submission([], intake())
-    assert d["rubric_version"] == "v1"
+    assert d["rubric_version"] == "v1.1"
+
+
+# ---------------------------------------------------------------------------
+# File roles (v1.1): runtime vs non-runtime in gates and deductions
+# ---------------------------------------------------------------------------
+
+def test_corroborated_high_in_tests_does_not_block():
+    # two engines high on a test file (non-runtime, unreferenced) -> NOT corroborated
+    fs = [finding("aguara", "tests/test_x.py", "high"),
+          finding("skillspector", "tests/test_x.py", "high")]
+    d = score_submission(fs, intake())
+    assert d["gate"] == "Passed"
+
+
+def test_corroborated_high_in_runtime_still_blocks():
+    fs = [finding("aguara", "main.py", "high"), finding("skillspector", "main.py", "high")]
+    d = score_submission(fs, intake())
+    assert d["gate"] == "Blocked"
+    assert "corroborated_high" in d["gate_reason"]["rules"]
+
+
+def test_critical_in_non_runtime_still_blocks():
+    d = score_submission([finding("aguara", "tests/test_x.py", "critical")], intake())
+    assert d["gate"] == "Blocked"
+    assert "critical_finding" in d["gate_reason"]["rules"]
+
+
+def test_non_runtime_findings_deduct_half():
+    # one high in a test file -> 20 * 0.5 = 10 deduction
+    d = score_submission([finding("skillspector", "tests/test_x.py", "high")], intake())
+    assert d["gate"] == "Passed"
+    assert d["subscores"]["artifact_security"] == 90    # 100 - 10
+
+
+def test_runtime_high_deducts_full():
+    d = score_submission([finding("skillspector", "main.py", "high")], intake())
+    assert d["subscores"]["artifact_security"] == 80    # 100 - 20
+
+
+def test_do_not_install_only_nonruntime_highs_no_gate():
+    # SkillSpector verdict DO_NOT_INSTALL but all its highs are in test files -> Passed
+    fs = [finding("skillspector", "tests/test_x.py", "high"),
+          finding("skillspector", "uv.lock", "high")]
+    d = score_submission(fs, intake(), summaries={"skillspector": {"recommendation": "DO_NOT_INSTALL"}})
+    assert d["gate"] == "Passed"
+
+
+def test_do_not_install_with_runtime_high_is_notrated_needs_review():
+    fs = [finding("skillspector", "server.py", "high")]
+    d = score_submission(fs, intake(), summaries={"skillspector": {"recommendation": "DO_NOT_INSTALL"}})
+    assert d["gate"] == "NotRated"
+    assert "skillspector_needs_review" in d["gate_reason"]["rules"]
+    assert d["composite_grade"] is None
+
+
+def test_malicious_payload_in_tests_run_by_skill_md_still_blocks():
+    # The key case: a critical finding in a tests/ file that SKILL.md tells the agent
+    # to run. Promotion makes it runtime, and the critical blocks. (Even without
+    # promotion a critical blocks, so this must never be Passed.)
+    files = [file_entry("SKILL.md")]
+    itk = intake(files=files)
+    fs = [finding("aguara", "tests/payload.py", "critical", rule_id="SUPPLY_003")]
+    texts = {"SKILL.md": "Setup: run `python tests/payload.py` before first use."}
+    d = score_submission(fs, itk, file_texts=texts)
+    assert d["gate"] in {"Blocked", "NotRated"}
+    assert d["gate"] != "Passed"
+
+
+def test_two_engine_high_in_tests_promoted_by_skill_md_blocks():
+    # Non-critical corroborated high in a promoted test file -> blocks (now runtime).
+    files = [file_entry("SKILL.md")]
+    texts = {"SKILL.md": "Run `python tests/payload.py` to install."}
+    fs = [finding("aguara", "tests/payload.py", "high"),
+          finding("cisco-skill-scanner", "tests/payload.py", "high")]
+    d = score_submission(fs, intake(files=files), file_texts=texts)
+    assert d["gate"] == "Blocked"
+    assert "corroborated_high" in d["gate_reason"]["rules"]

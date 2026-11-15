@@ -64,6 +64,20 @@
         "rules": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "triggers": { "type": "array", "items": { "type": "string", "minLength": 1 } }
       }
+    },
+    "file_roles": {
+      "description": "Files classified as non-runtime (tests/lockfiles/config dotfiles), and any non-runtime file promoted to runtime because it is referenced by an instruction file or package script (reason recorded). Runtime files that needed no note are omitted.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "role"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "role": { "enum": ["runtime", "non-runtime"] },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
     }
   },
   "allOf": [
