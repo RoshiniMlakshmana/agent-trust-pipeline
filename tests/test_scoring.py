@@ -277,7 +277,7 @@ def test_not_evaluated_passed_through():
 
 def test_rubric_version_recorded():
     d = score_submission([], intake())
-    assert d["rubric_version"] == "v1.4"
+    assert d["rubric_version"] == "v1.5"
 
 
 def test_corroborated_high_in_ts_tests_does_not_block():
@@ -328,11 +328,32 @@ def test_cap_does_not_touch_medium_high_critical():
     assert d["subscores"]["artifact_security"] == 65    # 100 - 15(cap) - 20(high)
 
 
-def test_cap_applies_after_half_weight_on_non_runtime():
-    # 100 low findings in test files -> each 2*0.5=1 -> 100, capped at 15.
+def test_nonruntime_low_volume_capped_by_nonruntime_cap():
+    # v1.5: non-runtime low/info fall under the non-runtime cap (20), not the 15 cap.
+    # 100 low findings in test files -> each 2*0.5=1 -> 100, capped at 20.
     fs = [finding("bandit", f"tests/f{i}.py", "low", rule_id=f"B{i}") for i in range(100)]
     d = score_submission(fs, intake())
-    assert d["subscores"]["artifact_security"] == 85    # 100 - 15
+    assert d["subscores"]["artifact_security"] == 80    # 100 - 20 (non-runtime cap)
+
+
+def test_nonruntime_high_deduction_capped_at_20():
+    # 10 high findings in test files -> each 20*0.5=10 -> 100, capped at 20.
+    fs = [finding("skillspector", f"tests/f{i}.py", "high", rule_id=f"H{i}") for i in range(10)]
+    d = score_submission(fs, intake())
+    assert d["subscores"]["artifact_security"] == 80    # 100 - 20
+
+
+def test_nonruntime_cap_separate_from_runtime_deductions():
+    fs = [finding("semgrep", "app.py", "high", rule_id="RH")]           # runtime -20
+    fs += [finding("skillspector", f"tests/f{i}.py", "high", rule_id=f"H{i}") for i in range(10)]  # nonrt -> cap 20
+    d = score_submission(fs, intake())
+    assert d["subscores"]["artifact_security"] == 60    # 100 - 20(runtime high) - 20(nonrt cap)
+
+
+def test_runtime_low_info_cap_unchanged_at_15():
+    fs = [finding("bandit", f"f{i}.py", "low", rule_id=f"B{i}") for i in range(20)]  # runtime
+    d = score_submission(fs, intake())
+    assert d["subscores"]["artifact_security"] == 85    # 100 - 15 (runtime low/info cap)
 
 
 # ---------------------------------------------------------------------------
