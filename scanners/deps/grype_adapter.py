@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 
 from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
-                      ToolTimeout, docker_scan, not_evaluated)
+                      ToolTimeout, docker_scan, not_evaluated, version_probe_failed)
 
 ENGINE = "grype"
 DEFAULT_TIMEOUT = 300.0
@@ -80,14 +80,24 @@ def normalize_findings(raw: dict, engine_version: str, *, mount: str = TARGET_MO
     return findings
 
 
-def db_status(image: str, scan_fn) -> dict:
+def _db_status_strict(image: str, scan_fn) -> dict:
+    """`grype db status`. Raises ToolTimeout/ToolError if the probe itself fails;
+    unparsable output gives None fields."""
+    run = scan_fn(["grype", "db", "status", "-o", "json"], ".", 300.0,
+                  image=image, network="none")
     try:
-        run = scan_fn(["grype", "db", "status", "-o", "json"], ".", 300.0,
-                      image=image, network="none")
         data = json.loads(run.stdout or "{}")
-        return {"built": data.get("built"), "schema_version": data.get("schemaVersion"),
-                "valid": data.get("valid")}
-    except (ToolTimeout, ToolError, json.JSONDecodeError):
+    except json.JSONDecodeError:
+        data = {}
+    return {"built": data.get("built"), "schema_version": data.get("schemaVersion"),
+            "valid": data.get("valid")}
+
+
+def db_status(image: str, scan_fn) -> dict:
+    """Lenient form (never raises), e.g. for cache keys."""
+    try:
+        return _db_status_strict(image, scan_fn)
+    except (ToolTimeout, ToolError):
         return {"built": None, "schema_version": None, "valid": None}
 
 
@@ -117,8 +127,14 @@ def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIME
     if not isinstance(raw, dict) or "matches" not in raw:
         return ScanResult([], [not_evaluated(ENGINE, "unexpected JSON output (no matches)")])
 
-    version = version_fn() if version_fn else _default_version_fn(image, scan_fn)
-    grype_db = db_status(image, scan_fn)
+    try:
+        version = version_fn() if version_fn else _default_version_fn(image, scan_fn)
+    except (ToolTimeout, ToolError) as exc:
+        return version_probe_failed(ENGINE, exc)
+    try:
+        grype_db = _db_status_strict(image, scan_fn)
+    except (ToolTimeout, ToolError) as exc:
+        return version_probe_failed(ENGINE, exc)
     return ScanResult(findings=normalize_findings(raw, version, mount=mount),
                       not_evaluated=[],
                       summary={"engine": ENGINE, "grype_db": grype_db})

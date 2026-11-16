@@ -40,7 +40,7 @@ _VERSION_CMDS = {
 _INSTRUCTION_OR_MANIFEST = ("skill.md", "readme", "pyproject.toml", "package.json", "dockerfile")
 
 
-def _run_parallel(callables, max_workers=4):
+def _run_parallel(callables, max_workers=3):
     """Call each 0-arg callable, preserving order; at most max_workers at once."""
     callables = list(callables)
     if len(callables) <= 1:
@@ -50,7 +50,7 @@ def _run_parallel(callables, max_workers=4):
         return list(ex.map(lambda c: c(), callables))
 
 
-def _probe_versions(scan_fn, image, max_workers=4):
+def _probe_versions(scan_fn, image, max_workers=3):
     def probe(name, cmd):
         try:
             run = scan_fn(cmd, ".", 300.0, image=image)
@@ -101,7 +101,7 @@ def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
 
 def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
                  scan_fn=docker_scan, scanned_at=None, source_name=None,
-                 cache_dir=None, max_workers=4):
+                 cache_dir=None, max_workers=3):
     """Run the whole pipeline; write outputs; return (out_dir, score, report_md).
 
     Scanners run in parallel (<= max_workers). When cache_dir is set, each scanner's

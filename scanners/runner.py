@@ -59,6 +59,13 @@ def not_evaluated(engine: str, reason: str, *, check: str | None = None,
     return entry
 
 
+def version_probe_failed(engine: str, exc: Exception) -> ScanResult:
+    """A version / db-status probe timed out or errored: the engine is not evaluated
+    (its findings can't be tied to a tool version), and the pipeline carries on."""
+    kind = "timeout" if isinstance(exc, ToolTimeout) else "error"
+    return ScanResult([], [not_evaluated(engine, f"version probe {kind}: {exc}")])
+
+
 def _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume):
     """Build the `docker run` command. If `volume` is set, the target is read from that
     docker volume (a fast container-local staged copy) instead of a host bind mount."""

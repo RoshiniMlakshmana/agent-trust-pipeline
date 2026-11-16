@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 
 from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
-                      ToolTimeout, docker_scan, not_evaluated)
+                      ToolTimeout, docker_scan, not_evaluated, version_probe_failed)
 
 ENGINE = "syft"
 DEFAULT_TIMEOUT = 300.0
@@ -47,7 +47,10 @@ def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIME
     if not isinstance(sbom, dict) or "artifacts" not in sbom:
         return ScanResult([], [not_evaluated(ENGINE, "unexpected SBOM output (no artifacts)")])
 
-    version = version_fn() if version_fn else _default_version_fn(image, scan_fn)
+    try:
+        version = version_fn() if version_fn else _default_version_fn(image, scan_fn)
+    except (ToolTimeout, ToolError) as exc:
+        return version_probe_failed(ENGINE, exc)
     packages = sbom.get("artifacts", []) or []
     return ScanResult(findings=[], not_evaluated=[], summary={
         "engine": ENGINE,

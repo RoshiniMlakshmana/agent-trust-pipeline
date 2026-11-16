@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 
 from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
-                      ToolTimeout, docker_scan, not_evaluated)
+                      ToolTimeout, docker_scan, not_evaluated, version_probe_failed)
 
 ENGINE = "gitleaks"
 TAXONOMY = ["CWE-798"]          # Use of Hard-coded Credentials
@@ -95,5 +95,8 @@ def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIME
     if not isinstance(raw, list):
         return ScanResult([], [not_evaluated(ENGINE, "unexpected JSON output (not a list)")])
 
-    version = version_fn() if version_fn else _default_version_fn(image, scan_fn)
+    try:
+        version = version_fn() if version_fn else _default_version_fn(image, scan_fn)
+    except (ToolTimeout, ToolError) as exc:
+        return version_probe_failed(ENGINE, exc)
     return ScanResult(normalize_findings(raw, version, mount=mount), [])

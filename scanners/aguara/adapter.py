@@ -22,7 +22,7 @@ import json
 import re
 
 from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
-                      ToolTimeout, docker_scan, not_evaluated)
+                      ToolTimeout, docker_scan, not_evaluated, version_probe_failed)
 
 ENGINE = "aguara"
 DEFAULT_TIMEOUT = 300.0
@@ -115,6 +115,9 @@ def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIME
     if not isinstance(raw, dict) or "findings" not in raw:
         return ScanResult([], [not_evaluated(ENGINE, "unexpected JSON output (no findings)")])
 
-    version = version_fn() if version_fn else _default_version_fn(image, scan_fn)
+    try:
+        version = version_fn() if version_fn else _default_version_fn(image, scan_fn)
+    except (ToolTimeout, ToolError) as exc:
+        return version_probe_failed(ENGINE, exc)
     return ScanResult(findings=normalize_findings(raw, version, mount=mount),
                       not_evaluated=[], summary=_summary(raw))
