@@ -59,25 +59,37 @@ def not_evaluated(engine: str, reason: str, *, check: str | None = None,
     return entry
 
 
-def docker_scan(argv: list[str], target_dir: str | Path, timeout: float,
-                *, image: str = DEFAULT_IMAGE, network: str = "none",
-                mount: str = TARGET_MOUNT,
-                extra_mounts: list[tuple[str, str]] | None = None) -> ToolRun:
-    """Run `argv` in the scanner image against target_dir. Raises ToolTimeout/ToolError.
-
-    extra_mounts: additional (host_path, container_path) pairs, each mounted read-only
-    (e.g. a vendored rules directory). The target itself is always read-only.
-    """
-    target_dir = Path(target_dir).resolve()
+def _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume):
+    """Build the `docker run` command. If `volume` is set, the target is read from that
+    docker volume (a fast container-local staged copy) instead of a host bind mount."""
     cmd = [
         "docker", "run", "--rm",
         "--network", network,
         "--read-only", "--tmpfs", "/tmp",
-        "-v", f"{target_dir}:{mount}:ro",
     ]
+    if volume:
+        cmd += ["-v", f"{volume}:{mount}:ro"]
+    else:
+        cmd += ["-v", f"{Path(target_dir).resolve()}:{mount}:ro"]
     for host_path, container_path in (extra_mounts or []):
         cmd += ["-v", f"{Path(host_path).resolve()}:{container_path}:ro"]
     cmd += [image, *argv]
+    return cmd
+
+
+def docker_scan(argv: list[str], target_dir: str | Path, timeout: float,
+                *, image: str = DEFAULT_IMAGE, network: str = "none",
+                mount: str = TARGET_MOUNT,
+                extra_mounts: list[tuple[str, str]] | None = None,
+                volume: str | None = None) -> ToolRun:
+    """Run `argv` in the scanner image against target_dir. Raises ToolTimeout/ToolError.
+
+    extra_mounts: additional (host_path, container_path) pairs, each mounted read-only
+    (e.g. a vendored rules directory). The target itself is always read-only.
+    volume: a docker volume holding a staged copy of the target; when set, the scanner
+    reads /target from it instead of the (possibly slow) host bind mount.
+    """
+    cmd = _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume)
     try:
         proc = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
     except subprocess.TimeoutExpired as exc:
@@ -85,3 +97,27 @@ def docker_scan(argv: list[str], target_dir: str | Path, timeout: float,
     except (OSError, ValueError) as exc:
         raise ToolError(str(exc)) from exc
     return ToolRun(proc.returncode, proc.stdout, proc.stderr)
+
+
+def stage_target_volume(target_dir: str | Path, *, image: str = DEFAULT_IMAGE,
+                        name: str | None = None) -> str:
+    """Copy the target into a fresh docker volume (a fast, container-local working copy)
+    and return the volume name. The slow host filesystem is read exactly once here, so
+    the scanners that follow read from the volume instead of the bind mount.
+    """
+    from uuid import uuid4
+    target_dir = Path(target_dir).resolve()
+    name = name or f"atp-stage-{uuid4().hex[:12]}"
+    subprocess.run(["docker", "volume", "create", name],
+                   check=True, capture_output=True, text=True)
+    # Populate as root (the fresh volume is root-owned); cp -a preserves tree + perms.
+    subprocess.run(
+        ["docker", "run", "--rm", "--user", "0",
+         "-v", f"{target_dir}:/src:ro", "-v", f"{name}:/dst", image,
+         "sh", "-c", "cp -a /src/. /dst/"],
+        check=True, capture_output=True, text=True)
+    return name
+
+
+def remove_volume(name: str) -> None:
+    subprocess.run(["docker", "volume", "rm", "-f", name], capture_output=True, text=True)

@@ -20,7 +20,7 @@ from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
                       ToolTimeout, docker_scan, not_evaluated)
 
 ENGINE = "grype"
-DEFAULT_TIMEOUT = 180.0
+DEFAULT_TIMEOUT = 300.0
 
 _SEVERITY = {"NEGLIGIBLE": "info", "UNKNOWN": "info", "LOW": "low",
              "MEDIUM": "medium", "HIGH": "high", "CRITICAL": "critical"}
@@ -82,7 +82,7 @@ def normalize_findings(raw: dict, engine_version: str, *, mount: str = TARGET_MO
 
 def db_status(image: str, scan_fn) -> dict:
     try:
-        run = scan_fn(["grype", "db", "status", "-o", "json"], ".", 60.0,
+        run = scan_fn(["grype", "db", "status", "-o", "json"], ".", 300.0,
                       image=image, network="none")
         data = json.loads(run.stdout or "{}")
         return {"built": data.get("built"), "schema_version": data.get("schemaVersion"),
@@ -92,7 +92,7 @@ def db_status(image: str, scan_fn) -> dict:
 
 
 def _default_version_fn(image: str, scan_fn) -> str:
-    run = scan_fn(["grype", "version"], ".", 60.0, image=image)
+    run = scan_fn(["grype", "version"], ".", 300.0, image=image)
     import re
     m = re.search(r"([0-9]+\.[0-9]+\.[0-9]+)", (run.stdout or "") + (run.stderr or ""))
     return m.group(1) if m else "unknown"

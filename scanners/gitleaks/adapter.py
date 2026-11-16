@@ -21,7 +21,7 @@ from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
 
 ENGINE = "gitleaks"
 TAXONOMY = ["CWE-798"]          # Use of Hard-coded Credentials
-DEFAULT_TIMEOUT = 120.0
+DEFAULT_TIMEOUT = 300.0
 
 # gitleaks reports no severity. Map rule -> severity; private keys are the worst case.
 _CRITICAL_RULE_SUBSTRINGS = ("private-key",)
@@ -66,7 +66,7 @@ def normalize_findings(raw: list, engine_version: str, *, mount: str = TARGET_MO
 
 
 def _default_version_fn(image: str, scan_fn) -> str:
-    run = scan_fn(["gitleaks", "version"], ".", 60.0, image=image)
+    run = scan_fn(["gitleaks", "version"], ".", 300.0, image=image)
     out = (run.stdout or "").strip()
     return out or "unknown"
 

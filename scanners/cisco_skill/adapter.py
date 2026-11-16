@@ -97,7 +97,7 @@ def _summary(raw: dict) -> dict:
 
 
 def _default_version_fn(image: str, scan_fn) -> str:
-    run = scan_fn(["skill-scanner", "--version"], ".", 60.0, image=image)
+    run = scan_fn(["skill-scanner", "--version"], ".", 300.0, image=image)
     text = (run.stdout or "") + (run.stderr or "")
     m = re.search(r"skill-scanner\s+([0-9]+\.[0-9]+\.[0-9]+)", text)
     return m.group(1) if m else "unknown"

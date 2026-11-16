@@ -9,6 +9,7 @@ out/<overall-sha256>/: intake.json, findings.json, score.json, sbom.syft.json, r
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
 import sys
@@ -18,7 +19,8 @@ from pathlib import Path
 from intake import run_intake
 from report import build_report
 from scanners import aguara, cisco_skill, deps, gitleaks, semgrep_bandit, skillspector
-from scanners.runner import DEFAULT_IMAGE, ToolError, ToolTimeout, docker_scan
+from scanners.runner import (DEFAULT_IMAGE, ToolError, ToolTimeout, docker_scan,
+                             remove_volume, stage_target_volume)
 from scoring import classify_roles, load_rubric, score_submission
 
 _REPO = Path(__file__).resolve().parent
@@ -42,7 +44,7 @@ def _probe_versions(scan_fn, image):
     versions = {}
     for name, cmd in _VERSION_CMDS.items():
         try:
-            run = scan_fn(cmd, ".", 60.0, image=image)
+            run = scan_fn(cmd, ".", 300.0, image=image)
             m = re.search(r"[0-9]+\.[0-9]+\.[0-9]+", (run.stdout or "") + (run.stderr or ""))
             versions[name] = m.group(0) if m else "unknown"
         except (ToolTimeout, ToolError):
@@ -71,15 +73,28 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
     workdir, intake = result.work_dir, result.data
     file_texts = _collect_file_texts(workdir)
 
-    findings, not_evaluated, summaries = [], [], {}
-    for name, adapter in (("gitleaks", gitleaks), ("semgrep_bandit", semgrep_bandit),
-                          ("skillspector", skillspector), ("aguara", aguara),
-                          ("cisco", cisco_skill), ("deps", deps)):
-        r = adapter.run(workdir, scan_fn=scan_fn, image=image)
-        findings += r.findings
-        not_evaluated += r.not_evaluated
-        if r.summary:
-            summaries[name] = r.summary
+    # Stage the target into a fast container-local docker volume so the scanners don't
+    # read through a slow host bind mount. Only when using the real docker runner.
+    staged = None
+    active_scan_fn = scan_fn
+    if scan_fn is docker_scan:
+        staged = stage_target_volume(workdir, image=image)
+        active_scan_fn = functools.partial(docker_scan, volume=staged)
+
+    try:
+        findings, not_evaluated, summaries = [], [], {}
+        for name, adapter in (("gitleaks", gitleaks), ("semgrep_bandit", semgrep_bandit),
+                              ("skillspector", skillspector), ("aguara", aguara),
+                              ("cisco", cisco_skill), ("deps", deps)):
+            r = adapter.run(workdir, scan_fn=active_scan_fn, image=image)
+            findings += r.findings
+            not_evaluated += r.not_evaluated
+            if r.summary:
+                summaries[name] = r.summary
+        versions = _probe_versions(active_scan_fn, image)
+    finally:
+        if staged:
+            remove_volume(staged)
 
     rubric = load_rubric()
     score = score_submission(findings, intake, summaries={"skillspector": summaries.get("skillspector", {}),
@@ -90,7 +105,6 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
     paths |= {e["path"] for e in intake["files"]} | {e["path"] for e in intake["rejected_files"]}
     roles = classify_roles(sorted(p for p in paths if p), file_texts, rubric)
 
-    versions = _probe_versions(scan_fn, image)
     semgrep_ruleset = (_REPO / "scanners" / "semgrep" / "rules" / "VERSION").read_text(encoding="utf-8").strip()
     grype_db = (summaries.get("deps") or {}).get("grype_db") or {}
     scanned_at = scanned_at or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")

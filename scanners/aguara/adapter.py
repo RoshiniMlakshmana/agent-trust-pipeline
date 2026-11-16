@@ -25,7 +25,7 @@ from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
                       ToolTimeout, docker_scan, not_evaluated)
 
 ENGINE = "aguara"
-DEFAULT_TIMEOUT = 180.0
+DEFAULT_TIMEOUT = 300.0
 
 _SEVERITY_INT = {0: "info", 1: "low", 2: "medium", 3: "high", 4: "critical"}
 _SEVERITY_NAME = {"INFO": "info", "LOW": "low", "MEDIUM": "medium",
@@ -87,7 +87,7 @@ def _summary(raw: dict) -> dict:
 
 
 def _default_version_fn(image: str, scan_fn) -> str:
-    run = scan_fn(["aguara", "version"], ".", 60.0, image=image)
+    run = scan_fn(["aguara", "version"], ".", 300.0, image=image)
     text = (run.stdout or "") + (run.stderr or "")
     m = re.search(r"aguara\s+([0-9]+\.[0-9]+\.[0-9]+)", text)
     return m.group(1) if m else "unknown"

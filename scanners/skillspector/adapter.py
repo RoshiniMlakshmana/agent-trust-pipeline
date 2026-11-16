@@ -28,7 +28,7 @@ from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
                       ToolTimeout, docker_scan, not_evaluated)
 
 ENGINE = "skillspector"
-DEFAULT_TIMEOUT = 600.0
+DEFAULT_TIMEOUT = 300.0
 
 _SEVERITY = {
     "CRITICAL": "critical", "HIGH": "high", "MEDIUM": "medium",
