@@ -158,12 +158,23 @@ def tool_rows(versions, semgrep_ruleset, grype_db):
     return rows
 
 
+def footer_engines(score):
+    """Engines that actually ran and applied to the target: every Phase 1 engine except
+    scoring's not_applicable ones and any that failed as a whole engine (a not_evaluated
+    entry with no `check` and no `file`). A skipped partial check does not remove one."""
+    na = set(score.get("not_applicable") or [])
+    failed = {e["engine"] for e in score.get("not_evaluated", [])
+              if not e.get("check") and not e.get("file")}
+    return [eng for eng in TOOL_ENGINES if eng not in na and eng not in failed]
+
+
 def passed_footer(score, sha, scanned_at):
-    """The exact CLAUDE.md sentence for a Passed result, else None."""
+    """The exact CLAUDE.md sentence for a Passed result, naming only the engines that ran
+    and applied (footer_engines), else None."""
     if score["gate"] != "Passed":
         return None
-    return (f"No blocking issues found by tools {', '.join(TOOL_ENGINES)} on hash {sha} "
-            f"at date {scanned_at}.")
+    return (f"No blocking issues found by tools {', '.join(footer_engines(score))} on hash "
+            f"{sha} at date {scanned_at}.")
 
 
 # ---------------------------------------------------------------------------

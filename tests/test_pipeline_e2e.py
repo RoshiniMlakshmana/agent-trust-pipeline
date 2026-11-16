@@ -111,8 +111,10 @@ def test_passed_footer_exact_wording(malicious_dir, tmp_path):
         scan_fn=_scan_fn_for(CACHE[key]), scanned_at="2026-11-15 00:00 UTC", source_name="greeter")
     assert score["gate"] == "Passed"
     sha = json.loads((out_dir / "intake.json").read_text(encoding="utf-8"))["overall_sha256"]
+    # greeter has no dependency manifest: osv-scanner, syft and grype did not apply, so the
+    # footer names only the engines that ran and applied.
     expected = (f"No blocking issues found by tools gitleaks, semgrep, bandit, skillspector, "
-                f"aguara, cisco-skill-scanner, osv-scanner, syft, grype on hash {sha} "
+                f"aguara, cisco-skill-scanner on hash {sha} "
                 f"at date 2026-11-15 00:00 UTC.")
     assert expected in report_md
 

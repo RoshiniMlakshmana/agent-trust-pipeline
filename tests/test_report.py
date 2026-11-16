@@ -155,3 +155,61 @@ def test_report_never_calls_not_applicable_a_pass_word():
     md = _build([], {}, _na_score(["cisco-skill-scanner"], [CISCO_NO_SKILLS])).lower()
     for banned in ("safe", "secure", "approved"):
         assert banned not in md
+
+
+# ---------------------------------------------------------------------------
+# Passed footer: only engines that actually ran and applied
+# ---------------------------------------------------------------------------
+
+from report.report import passed_footer
+
+ALL9 = ["gitleaks", "semgrep", "bandit", "skillspector", "aguara", "cisco-skill-scanner",
+        "osv-scanner", "syft", "grype"]
+
+
+def _passed(not_applicable=(), not_evaluated=()):
+    s = _score()
+    s["not_applicable"] = list(not_applicable)
+    s["not_evaluated"] = list(not_evaluated)
+    return s
+
+
+def _tools(footer):
+    return footer.split("found by tools ", 1)[1].split(" on hash ", 1)[0].split(", ")
+
+
+def test_footer_lists_every_engine_when_all_ran_and_applied():
+    f = passed_footer(_passed(), "a" * 64, "D")
+    assert f == f"No blocking issues found by tools {', '.join(ALL9)} on hash {'a' * 64} at date D."
+
+
+def test_footer_omits_not_applicable_engines():
+    f = passed_footer(_passed(["cisco-skill-scanner"],
+                              [{"engine": "cisco-skill-scanner", "reason": "No skills found"}]), "h", "D")
+    assert "cisco-skill-scanner" not in _tools(f)
+    assert _tools(f) == [e for e in ALL9 if e != "cisco-skill-scanner"]
+
+
+def test_footer_omits_dependency_engines_without_a_manifest():
+    f = passed_footer(_passed(["grype", "osv-scanner", "syft"]), "h", "D")
+    assert _tools(f) == ["gitleaks", "semgrep", "bandit", "skillspector", "aguara",
+                         "cisco-skill-scanner"]
+
+
+def test_footer_omits_an_engine_that_did_not_run():
+    f = passed_footer(_passed(not_evaluated=[{"engine": "aguara", "reason": "scan not completed"}]),
+                      "h", "D")
+    assert "aguara" not in _tools(f)
+
+
+def test_footer_keeps_an_engine_with_only_a_partial_check_skipped():
+    ne = [{"engine": "skillspector", "check": "dependency_check", "reason": "offline"},
+          {"engine": "semgrep", "file": "x.py", "reason": "unparsable"}]
+    f = passed_footer(_passed(not_evaluated=ne), "h", "D")
+    assert "skillspector" in _tools(f) and "semgrep" in _tools(f)
+
+
+def test_footer_in_report_and_none_when_not_passed():
+    md = _build([], {}, _passed(["grype", "osv-scanner", "syft"]))
+    assert "found by tools gitleaks, semgrep, bandit, skillspector, aguara, cisco-skill-scanner on hash" in md
+    assert passed_footer(_score("Blocked", None), "h", "D") is None

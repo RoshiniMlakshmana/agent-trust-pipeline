@@ -241,7 +241,7 @@ def test_result_page_content(env):
     meta = json.loads((out_dir / "meta.json").read_text(encoding="utf-8"))
     assert meta["scanned_at"] in t                         # scan date
     assert (f"No blocking issues found by tools gitleaks, semgrep, bandit, skillspector, "
-            f"aguara, cisco-skill-scanner, osv-scanner, syft, grype on hash {h} "
+            f"aguara, cisco-skill-scanner on hash {h} "
             f"at date {meta['scanned_at']}.") in t
     _no_banned_words(t)
 
