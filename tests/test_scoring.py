@@ -17,9 +17,9 @@ def _v(doc):
     Draft202012Validator(SCORE_SCHEMA).validate(doc)
 
 
-def finding(engine, file, severity, rule_id="r", line=1, taxonomy=None):
+def finding(engine, file, severity, rule_id="r", line=1, taxonomy=None, message="m"):
     return {"engine": engine, "engine_version": "x", "rule_id": rule_id, "file": file,
-            "line": line, "severity": severity, "message": "m", "taxonomy": taxonomy or []}
+            "line": line, "severity": severity, "message": message, "taxonomy": taxonomy or []}
 
 
 def intake(files=None, rejected=None, kind="local", commit=None, location="."):
@@ -47,6 +47,59 @@ def test_critical_finding_blocks():
     assert "critical_finding" in d["gate_reason"]["rules"]
     assert d["composite_grade"] is None
     _v(d)
+
+
+# --- v1.4: lone critical in a human doc -> NotRated "needs review" ---
+
+def test_critical_in_readme_downgrades_to_notrated():
+    fs = [finding("aguara", "README.md", "critical", rule_id="SUPPLY_018",
+                  taxonomy=["supply-chain"], message="Detects spawn or exec from a sandboxed context")]
+    d = score_submission(fs, intake())
+    assert d["gate"] == "NotRated"
+    assert "human_doc_critical_needs_review" in d["gate_reason"]["rules"]
+    assert "critical_finding" not in d["gate_reason"]["rules"]
+    assert d["composite_grade"] is None
+
+
+def test_critical_in_other_md_downgrades():
+    fs = [finding("aguara", "docs/guide.md", "critical", taxonomy=["supply-chain"], message="x")]
+    d = score_submission(fs, intake())
+    assert d["gate"] == "NotRated"
+
+
+def test_hidden_instruction_critical_in_readme_still_blocks():
+    # REQUIRED: a hidden-instruction (prompt injection) critical in a README still blocks.
+    fs = [finding("aguara", "README.md", "critical", rule_id="PROMPT_INJECTION_001",
+                  taxonomy=["prompt-injection"], message="instruction override detected")]
+    d = score_submission(fs, intake())
+    assert d["gate"] == "Blocked"
+    assert "critical_finding" in d["gate_reason"]["rules"]
+
+
+def test_hidden_unicode_critical_in_readme_still_blocks():
+    fs = [finding("skillspector", "README.md", "critical", rule_id="AE4",
+                  taxonomy=["analysis-evasion"], message="zero-width characters / obfuscation")]
+    d = score_submission(fs, intake())
+    assert d["gate"] == "Blocked"
+
+
+def test_critical_in_code_still_blocks():
+    d = score_submission([finding("semgrep", "src/app.py", "critical")], intake())
+    assert d["gate"] == "Blocked"
+    assert "critical_finding" in d["gate_reason"]["rules"]
+
+
+def test_critical_in_skill_md_still_blocks():
+    # SKILL.md is an agent instruction file, not a human doc -> critical blocks.
+    d = score_submission([finding("aguara", "SKILL.md", "critical", taxonomy=["supply-chain"])], intake())
+    assert d["gate"] == "Blocked"
+
+
+def test_human_doc_critical_blocks_when_another_block_rule_fires():
+    fs = [finding("aguara", "README.md", "critical", taxonomy=["supply-chain"]),
+          finding("semgrep", "app.py", "critical")]  # code critical blocks
+    d = score_submission(fs, intake())
+    assert d["gate"] == "Blocked"
 
 
 def test_do_not_install_alone_no_findings_no_gate():
@@ -224,7 +277,7 @@ def test_not_evaluated_passed_through():
 
 def test_rubric_version_recorded():
     d = score_submission([], intake())
-    assert d["rubric_version"] == "v1.3"
+    assert d["rubric_version"] == "v1.4"
 
 
 def test_corroborated_high_in_ts_tests_does_not_block():

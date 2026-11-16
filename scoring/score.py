@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 from intake.evasion import is_instruction_file
-from .file_roles import classify_roles
+from .file_roles import classify_roles, is_human_doc
 
 _SEV_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 _RUBRIC_DIR = Path(__file__).resolve().parent
@@ -72,12 +72,25 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
         return role_of(f.get("file", "")) == "runtime"
 
     # --- Blocked rules (all evaluated; all fired ones recorded) ---
-    # A critical blocks regardless of file role.
-    criticals = [f for f in findings if f.get("severity") == "critical"]
-    if criticals:
+    # A critical blocks, EXCEPT a lone critical in a human doc (README/other .md, not an
+    # agent instruction file) whose category is not prompt-injection/hidden-unicode/
+    # evasion-padding: that is downgraded to NotRated "needs review".
+    kw = rubric.get("human_doc_critical", {}).get("still_blocks_keywords", [])
+    block_crit, review_crit = [], []
+    for f in findings:
+        if f.get("severity") != "critical":
+            continue
+        text = (" ".join(f.get("taxonomy", [])) + " " + str(f.get("rule_id", ""))
+                + " " + str(f.get("message", ""))).lower()
+        hidden_category = any(k in text for k in kw)
+        if is_human_doc(f.get("file", ""), rubric) and not hidden_category:
+            review_crit.append(f)
+        else:
+            block_crit.append(f)
+    if block_crit:
         rules.append("critical_finding")
         triggers += [f"critical: {f.get('engine')} {f.get('rule_id')} @ {f.get('file')}"
-                     for f in criticals]
+                     for f in block_crit]
 
     reject_subs = rubric["hard_gate_rejection_reasons"]
     for rj in intake.get("rejected_files", []):
@@ -115,6 +128,14 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
     # --- NotRated tier (if nothing blocked) ---
     nr_rules: list = []
     nr_triggers: list = []
+
+    # A lone critical in a human doc -> needs review.
+    if review_crit:
+        nr_rules.append("human_doc_critical_needs_review")
+        for f in review_crit:
+            nr_triggers.append(f"critical in human doc {f.get('file')}: "
+                               f"{f.get('engine')} {f.get('rule_id')} (not a hidden-"
+                               "instruction category) -- needs review")
 
     # SkillSpector DO_NOT_INSTALL: review only if it has a high/critical in a RUNTIME file.
     if (summaries.get("skillspector") or {}).get("recommendation") == "DO_NOT_INSTALL":

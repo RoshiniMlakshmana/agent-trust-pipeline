@@ -1,6 +1,6 @@
 # Trust-scoring rubric. Weights and deductions are a FIRST PROPOSAL, deliberately kept
 # here (not in code) so they can be tuned without touching logic.
-rubric_version: v1.3
+rubric_version: v1.4
 
 # --- File roles -------------------------------------------------------------
 # A file is "non-runtime" (test/config/lockfile) unless it is referenced by an
@@ -89,6 +89,26 @@ hard_gate_rejection_reasons:
   - pyc
   - archive
   - binary
+
+# A lone critical in a human doc (README or other .md that is NOT an agent instruction
+# file) is downgraded to NotRated "needs review" instead of Blocked -- UNLESS its
+# category matches one of these keywords (prompt injection / hidden unicode / evasion
+# padding), which still blocks. Criticals in code and agent instruction files always
+# block.
+human_doc_critical:
+  still_blocks_keywords:
+    - "prompt-injection"
+    - "prompt injection"
+    - "prompt_injection"
+    - "injection"
+    - "hidden-unicode"
+    - "hidden unicode"
+    - "zero-width"
+    - "zero_width"
+    - "bidirectional"
+    - "evasion"
+    - "padding"
+    - "obfuscat"
 
 # NotRated: a file both reads secrets AND sends out, but nothing hard-gated it.
 notrated:

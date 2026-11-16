@@ -80,6 +80,11 @@ def _is_human_doc(base: str, rubric: dict) -> bool:
     return low.endswith(".md")
 
 
+def is_human_doc(path: str, rubric: dict) -> bool:
+    """True if `path` is a human doc (README / other .md) and NOT an agent instruction."""
+    return _is_human_doc(_basename(path), rubric)
+
+
 def _is_manifest(base: str, rubric: dict) -> bool:
     return base.lower() in rubric["file_roles"]["manifest_basenames"]
 
