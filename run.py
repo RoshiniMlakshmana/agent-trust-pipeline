@@ -18,8 +18,8 @@ from pathlib import Path
 
 from intake import run_intake
 from report import build_report
-from scanners import aguara, cisco_skill, deps, gitleaks, semgrep_bandit, skillspector
-from scanners.runner import (DEFAULT_IMAGE, ToolError, ToolTimeout, docker_scan,
+from scanners import aguara, cisco_skill, deps, gitleaks, scan_cache, semgrep_bandit, skillspector
+from scanners.runner import (DEFAULT_IMAGE, ScanResult, ToolError, ToolTimeout, docker_scan,
                              remove_volume, stage_target_volume)
 from scoring import classify_roles, load_rubric, score_submission
 
@@ -40,16 +40,26 @@ _VERSION_CMDS = {
 _INSTRUCTION_OR_MANIFEST = ("skill.md", "readme", "pyproject.toml", "package.json", "dockerfile")
 
 
-def _probe_versions(scan_fn, image):
-    versions = {}
-    for name, cmd in _VERSION_CMDS.items():
+def _run_parallel(callables, max_workers=4):
+    """Call each 0-arg callable, preserving order; at most max_workers at once."""
+    callables = list(callables)
+    if len(callables) <= 1:
+        return [c() for c in callables]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max_workers) as ex:
+        return list(ex.map(lambda c: c(), callables))
+
+
+def _probe_versions(scan_fn, image, max_workers=4):
+    def probe(name, cmd):
         try:
             run = scan_fn(cmd, ".", 300.0, image=image)
             m = re.search(r"[0-9]+\.[0-9]+\.[0-9]+", (run.stdout or "") + (run.stderr or ""))
-            versions[name] = m.group(0) if m else "unknown"
+            return name, (m.group(0) if m else "unknown")
         except (ToolTimeout, ToolError):
-            versions[name] = "unknown"
-    return versions
+            return name, "unknown"
+    items = list(_VERSION_CMDS.items())
+    return dict(_run_parallel([lambda n=n, c=c: probe(n, c) for n, c in items], max_workers))
 
 
 def _collect_file_texts(workdir: Path) -> dict:
@@ -66,12 +76,42 @@ def _collect_file_texts(workdir: Path) -> dict:
     return texts
 
 
+_ADAPTERS = (("gitleaks", gitleaks), ("semgrep_bandit", semgrep_bandit),
+             ("skillspector", skillspector), ("aguara", aguara),
+             ("cisco", cisco_skill), ("deps", deps))
+
+
+def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
+    if name == "gitleaks":
+        return {"gitleaks": versions.get("gitleaks")}
+    if name == "semgrep_bandit":
+        return {"semgrep": versions.get("semgrep"), "bandit": versions.get("bandit"),
+                "ruleset": semgrep_ruleset}
+    if name == "skillspector":
+        return {"skillspector": versions.get("skillspector")}
+    if name == "aguara":
+        return {"aguara": versions.get("aguara")}
+    if name == "cisco":
+        return {"cisco": versions.get("cisco-skill-scanner")}
+    if name == "deps":
+        return {"osv": versions.get("osv-scanner"), "grype": versions.get("grype"),
+                "syft": versions.get("syft"), "grype_db": grype_db_built}
+    return {}
+
+
 def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
-                 scan_fn=docker_scan, scanned_at=None, source_name=None):
-    """Run the whole pipeline; write outputs; return (out_dir, score, report_md)."""
+                 scan_fn=docker_scan, scanned_at=None, source_name=None,
+                 cache_dir=None, max_workers=4):
+    """Run the whole pipeline; write outputs; return (out_dir, score, report_md).
+
+    Scanners run in parallel (<= max_workers). When cache_dir is set, each scanner's
+    result is cached by (overall hash, engine, versions) and reused on an unchanged
+    target with unchanged tool/ruleset versions.
+    """
     result = run_intake(source, commit=commit)
     workdir, intake = result.work_dir, result.data
     file_texts = _collect_file_texts(workdir)
+    semgrep_ruleset = (_REPO / "scanners" / "semgrep" / "rules" / "VERSION").read_text(encoding="utf-8").strip()
 
     # Stage the target into a fast container-local docker volume so the scanners don't
     # read through a slow host bind mount. Only when using the real docker runner.
@@ -82,19 +122,42 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
         active_scan_fn = functools.partial(docker_scan, volume=staged)
 
     try:
-        findings, not_evaluated, summaries = [], [], {}
-        for name, adapter in (("gitleaks", gitleaks), ("semgrep_bandit", semgrep_bandit),
-                              ("skillspector", skillspector), ("aguara", aguara),
-                              ("cisco", cisco_skill), ("deps", deps)):
-            r = adapter.run(workdir, scan_fn=active_scan_fn, image=image)
-            findings += r.findings
-            not_evaluated += r.not_evaluated
-            if r.summary:
-                summaries[name] = r.summary
-        versions = _probe_versions(active_scan_fn, image)
+        versions = _probe_versions(active_scan_fn, image, max_workers)   # needed for cache keys
+        grype_db_built = None
+        if cache_dir:
+            try:
+                grype_db_built = deps.grype_adapter.db_status(image, active_scan_fn).get("built")
+            except Exception:
+                grype_db_built = None
+
+        def make_task(name, adapter):
+            def task():
+                key = None
+                if cache_dir:
+                    kv = _key_versions(name, versions, semgrep_ruleset, grype_db_built)
+                    key = scan_cache.cache_key(intake["overall_sha256"], name, kv)
+                    hit = scan_cache.load(cache_dir, key)
+                    if hit is not None:
+                        return name, ScanResult(hit["findings"], hit["not_evaluated"], hit["summary"])
+                r = adapter.run(workdir, scan_fn=active_scan_fn, image=image)
+                if cache_dir and key:
+                    scan_cache.store(cache_dir, key, {"findings": r.findings,
+                                                      "not_evaluated": r.not_evaluated,
+                                                      "summary": r.summary})
+                return name, r
+            return task
+
+        results = _run_parallel([make_task(n, a) for n, a in _ADAPTERS], max_workers)
     finally:
         if staged:
             remove_volume(staged)
+
+    findings, not_evaluated, summaries = [], [], {}
+    for name, r in results:
+        findings += r.findings
+        not_evaluated += r.not_evaluated
+        if r.summary:
+            summaries[name] = r.summary
 
     rubric = load_rubric()
     score = score_submission(findings, intake, summaries={"skillspector": summaries.get("skillspector", {}),
@@ -105,7 +168,6 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
     paths |= {e["path"] for e in intake["files"]} | {e["path"] for e in intake["rejected_files"]}
     roles = classify_roles(sorted(p for p in paths if p), file_texts, rubric)
 
-    semgrep_ruleset = (_REPO / "scanners" / "semgrep" / "rules" / "VERSION").read_text(encoding="utf-8").strip()
     grype_db = (summaries.get("deps") or {}).get("grype_db") or {}
     scanned_at = scanned_at or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     source_name = source_name or Path(str(source).rstrip("/")).name or str(source)
