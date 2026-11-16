@@ -44,13 +44,21 @@ requirements (`docker/locks/`, see its README). Base images are pinned by digest
 Build and check (from the repo root):
 
 ```sh
-docker build -f docker/Dockerfile.scanners -t agent-trust-scanners:phase1 .
+scripts/build_scanner_image.sh
 docker run --rm --network none --read-only --tmpfs /tmp agent-trust-scanners:phase1 check_tools.sh
 ```
 
+`build_scanner_image.sh` builds `docker/Dockerfile.scanners`, whose last step records every
+tool's version and the baked Grype DB status in `/versions.json`, and stamps that JSON onto
+the image as the label `org.agent-trust.versions`. The pipeline reads tool versions and
+the DB build date from that label with `docker image inspect`, so no version or
+db-status container runs at scan time. An image without the label still scans, but each
+engine is recorded as not evaluated ("version metadata missing") and the result is
+NotRated. Build with the script, not a bare `docker build`.
+
 **Rebuild the image regularly (at least weekly).** Grype's vulnerability database is
 baked in at build time because scans have no network, so it gets older until the next
-build. Every report shows the DB build date from `grype db status`.
+build. Every report shows the DB build date (`grype db status` at build time, from the image label).
 
 `check_tools.sh` prints each tool's version, fails if it differs from the pin, confirms
 the container runs as a non-root user, and confirms there is no network (only `lo`,

@@ -168,6 +168,16 @@ ENV SEMGREP_SEND_METRICS=off \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_INPUT=1
 
+# Record every tool's version and the baked Grype DB status ONCE, at build time.
+# scripts/build_scanner_image.sh copies /versions.json out (docker create + docker cp,
+# nothing started) and stamps it onto the final image as the label
+# org.agent-trust.versions; the pipeline reads that with `docker image inspect`, so no
+# version/db-status probe container runs at scan time. Fails the build if any version
+# or the DB build date cannot be determined.
+COPY docker/collect_versions.py /opt/atp/collect_versions.py
+RUN python /opt/atp/collect_versions.py > /versions.json \
+ && chmod 0444 /versions.json
+
 # Non-root user. Scanners never need root.
 RUN groupadd --gid 10001 scanner \
  && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin scanner \

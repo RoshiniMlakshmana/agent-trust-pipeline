@@ -77,7 +77,7 @@ def test_cache_reuse_second_run_skips_scans(tmp_path):
     assert s1["composite_grade"] == s2["composite_grade"]
 
 
-def test_cache_invalidated_when_a_version_changes(tmp_path):
+def test_cache_invalidated_when_a_version_changes(tmp_path, image_meta):
     src = REPO / "fixtures" / "benign" / "greeter"
     entry = CACHE["benign.greeter"]
     cache_dir = tmp_path / "cache"
@@ -87,14 +87,14 @@ def test_cache_invalidated_when_a_version_changes(tmp_path):
                           scan_fn=_counting_scan_fn(entry, calls1),
                           cache_dir=str(cache_dir), source_name="greeter")
 
-    # bump gitleaks' reported version -> its cache key changes -> only gitleaks re-scans
-    bumped = {"gitleaks": "9.9.9", "semgrep": "1.185.0", "bandit": "bandit 1.9.4",
-              "skillspector": "SkillSpector v2.13.4", "aguara": "aguara 0.28.0",
-              "cisco": "skill-scanner 2.3.2", "osv": "osv-scanner 2.7.1",
-              "syft": "Version: 1.57.1", "grype": "Version: 0.121.3"}
+    # bump gitleaks' version in the image metadata -> its cache key changes -> only
+    # gitleaks re-scans
+    from scanners import runner
+    image_meta["tools"]["gitleaks"] = "9.9.9"
+    runner._IMAGE_META.clear()
     calls2 = []
     pipeline.run_pipeline(str(src), out_root=str(tmp_path / "o2"),
-                          scan_fn=_counting_scan_fn(entry, calls2, versions=bumped),
+                          scan_fn=_counting_scan_fn(entry, calls2),
                           cache_dir=str(cache_dir), source_name="greeter")
     assert "gitleaks" in calls2                  # gitleaks re-ran (version changed)
     assert "skillspector" not in calls2          # others still cached

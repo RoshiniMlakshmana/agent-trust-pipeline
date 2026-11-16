@@ -63,11 +63,83 @@ def not_evaluated(engine: str, reason: str, *, check: str | None = None,
     return entry
 
 
+class VersionMetadataMissing(ToolError):
+    """The scanner image carries no usable version metadata for a tool."""
+
+
 def version_probe_failed(engine: str, exc: Exception) -> ScanResult:
-    """A version / db-status probe timed out or errored: the engine is not evaluated
+    """A tool's version (or the Grype DB status) is unknown: the engine is not evaluated
     (its findings can't be tied to a tool version), and the pipeline carries on."""
-    kind = "timeout" if isinstance(exc, ToolTimeout) else "error"
-    return ScanResult([], [not_evaluated(engine, f"version probe {kind}: {exc}")])
+    if isinstance(exc, VersionMetadataMissing):
+        reason = f"version metadata missing: {exc}"
+    else:
+        kind = "timeout" if isinstance(exc, ToolTimeout) else "error"
+        reason = f"version probe {kind}: {exc}"
+    return ScanResult([], [not_evaluated(engine, reason)])
+
+
+# ---------------------------------------------------------------------------
+# Tool versions from image metadata (no container)
+# ---------------------------------------------------------------------------
+# docker/collect_versions.py records every tool's version and the Grype DB status at
+# image build time; scripts/build_scanner_image.sh stamps that JSON onto the image as
+# this label. Reading it needs only `docker image inspect`, so no version/db-status
+# probe container is ever started (they could hang on Docker Desktop).
+
+VERSIONS_LABEL = "org.agent-trust.versions"
+INSPECT_TIMEOUT = 30.0
+_IMAGE_META: dict = {}        # image -> metadata; only successful reads are memoised
+
+
+def _inspect_labels(image: str) -> dict:
+    """The image's labels via `docker image inspect` ({} if unavailable)."""
+    try:
+        proc = subprocess.run(["docker", "image", "inspect", "--format",
+                               "{{json .Config.Labels}}", image],
+                              capture_output=True, text=True, timeout=INSPECT_TIMEOUT)
+    except (subprocess.TimeoutExpired, OSError, ValueError):
+        return {}
+    if proc.returncode != 0:
+        return {}
+    try:
+        labels = json.loads(proc.stdout or "null")
+    except json.JSONDecodeError:
+        return {}
+    return labels if isinstance(labels, dict) else {}
+
+
+def image_metadata(image: str) -> dict | None:
+    """The version metadata recorded in the image at build time, or None."""
+    if image in _IMAGE_META:
+        return _IMAGE_META[image]
+    raw = _inspect_labels(image).get(VERSIONS_LABEL)
+    try:
+        meta = json.loads(raw) if isinstance(raw, str) else None
+    except json.JSONDecodeError:
+        meta = None
+    if not isinstance(meta, dict) or not isinstance(meta.get("tools"), dict):
+        return None
+    _IMAGE_META[image] = meta
+    return meta
+
+
+def tool_version(image: str, engine: str) -> str:
+    """`engine`'s version from the image metadata. Raises VersionMetadataMissing."""
+    v = ((image_metadata(image) or {}).get("tools") or {}).get(engine)
+    if not v:
+        raise VersionMetadataMissing(f"no {engine} version in image {image} "
+                                     f"(label {VERSIONS_LABEL})")
+    return str(v)
+
+
+def grype_db_metadata(image: str) -> dict:
+    """Grype DB status recorded at build time. Raises VersionMetadataMissing."""
+    db = (image_metadata(image) or {}).get("grype_db")
+    if not isinstance(db, dict) or not db.get("built"):
+        raise VersionMetadataMissing(f"no grype DB status in image {image} "
+                                     f"(label {VERSIONS_LABEL})")
+    return {"built": db.get("built"), "schema_version": db.get("schema_version"),
+            "valid": db.get("valid")}
 
 
 def _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume, name=None):

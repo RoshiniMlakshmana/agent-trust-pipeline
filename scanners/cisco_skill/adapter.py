@@ -15,15 +15,15 @@ and the JSON shape were taken from `skill-scanner --help`, `scan-all --help`,
 Severity is a string (INFO/LOW/MEDIUM/HIGH/CRITICAL). Messages are built from the
 finding's title/description (static rule text) only, never the matched `snippet`. The
 per-skill `is_safe` flags are aggregated into ScanResult.summary. The tool version
-comes from `skill-scanner --version`.
+comes from the image metadata (`skill-scanner --version` at build time).
 """
 from __future__ import annotations
 
 import json
-import re
 
 from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
-                      ToolTimeout, docker_scan, not_evaluated, version_probe_failed)
+                      ToolTimeout, docker_scan, not_evaluated, tool_version,
+                      version_probe_failed)
 
 ENGINE = "cisco-skill-scanner"
 # Bump when normalised rows change shape (they are what the scan cache stores).
@@ -106,10 +106,8 @@ def _summary(raw: dict) -> dict:
 
 
 def _default_version_fn(image: str, scan_fn) -> str:
-    run = scan_fn(["skill-scanner", "--version"], ".", 300.0, image=image)
-    text = (run.stdout or "") + (run.stderr or "")
-    m = re.search(r"skill-scanner\s+([0-9]+\.[0-9]+\.[0-9]+)", text)
-    return m.group(1) if m else "unknown"
+    """Version recorded in the image metadata at build time (no container)."""
+    return tool_version(image, ENGINE)
 
 
 def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIMEOUT,

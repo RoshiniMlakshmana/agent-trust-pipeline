@@ -10,15 +10,15 @@ real runs (tests/golden/bandit/).
 
 Severity: Bandit reports issue_severity x issue_confidence (each LOW/MEDIUM/HIGH); the
 pair is mapped to one normalised severity. Bandit's JSON carries no version, so the
-tool version is read from `bandit --version`.
+tool version comes from the image metadata (`bandit --version` at build time).
 """
 from __future__ import annotations
 
 import json
-import re
 
 from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
-                      ToolTimeout, docker_scan, not_evaluated, version_probe_failed)
+                      ToolTimeout, docker_scan, not_evaluated, tool_version,
+                      version_probe_failed)
 
 ENGINE = "bandit"
 DEFAULT_TIMEOUT = 300.0
@@ -79,10 +79,8 @@ def normalize_findings(raw: dict, engine_version: str, *, mount: str = TARGET_MO
 
 
 def _default_version_fn(image: str, scan_fn) -> str:
-    run = scan_fn(["bandit", "--version"], ".", 300.0, image=image)
-    text = (run.stdout or "") + (run.stderr or "")
-    m = re.search(r"bandit\s+([0-9]+\.[0-9]+\.[0-9]+)", text)
-    return m.group(1) if m else "unknown"
+    """Version recorded in the image metadata at build time (no container)."""
+    return tool_version(image, ENGINE)
 
 
 def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIMEOUT,

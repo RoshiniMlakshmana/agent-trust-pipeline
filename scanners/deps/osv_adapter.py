@@ -18,7 +18,8 @@ from __future__ import annotations
 import json
 
 from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
-                      ToolTimeout, docker_scan, not_evaluated, version_probe_failed)
+                      ToolTimeout, docker_scan, not_evaluated, tool_version,
+                      version_probe_failed)
 
 ENGINE = "osv-scanner"
 DEFAULT_TIMEOUT = 300.0
@@ -75,10 +76,8 @@ def normalize_findings(raw: dict, engine_version: str, *, mount: str = TARGET_MO
 
 
 def _default_version_fn(image: str, scan_fn) -> str:
-    run = scan_fn(["osv-scanner", "--version"], ".", 300.0, image=image)
-    import re
-    m = re.search(r"([0-9]+\.[0-9]+\.[0-9]+)", (run.stdout or "") + (run.stderr or ""))
-    return m.group(1) if m else "unknown"
+    """Version recorded in the image metadata at build time (no container)."""
+    return tool_version(image, ENGINE)
 
 
 def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIMEOUT,

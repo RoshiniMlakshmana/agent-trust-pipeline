@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import functools
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -22,25 +21,17 @@ from intake import run_intake
 from report import build_report
 from scanners import aguara, cisco_skill, deps, gitleaks, scan_cache, semgrep_bandit, skillspector
 from scanners.runner import (DEFAULT_IMAGE, ScanResult, StagingIntegrityError, ToolError,
-                             ToolTimeout, check_docker_visible, docker_scan, remove_volume,
-                             stage_target_volume)
+                             ToolTimeout, check_docker_visible, docker_scan, image_metadata,
+                             remove_volume, stage_target_volume)
 from scanners.runner import not_evaluated as make_not_evaluated  # `not_evaluated` is a local below
 from scoring import classify_roles, load_rubric, score_submission
 
 _REPO = Path(__file__).resolve().parent
 
-# engine name -> version command (run in the scanner image)
-_VERSION_CMDS = {
-    "gitleaks": ["gitleaks", "version"],
-    "semgrep": ["semgrep", "--version"],
-    "bandit": ["bandit", "--version"],
-    "skillspector": ["skillspector", "--version"],
-    "aguara": ["aguara", "version"],
-    "cisco-skill-scanner": ["skill-scanner", "--version"],
-    "osv-scanner": ["osv-scanner", "--version"],
-    "syft": ["syft", "version"],
-    "grype": ["grype", "version"],
-}
+# Every Phase 1 engine. Their versions (and the Grype DB build date) are read from the
+# scanner image's metadata label -- recorded at image build time, no container.
+_ENGINES = ("gitleaks", "semgrep", "bandit", "skillspector", "aguara",
+            "cisco-skill-scanner", "osv-scanner", "syft", "grype")
 _INSTRUCTION_OR_MANIFEST = ("skill.md", "readme", "pyproject.toml", "package.json", "dockerfile")
 
 
@@ -54,16 +45,11 @@ def _run_parallel(callables, max_workers=3):
         return list(ex.map(lambda c: c(), callables))
 
 
-def _probe_versions(scan_fn, image, max_workers=3):
-    def probe(name, cmd):
-        try:
-            run = scan_fn(cmd, ".", 300.0, image=image)
-            m = re.search(r"[0-9]+\.[0-9]+\.[0-9]+", (run.stdout or "") + (run.stderr or ""))
-            return name, (m.group(0) if m else "unknown")
-        except (ToolTimeout, ToolError):
-            return name, "unknown"
-    items = list(_VERSION_CMDS.items())
-    return dict(_run_parallel([lambda n=n, c=c: probe(n, c) for n, c in items], max_workers))
+def _image_versions(image) -> dict:
+    """engine -> version from the image metadata ('unknown' if missing). No container:
+    `docker image inspect` only. A missing version makes that adapter not_evaluated."""
+    tools = (image_metadata(image) or {}).get("tools") or {}
+    return {engine: str(tools.get(engine) or "unknown") for engine in _ENGINES}
 
 
 def _collect_file_texts(workdir: Path) -> dict:
@@ -91,7 +77,7 @@ def _staging_failed(exc) -> ScanResult:
     else:
         kind = "timeout" if isinstance(exc, ToolTimeout) else "error"
         reason = f"target staging {kind}: {exc}"
-    return ScanResult([], [make_not_evaluated(engine, reason) for engine in _VERSION_CMDS])
+    return ScanResult([], [make_not_evaluated(engine, reason) for engine in _ENGINES])
 
 
 def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
@@ -166,17 +152,12 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     if stage_error is not None:
         # No staged copy -> no scanner can run: every engine is not evaluated (rule 4),
         # and the run still completes and writes its outputs.
-        versions = {engine: "unknown" for engine in _VERSION_CMDS}
+        versions = {engine: "unknown" for engine in _ENGINES}
         results = [("staging", _staging_failed(stage_error))]
     else:
         try:
-            versions = _probe_versions(active_scan_fn, image, max_workers)   # needed for cache keys
-            grype_db_built = None
-            if cache_dir:
-                try:
-                    grype_db_built = deps.grype_adapter.db_status(image, active_scan_fn).get("built")
-                except Exception:
-                    grype_db_built = None
+            versions = _image_versions(image)          # also needed for cache keys
+            grype_db_built = deps.grype_adapter.db_status(image).get("built")
 
             def make_task(name, adapter):
                 def task():

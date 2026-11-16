@@ -14,15 +14,15 @@ INFO/LOW/MEDIUM/HIGH/CRITICAL = 0/1/2/3/4 (e.g. SUPPLY_003 is CRITICAL = 4).
 
 Messages are built from the rule's generic description/name only — never from
 matched_text or the context lines, which contain the matched (possibly injected)
-content. The tool version comes from `aguara version`.
+content. The tool version comes from the image metadata (`aguara version` at build time).
 """
 from __future__ import annotations
 
 import json
-import re
 
 from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
-                      ToolTimeout, docker_scan, not_evaluated, version_probe_failed)
+                      ToolTimeout, docker_scan, not_evaluated, tool_version,
+                      version_probe_failed)
 
 ENGINE = "aguara"
 DEFAULT_TIMEOUT = 300.0
@@ -90,10 +90,8 @@ def _summary(raw: dict) -> dict:
 
 
 def _default_version_fn(image: str, scan_fn) -> str:
-    run = scan_fn(["aguara", "version"], ".", 300.0, image=image)
-    text = (run.stdout or "") + (run.stderr or "")
-    m = re.search(r"aguara\s+([0-9]+\.[0-9]+\.[0-9]+)", text)
-    return m.group(1) if m else "unknown"
+    """Version recorded in the image metadata at build time (no container)."""
+    return tool_version(image, ENGINE)
 
 
 def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIMEOUT,

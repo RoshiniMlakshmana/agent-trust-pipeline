@@ -1,0 +1,2 @@
+bandit 1.9.4
+  python version = 3.12.16 (main, Nov  5 2026, 07:58:44) [GCC 12.2.0]

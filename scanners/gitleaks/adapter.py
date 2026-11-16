@@ -17,7 +17,8 @@ from __future__ import annotations
 import json
 
 from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
-                      ToolTimeout, docker_scan, not_evaluated, version_probe_failed)
+                      ToolTimeout, docker_scan, not_evaluated, tool_version,
+                      version_probe_failed)
 
 ENGINE = "gitleaks"
 TAXONOMY = ["CWE-798"]          # Use of Hard-coded Credentials
@@ -66,9 +67,8 @@ def normalize_findings(raw: list, engine_version: str, *, mount: str = TARGET_MO
 
 
 def _default_version_fn(image: str, scan_fn) -> str:
-    run = scan_fn(["gitleaks", "version"], ".", 300.0, image=image)
-    out = (run.stdout or "").strip()
-    return out or "unknown"
+    """Version recorded in the image metadata at build time (no container)."""
+    return tool_version(image, ENGINE)
 
 
 def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIMEOUT,
