@@ -1,0 +1,334 @@
+"""Routes of the local web UI (web/app.py).
+
+The app is built with a temporary targets/ dir and out/ root, and a runner that calls the
+real run.run_pipeline with the e2e test's fake scan_fn (real cached scanner outputs), so
+intake, adapters, scoring and outputs run for real -- no docker. Checks: pages render,
+input validation, one scan at a time with progress, result page content and wording,
+HTML escaping of scanner output, history, evidence, and the localhost-only guards.
+"""
+import json
+import re
+import shutil
+import threading
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+import run as pipeline
+from tests.test_pipeline_e2e import CACHE, REPO, _scan_fn_for
+from web.app import create_app
+
+BASE = "http://127.0.0.1:8000"
+BANNED = ("safe", "secure", "approved")
+
+
+def _scan_runner(source, commit, out_root, progress, source_name):
+    return pipeline.run_pipeline(source, commit=commit or None, out_root=out_root,
+                                 scan_fn=_scan_fn_for(CACHE["benign.greeter"]),
+                                 source_name=source_name, progress=progress)
+
+
+@pytest.fixture
+def env(tmp_path):
+    targets = tmp_path / "targets"
+    shutil.copytree(REPO / "fixtures" / "benign" / "greeter", targets / "demo" / "greeter")
+    out = tmp_path / "out"
+    out.mkdir()
+    return {"targets": targets, "out": out}
+
+
+def _client(env, runner=_scan_runner):
+    app = create_app(repo_root=REPO, targets_root=env["targets"], out_root=env["out"],
+                     runner=runner)
+    return TestClient(app, base_url=BASE), app
+
+
+def _post_scan(client, data, origin=BASE):
+    headers = {"Origin": origin} if origin else {}
+    return client.post("/scan", data=data, headers=headers, follow_redirects=False)
+
+
+def _wait(app, job_id, timeout=30):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        j = app.state.jobs.get(job_id)
+        if j.status in ("done", "error"):
+            return j
+        time.sleep(0.05)
+    raise AssertionError("job did not finish")
+
+
+def _no_banned_words(html):
+    low = re.sub(r"<[^>]+>", " ", html).lower()
+    for w in BANNED:
+        assert w not in low, f"page uses banned word {w!r}"
+
+
+# ---------------------------------------------------------------------------
+# home + static + headers
+# ---------------------------------------------------------------------------
+
+def test_home_has_form_and_target_folders(env):
+    c, _ = _client(env)
+    r = c.get("/")
+    assert r.status_code == 200
+    assert '<form method="post" action="/scan"' in r.text
+    assert 'name="url"' in r.text and 'name="commit"' in r.text and 'name="folder"' in r.text
+    assert "demo/greeter" in r.text
+    _no_banned_words(r.text)
+
+
+def test_no_external_resources_and_strict_headers(env):
+    c, _ = _client(env)
+    for path in ("/", "/history", "/evidence"):
+        r = c.get(path)
+        assert "<script" not in r.text.lower()
+        assert not re.search(r'(src|href)="(https?:)?//', r.text)     # nothing from a CDN
+        csp = r.headers["content-security-policy"]
+        assert "default-src 'self'" in csp and "script-src 'none'" in csp
+        assert r.headers["x-content-type-options"] == "nosniff"
+    css = c.get("/static/style.css")
+    assert css.status_code == 200 and "text/css" in css.headers["content-type"]
+
+
+def test_untrusted_host_header_rejected(env):
+    c, _ = _client(env)
+    assert c.get("/", headers={"Host": "evil.example"}).status_code == 400
+
+
+def test_cross_origin_post_rejected(env):
+    c, app = _client(env)
+    r = _post_scan(c, {"kind": "folder", "folder": "demo/greeter"}, origin="https://evil.example")
+    assert r.status_code == 403
+    assert app.state.jobs.all() == []
+
+
+def test_server_defaults_to_loopback():
+    from web.__main__ import build_parser
+    assert build_parser().parse_args([]).host == "127.0.0.1"
+    sh = (REPO / "scripts" / "start_ui.sh").read_text(encoding="utf-8")
+    assert "-p 127.0.0.1:" in sh                    # published on the host's loopback only
+
+
+# ---------------------------------------------------------------------------
+# scan submission + validation
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("data", [
+    {"kind": "git", "url": "http://github.com/a/b"},
+    {"kind": "git", "url": "https://gitlab.com/a/b"},
+    {"kind": "git", "url": "https://github.com/a/b", "commit": "main"},
+    {"kind": "folder", "folder": "../../etc"},
+    {"kind": "folder", "folder": "nope"},
+    {"kind": "other"},
+])
+def test_invalid_input_rejected_no_job(env, data):
+    c, app = _client(env)
+    r = _post_scan(c, data)
+    assert r.status_code == 400
+    assert app.state.jobs.all() == []
+
+
+def test_rejection_message_is_escaped(env):
+    c, _ = _client(env)
+    r = _post_scan(c, {"kind": "git", "url": "https://github.com/<script>alert(1)</script>"})
+    assert r.status_code == 400
+    assert "<script>alert(1)</script>" not in r.text
+    assert "&lt;script&gt;" in r.text
+
+
+def test_git_url_is_passed_normalised_with_commit(env):
+    seen = {}
+
+    def fake(source, commit, out_root, progress, source_name):
+        seen.update(source=source, commit=commit, name=source_name)
+        raise RuntimeError("stop")
+    c, app = _client(env, runner=fake)
+    r = _post_scan(c, {"kind": "git", "url": "https://github.com/anthropics/skills",
+                       "commit": "1780C5E5A552FD4D1C9D6A7B0CAB26B0C2BEF064"})
+    assert r.status_code == 303
+    _wait(app, r.headers["location"].rsplit("/", 1)[1])
+    assert seen == {"source": "https://github.com/anthropics/skills.git",
+                    "commit": "1780c5e5a552fd4d1c9d6a7b0cab26b0c2bef064",
+                    "name": "anthropics/skills"}
+
+
+def test_folder_scan_runs_and_links_to_result(env):
+    c, app = _client(env)
+    r = _post_scan(c, {"kind": "folder", "folder": "demo/greeter"})
+    assert r.status_code == 303
+    job_id = r.headers["location"].rsplit("/", 1)[1]
+    j = _wait(app, job_id)
+    assert j.status == "done" and re.fullmatch(r"[0-9a-f]{64}", j.result_hash)
+    page = c.get(f"/scans/{job_id}").text
+    assert f'href="/result/{j.result_hash}"' in page
+    assert "Passed" in page
+
+
+def test_runner_error_is_shown_escaped(env):
+    def boom(*a, **kw):
+        raise RuntimeError("<b>docker</b> not reachable")
+    c, app = _client(env, runner=boom)
+    job_id = _post_scan(c, {"kind": "folder", "folder": "demo/greeter"}).headers["location"].rsplit("/", 1)[1]
+    assert _wait(app, job_id).status == "error"
+    page = c.get(f"/scans/{job_id}").text
+    assert "&lt;b&gt;docker&lt;/b&gt; not reachable" in page
+
+
+# ---------------------------------------------------------------------------
+# progress + one scan at a time
+# ---------------------------------------------------------------------------
+
+def test_progress_shows_running_engine_and_one_at_a_time(env):
+    release = threading.Event()
+    entered = threading.Event()
+
+    def slow(source, commit, out_root, progress, source_name):
+        progress("stage", "scanning")
+        progress("engine_start", "aguara")
+        entered.set()
+        release.wait(10)
+        progress("engine_done", "aguara")
+        return _scan_runner(source, commit, out_root, progress, source_name)
+
+    c, app = _client(env, runner=slow)
+    j1 = _post_scan(c, {"kind": "folder", "folder": "demo/greeter"}).headers["location"].rsplit("/", 1)[1]
+    j2 = _post_scan(c, {"kind": "folder", "folder": "demo/greeter"}).headers["location"].rsplit("/", 1)[1]
+    assert entered.wait(10)
+    page = c.get(f"/scans/{j1}").text
+    assert '<meta http-equiv="refresh"' in page            # auto-refresh while running
+    assert "aguara" in page and "Elapsed" in page
+    assert app.state.jobs.get(j1).status == "running"
+    assert app.state.jobs.get(j2).status == "queued"       # one scan at a time
+    assert "queued" in c.get(f"/scans/{j2}").text.lower()
+    release.set()
+    _wait(app, j1)
+    _wait(app, j2)
+    assert '<meta http-equiv="refresh"' not in c.get(f"/scans/{j1}").text
+
+
+def test_unknown_job_is_404(env):
+    c, _ = _client(env)
+    assert c.get("/scans/nope").status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# result page
+# ---------------------------------------------------------------------------
+
+def _scan_greeter(env):
+    out_dir, score, _ = _scan_runner(str(env["targets"] / "demo" / "greeter"), None,
+                                     str(env["out"]), None, "greeter")
+    return out_dir, score
+
+
+def test_result_page_content(env):
+    out_dir, score = _scan_greeter(env)
+    h = out_dir.name
+    c, _ = _client(env)
+    r = c.get(f"/result/{h}")
+    assert r.status_code == 200
+    t = r.text
+    assert '<p class="gate gate-passed">Passed</p>' in t
+    assert "rated on artifact_security (30% of the rubric)" in t       # grade WITH coverage
+    for section in ("Sub-scores", "Findings", "Scanners disagreed", "Not evaluated",
+                    "Not applicable", "Tools"):
+        assert f"<h2>{section}</h2>" in t
+    assert "0.28.0" in t                                   # aguara version
+    assert "2026-11-13T15:40:34Z" in t                     # Grype DB date
+    assert h in t                                          # hash
+    meta = json.loads((out_dir / "meta.json").read_text(encoding="utf-8"))
+    assert meta["scanned_at"] in t                         # scan date
+    assert (f"No blocking issues found by tools gitleaks, semgrep, bandit, skillspector, "
+            f"aguara, cisco-skill-scanner, osv-scanner, syft, grype on hash {h} "
+            f"at date {meta['scanned_at']}.") in t
+    _no_banned_words(t)
+
+
+def _write_fake_scan(env, gate, findings, triggers=(), rules=()):
+    h = ("b" if gate == "Blocked" else "c") * 64
+    d = env["out"] / h
+    d.mkdir()
+    intake = {"overall_sha256": h, "source": {"kind": "local", "location": "x", "commit": None},
+              "files": [{"path": "main.py", "sha256": "d" * 64, "size_bytes": 1}], "rejected_files": []}
+    score = {"gate": gate, "composite_grade": None, "rubric_version": "v1.6",
+             "subscores": {k: "NotRated" for k in ("artifact_security", "provenance",
+                                                   "maintenance", "behaviour", "disclosure")},
+             "not_evaluated": [{"engine": "skillspector", "check": "dependency_check", "reason": "offline"}],
+             "not_applicable": ["cisco-skill-scanner"],
+             "gate_reason": {"rules": list(rules), "triggers": list(triggers)}}
+    (d / "intake.json").write_text(json.dumps(intake), encoding="utf-8")
+    (d / "score.json").write_text(json.dumps(score), encoding="utf-8")
+    (d / "findings.json").write_text(json.dumps(findings), encoding="utf-8")
+    return h
+
+
+def test_result_page_escapes_scanner_output(env):
+    evil = {"engine": "aguara", "engine_version": "0.28.0", "rule_id": "<i>R</i>",
+            "file": "<img src=x onerror=alert(1)>.py", "line": 1, "severity": "critical",
+            "message": "<script>alert(1)</script>", "taxonomy": []}
+    h = _write_fake_scan(env, "Blocked", [evil], rules=["critical_finding"],
+                         triggers=["critical: aguara <i>R</i> @ <img src=x onerror=alert(1)>.py"])
+    c, _ = _client(env)
+    t = c.get(f"/result/{h}").text
+    assert "<img src=x" not in t and "<script>alert" not in t and "<i>R</i>" not in t
+    assert "&lt;img src=x onerror=alert(1)&gt;.py" in t
+    assert '<p class="gate gate-blocked">Blocked</p>' in t
+    assert "No blocking issues found" not in t
+
+
+def test_result_page_notrated_shows_reason(env):
+    h = _write_fake_scan(env, "NotRated", [], rules=["incomplete_scan"],
+                         triggers=["incomplete scan: staging integrity"])
+    c, _ = _client(env)
+    t = c.get(f"/result/{h}").text
+    assert '<p class="gate gate-notrated">NotRated</p>' in t
+    assert "incomplete scan: staging integrity" in t
+    assert "No grade" in t
+    assert "unknown" in t                       # no meta.json: versions shown as unknown
+    _no_banned_words(t)
+
+
+@pytest.mark.parametrize("bad", ["nope", "../../etc/passwd", "A" * 64, "a" * 63])
+def test_result_bad_or_unknown_hash_is_404(env, bad):
+    c, _ = _client(env)
+    assert c.get(f"/result/{bad}").status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# history + evidence
+# ---------------------------------------------------------------------------
+
+def test_history_lists_scans(env):
+    out_dir, score = _scan_greeter(env)
+    h2 = _write_fake_scan(env, "Blocked", [], rules=["critical_finding"], triggers=["x"])
+    (env["out"] / ".work").mkdir()                        # not a scan
+    c, _ = _client(env)
+    t = c.get("/history").text
+    assert f'href="/result/{out_dir.name}"' in t and f'href="/result/{h2}"' in t
+    assert "greeter" in t and "Passed" in t and "Blocked" in t
+    assert ">A<" in t or ">B<" in t or ">C<" in t or ">D<" in t or ">F<" in t   # grade column
+    _no_banned_words(t)
+
+
+def test_history_empty(env):
+    c, _ = _client(env)
+    assert "No scans yet" in c.get("/history").text
+
+
+def test_evidence_renders_detection_matrix(env):
+    c, _ = _client(env)
+    t = c.get("/evidence").text
+    assert "<table>" in t and "<th>fixture</th>" in t
+    assert "<td>curl-pipe-sh</td>" in t
+    assert "<strong>Blocked</strong>" in t
+    assert "each scanner" in t.lower()                    # caption: labels are the scanners' own
+
+
+def test_markdown_lite_escapes_html():
+    from web.markdown_lite import render
+    html = render("# T <b>\n\n| a | b |\n|---|---|\n| <script>x</script> | **y** |\n\n- `<i>`\n")
+    assert "<script>" not in html and "&lt;script&gt;" in html
+    assert "<h1>T &lt;b&gt;</h1>" in html
+    assert "<strong>y</strong>" in html and "<code>&lt;i&gt;</code>" in html

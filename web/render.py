@@ -1,0 +1,258 @@
+"""HTML pages for the local web UI. Plain HTML + one local stylesheet; no JavaScript.
+
+EVERY value that comes from a scan, a scanner, a file or the user goes through e()
+(html.escape). Content and wording follow report.md (report/report.py helpers) and the
+CLAUDE.md rules: never "safe", "secure" or "approved"; a Passed result shows exactly
+"No blocking issues found by tools X, Y, Z on hash H at date D."
+"""
+from __future__ import annotations
+
+import html
+
+from report.report import (FINDING_ENGINES, SUBSCORE_ORDER, collapsed_label, disagreements,
+                           finding_rows, fmt_value, grade_sentence, not_applicable_entries,
+                           not_evaluated_entries, outcome_sentence, passed_footer, tool_rows)
+
+
+def e(value) -> str:
+    return html.escape("" if value is None else str(value), quote=True)
+
+
+_GATE_CLASS = {"Passed": "gate-passed", "Blocked": "gate-blocked", "NotRated": "gate-notrated"}
+
+
+def page(title: str, body: str, *, refresh: int | None = None) -> str:
+    meta = f'<meta http-equiv="refresh" content="{int(refresh)}">' if refresh else ""
+    return (
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        f"{meta}<title>{e(title)} · Agent Trust Pipeline</title>"
+        "<link rel=\"stylesheet\" href=\"/static/style.css\"></head><body>"
+        "<header><nav><a class=\"brand\" href=\"/\">Agent Trust Pipeline</a>"
+        "<a href=\"/\">Scan</a><a href=\"/history\">History</a>"
+        "<a href=\"/evidence\">Evidence</a></nav></header>"
+        f"<main>{body}</main>"
+        "<footer>Phase 1 static scanning: submitted code is read, never run. "
+        "Local tool, bound to 127.0.0.1.</footer></body></html>"
+    )
+
+
+# ---------------------------------------------------------------------------
+# home
+# ---------------------------------------------------------------------------
+
+def home(folders, *, error: str | None = None, values: dict | None = None) -> str:
+    v = values or {}
+    err = f'<p class="error" role="alert">{e(error)}</p>' if error else ""
+    opts = "".join(
+        f'<option value="{e(f)}"{" selected" if v.get("folder") == f else ""}>{e(f)}</option>'
+        for f in folders)
+    folder_block = (
+        f'<select name="folder" id="folder">{opts}</select>' if folders else
+        '<p class="muted">No scannable folders found under targets/.</p>'
+        '<input type="hidden" name="folder" value="">')
+    git_checked = " checked" if v.get("kind", "git") == "git" else ""
+    folder_checked = " checked" if v.get("kind") == "folder" else ""
+    body = f"""
+<h1>Scan a submission</h1>
+<p class="muted">The pipeline reads the files only — it never runs, imports or installs
+them. Scanners run offline in a locked-down container; results are tied to the SHA-256
+of the exact files scanned.</p>
+{err}
+<form method="post" action="/scan" class="card">
+  <fieldset>
+    <legend><label><input type="radio" name="kind" value="git"{git_checked}>
+      Public git repository</label></legend>
+    <label for="url">GitHub URL (https://github.com/owner/repo)</label>
+    <input type="text" name="url" id="url" value="{e(v.get("url", ""))}"
+           placeholder="https://github.com/owner/repo" autocomplete="off" spellcheck="false">
+    <label for="commit">Commit SHA (optional)</label>
+    <input type="text" name="commit" id="commit" value="{e(v.get("commit", ""))}"
+           placeholder="7-40 hex characters" autocomplete="off" spellcheck="false">
+  </fieldset>
+  <fieldset>
+    <legend><label><input type="radio" name="kind" value="folder"{folder_checked}>
+      Folder under targets/</label></legend>
+    {folder_block}
+  </fieldset>
+  <button type="submit">Scan</button>
+</form>
+"""
+    return page("Scan", body)
+
+
+# ---------------------------------------------------------------------------
+# progress
+# ---------------------------------------------------------------------------
+
+def progress(job) -> str:
+    running = job.status in ("queued", "running")
+    rows = [("Target", job.label), ("Status", job.status.capitalize())]
+    if job.commit:
+        rows.append(("Commit", job.commit))
+    if job.status == "running":
+        rows.append(("Stage", job.stage or "starting"))
+        rows.append(("Running now", ", ".join(job.running) or "—"))
+        rows.append(("Finished engines", ", ".join(job.done) or "—"))
+    rows.append(("Elapsed", f"{job.elapsed():.0f} s"))
+    table = "".join(f"<tr><th>{e(k)}</th><td>{e(val)}</td></tr>" for k, val in rows)
+    extra = ""
+    if job.status == "queued":
+        extra = '<p class="muted">Queued — one scan runs at a time.</p>'
+    elif job.status == "done":
+        grade = job.grade or "no grade"
+        extra = (f'<p class="gate {_GATE_CLASS.get(job.gate, "")}">{e(job.gate)}</p>'
+                 f"<p>Grade: {e(grade)}</p>"
+                 f'<p><a class="button" href="/result/{e(job.result_hash)}">Open the result</a></p>')
+    elif job.status == "error":
+        extra = (f'<p class="error" role="alert">The scan did not complete: {e(job.error)}</p>'
+                 '<p class="muted">Nothing was rated. Fix the cause and scan again.</p>')
+    note = '<p class="muted">This page refreshes every 2 seconds.</p>' if running else ""
+    body = f"<h1>Scan progress</h1><table class=\"kv\">{table}</table>{extra}{note}"
+    return page("Scan progress", body, refresh=2 if running else None)
+
+
+# ---------------------------------------------------------------------------
+# result
+# ---------------------------------------------------------------------------
+
+def result(scan: dict, rubric: dict) -> str:
+    score, intake, findings = scan["score"], scan["intake"], scan["findings"]
+    sha, gate = scan["sha"], score.get("gate")
+    src = intake.get("source") or {}
+    gr = score.get("gate_reason") or {"rules": [], "triggers": []}
+    head, why = outcome_sentence(gate)
+    parts = [f"<h1>{e(scan['source_name'])}</h1>"]
+
+    meta_rows = [("Source", f"{src.get('location', '')} ({src.get('kind', '')})"),
+                 ("Commit", src.get("commit") or "—"),
+                 ("Overall SHA-256", sha), ("Scanned", scan["scanned_at"]),
+                 ("Rubric", score.get("rubric_version"))]
+    parts.append('<table class="kv">' + "".join(
+        f"<tr><th>{e(k)}</th><td><code>{e(v)}</code></td></tr>" if k == "Overall SHA-256"
+        else f"<tr><th>{e(k)}</th><td>{e(v)}</td></tr>" for k, v in meta_rows) + "</table>")
+
+    # Outcome
+    parts.append(f'<p class="gate {_GATE_CLASS.get(gate, "")}">{e(gate)}</p>')
+    parts.append(f"<p><strong>{e(head)}</strong> — {e(why)}</p>")
+    if gate in ("Blocked", "NotRated") and gr.get("rules"):
+        parts.append("<p>Rule(s) fired: " + ", ".join(f"<code>{e(r)}</code>" for r in gr["rules"])
+                     + "</p>")
+        parts.append("<ul>" + "".join(f"<li>{e(t)}</li>" for t in gr.get("triggers", []))
+                     + "</ul>")
+
+    # Grade with coverage
+    parts.append("<h2>Grade</h2>")
+    parts.append(f"<p>{e(grade_sentence(score, rubric))}</p>")
+
+    # Sub-scores
+    weights = rubric["weights"]
+    parts.append("<h2>Sub-scores</h2><table><thead><tr><th>sub-score</th><th>weight</th>"
+                 "<th>value</th></tr></thead><tbody>" + "".join(
+                     f"<tr><td>{e(k)}</td><td>{e(weights[k])}</td>"
+                     f"<td>{e(fmt_value(score['subscores'].get(k, 'NotRated')))}</td></tr>"
+                     for k in SUBSCORE_ORDER) + "</tbody></table>")
+
+    # Findings (runtime first; low/info in non-runtime files collapsed, as in report.md)
+    rows, collapsed = finding_rows(findings, scan["roles"])
+    parts.append("<h2>Findings</h2>")
+    if rows:
+        m = len(FINDING_ENGINES)
+        parts.append(
+            "<table class=\"findings\"><thead><tr><th>file</th><th>line</th><th>severity</th>"
+            "<th>engine</th><th>rule</th><th>role</th><th>flagged by</th><th>message</th>"
+            "</tr></thead><tbody>" + "".join(
+                f"<tr class=\"sev-{e(f.get('severity'))}\"><td>{e(f.get('file'))}</td>"
+                f"<td>{e(f.get('line') if f.get('line') is not None else '—')}</td>"
+                f"<td>{e(f.get('severity'))}</td><td>{e(f.get('engine'))}</td>"
+                f"<td>{e(f.get('rule_id'))}</td><td>{e(role)}</td><td>{e(n)} of {m} engines</td>"
+                f"<td>{e(f.get('message'))}</td></tr>"
+                for f, role, n in rows) + "</tbody></table>")
+    elif not collapsed:
+        parts.append("<p>No findings reported by any tool.</p>")
+    if collapsed:
+        parts.append("<p>Collapsed (low/info findings in non-runtime files; full list in "
+                     "findings.json):</p><ul>" + "".join(
+                         f"<li>{e(collapsed_label(eng, rid, g))} — {len(g['occ'])} occurrences "
+                         f"in {len(g['files'])} non-runtime files</li>"
+                         for (eng, rid), g in sorted(collapsed.items(), key=lambda kv: (str(kv[0][0]), str(kv[0][1]))))
+                     + "</ul>")
+
+    # Scanners disagreed
+    parts.append("<h2>Scanners disagreed</h2>")
+    dis = disagreements(findings)
+    if dis:
+        parts.append("<p>Files where engines assigned different severities:</p><ul>" + "".join(
+            f"<li><code>{e(p)}</code>: {e(s)}</li>" for p, s in dis) + "</ul>")
+    else:
+        parts.append("<p>No severity disagreements among the engines that flagged a file.</p>")
+
+    # Not evaluated / not applicable
+    parts.append("<h2>Not evaluated</h2>")
+    ne = not_evaluated_entries(score)
+    if ne:
+        parts.append("<ul>" + "".join(
+            f"<li><strong>{e(x['engine'])}</strong>"
+            + (f" ({e(x['check'])})" if x.get("check") else "")
+            + (f" [{e(x['file'])}]" if x.get("file") else "")
+            + f": {e(x['reason'])}</li>" for x in ne) + "</ul>")
+    else:
+        parts.append("<p>Nothing was skipped.</p>")
+    parts.append("<h2>Not applicable</h2>")
+    na = not_applicable_entries(score, rubric)
+    if na:
+        parts.append("<ul>" + "".join(
+            f"<li><strong>{e(eng)}</strong>: not applicable — {e(why_na)}"
+            + (f" (scanner: {e(said)})" if said else "") + "</li>"
+            for eng, why_na, said in na) + "</ul>")
+    else:
+        parts.append("<p>Every engine had something to scan in this target.</p>")
+
+    # Tools (+ scanned-file counts when recorded)
+    parts.append("<h2>Tools</h2><table><thead><tr><th>tool</th><th>version</th></tr></thead>"
+                 "<tbody>" + "".join(f"<tr><td>{e(t)}</td><td>{e(v)}</td></tr>"
+                                     for t, v in tool_rows(scan["versions"], scan["semgrep_ruleset"],
+                                                           scan["grype_db"])) + "</tbody></table>")
+    fs = score.get("files_scanned")
+    if isinstance(fs, dict) and fs:
+        parts.append("<p class=\"muted\">Files scanned: " + ", ".join(
+            f"{e(k)} {e(v)}" for k, v in sorted(fs.items())) + "</p>")
+
+    footer = passed_footer(score, sha, scan["scanned_at"])
+    if footer:
+        parts.append(f'<p class="statement">{e(footer)}</p>')
+    return page(f"Result {sha[:12]}", "\n".join(parts))
+
+
+# ---------------------------------------------------------------------------
+# history + evidence + errors
+# ---------------------------------------------------------------------------
+
+def history(scans) -> str:
+    if not scans:
+        return page("History", "<h1>History</h1><p>No scans yet.</p>")
+    rows = "".join(
+        f"<tr><td><a href=\"/result/{e(s['sha'])}\">{e(s['target'])}</a></td>"
+        f"<td>{e(s['date'])}</td>"
+        f"<td><span class=\"pill {_GATE_CLASS.get(s['gate'], '')}\">{e(s['gate'])}</span></td>"
+        f"<td>{e(s['grade'] or '—')}</td><td><code>{e(s['sha'][:12])}</code></td></tr>"
+        for s in scans)
+    body = ("<h1>History</h1><table><thead><tr><th>target</th><th>scanned</th><th>gate</th>"
+            f"<th>grade</th><th>hash</th></tr></thead><tbody>{rows}</tbody></table>")
+    return page("History", body)
+
+
+def evidence(rendered_md: str | None) -> str:
+    if rendered_md is None:
+        return page("Evidence", "<h1>Evidence</h1><p>tests/golden/detection_matrix.md was not found.</p>")
+    caption = ("<p class=\"muted\">Recorded detection matrix from tests/golden/detection_matrix.md "
+               "(real offline scanner runs on the generated malicious fixtures). Words in "
+               "parentheses in the SkillSpector and Cisco columns are each scanner's own "
+               "verdict label, quoted as the scanner printed it — not this pipeline's "
+               "judgement. The current gate for each fixture is decided by the rubric "
+               "version shown on a result page.</p>")
+    return page("Evidence", f"{caption}<div class=\"md\">{rendered_md}</div>")
+
+
+def message(title: str, text: str) -> str:
+    return page(title, f"<h1>{e(title)}</h1><p>{e(text)}</p>")

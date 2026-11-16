@@ -1,0 +1,88 @@
+"""Read finished scans from out/<overall-sha256>/ for the result and history pages.
+
+Only directories named by a 64-hex hash are considered, so a URL can never name a path
+outside out/. meta.json (written by run.py) supplies tool versions, scan date, source name
+and file roles; scans written before it existed are shown with "unknown" for those.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .validate import HASH_RE
+
+
+def _read_json(path: Path, default=None):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def load_scan(out_root, sha: str):
+    """The scan's documents, or None if `sha` is not a finished scan in out_root."""
+    if not isinstance(sha, str) or not HASH_RE.fullmatch(sha):
+        return None
+    d = Path(out_root) / sha
+    score = _read_json(d / "score.json")
+    intake = _read_json(d / "intake.json")
+    if not isinstance(score, dict) or not isinstance(intake, dict):
+        return None
+    findings = _read_json(d / "findings.json", [])
+    meta = _read_json(d / "meta.json", {}) or {}
+    roles = meta.get("roles")
+    if not isinstance(roles, dict):
+        roles = {r["path"]: {"role": r["role"]} for r in score.get("file_roles", [])
+                 if isinstance(r, dict) and "path" in r}
+    return {
+        "sha": sha,
+        "score": score,
+        "intake": intake,
+        "findings": findings if isinstance(findings, list) else [],
+        "meta": meta,
+        "roles": roles,
+        "source_name": meta.get("source_name") or _source_label(intake),
+        "scanned_at": meta.get("scanned_at") or _mtime(d / "score.json"),
+        "versions": meta.get("versions") or {},
+        "grype_db": meta.get("grype_db") or {},
+        "semgrep_ruleset": meta.get("semgrep_ruleset") or "unknown",
+    }
+
+
+def _source_label(intake) -> str:
+    loc = str((intake.get("source") or {}).get("location") or "")
+    return loc.rstrip("/").rsplit("/", 1)[-1] or loc or "unknown"
+
+
+def _mtime(path: Path) -> str:
+    try:
+        ts = path.stat().st_mtime
+    except OSError:
+        return "unknown"
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def list_scans(out_root) -> list:
+    """Past scans, newest first: [{sha, target, date, gate, grade}]."""
+    root = Path(out_root)
+    if not root.is_dir():
+        return []
+    rows = []
+    for d in root.iterdir():
+        if not d.is_dir() or not HASH_RE.fullmatch(d.name):
+            continue
+        scan = load_scan(root, d.name)
+        if scan is None:
+            continue
+        try:
+            when = (d / "score.json").stat().st_mtime
+        except OSError:
+            when = 0
+        rows.append({"sha": d.name, "target": scan["source_name"], "date": scan["scanned_at"],
+                     "gate": scan["score"].get("gate"),
+                     "grade": scan["score"].get("composite_grade"), "_when": when})
+    rows.sort(key=lambda r: r["_when"], reverse=True)
+    for r in rows:
+        r.pop("_when")
+    return rows

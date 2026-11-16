@@ -4,7 +4,8 @@
     python run.py <folder-or-git-url> [--commit SHA] [--out DIR] [--image IMG]
 
 Runs intake, every scanner adapter and scoring, then writes
-out/<overall-sha256>/: intake.json, findings.json, score.json, sbom.syft.json, report.md.
+out/<overall-sha256>/: intake.json, findings.json, score.json, sbom.syft.json, report.md,
+meta.json (versions, scan date, file roles -- for the web UI).
 """
 from __future__ import annotations
 
@@ -101,8 +102,12 @@ def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
 
 def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
                  scan_fn=docker_scan, scanned_at=None, source_name=None,
-                 cache_dir=None, max_workers=3):
+                 cache_dir=None, max_workers=3, progress=None):
     """Run the whole pipeline; write outputs; return (out_dir, score, report_md).
+
+    progress(event, value), optional: ("stage", intake|staging|scanning|scoring|report|
+    done), ("engine_start", group), ("engine_done", group) -- group is an _ADAPTERS name.
+    A failing callback never affects the scan.
 
     Scanners run in parallel (<= max_workers). When cache_dir is set, each scanner's
     result is cached by (overall hash, engine, versions) and reused on an unchanged
@@ -113,6 +118,7 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
     refuses to run (WorkDirNotVisible) unless the Docker daemon can see it. It does not
     depend on how it was launched (e.g. TMPDIR). The work dir is removed afterwards.
     """
+    notify = _safe_progress(progress)
     work_dir = None
     if scan_fn is docker_scan:
         work_root = Path(out_root).resolve() / ".work"
@@ -122,14 +128,27 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
     try:
         return _run_pipeline(source, commit=commit, out_root=out_root, image=image,
                              scan_fn=scan_fn, scanned_at=scanned_at, source_name=source_name,
-                             cache_dir=cache_dir, max_workers=max_workers, work_dir=work_dir)
+                             cache_dir=cache_dir, max_workers=max_workers, work_dir=work_dir,
+                             progress=notify)
     finally:
         if work_dir is not None:
             shutil.rmtree(work_dir, ignore_errors=True)
 
 
+def _safe_progress(progress):
+    def report(event, value):
+        if progress is None:
+            return
+        try:
+            progress(event, value)
+        except Exception:
+            pass
+    return report
+
+
 def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, source_name,
-                  cache_dir, max_workers, work_dir):
+                  cache_dir, max_workers, work_dir, progress):
+    progress("stage", "intake")
     result = run_intake(source, commit=commit, work_dir=work_dir)
     workdir, intake = result.work_dir, result.data
     file_texts = _collect_file_texts(workdir)
@@ -141,6 +160,7 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     stage_error = None
     active_scan_fn = scan_fn
     if scan_fn is docker_scan:
+        progress("stage", "staging")
         try:
             expected = {e["path"]: e["sha256"]
                         for e in intake["files"] + intake["rejected_files"]}
@@ -155,12 +175,20 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
         versions = {engine: "unknown" for engine in _ENGINES}
         results = [("staging", _staging_failed(stage_error))]
     else:
+        progress("stage", "scanning")
         try:
             versions = _image_versions(image)          # also needed for cache keys
             grype_db_built = deps.grype_adapter.db_status(image).get("built")
 
             def make_task(name, adapter):
                 def task():
+                    progress("engine_start", name)
+                    try:
+                        return _task()
+                    finally:
+                        progress("engine_done", name)
+
+                def _task():
                     key = None
                     if cache_dir:
                         kv = _key_versions(name, versions, semgrep_ruleset, grype_db_built)
@@ -188,6 +216,7 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
         if r.summary:
             summaries[name] = r.summary
 
+    progress("stage", "scoring")
     rubric = load_rubric()
     files_scanned = {}
     for s in summaries.values():
@@ -205,6 +234,7 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     scanned_at = scanned_at or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     source_name = source_name or Path(str(source).rstrip("/")).name or str(source)
 
+    progress("stage", "report")
     report_md = build_report(
         intake=intake, findings=findings, score=score, summaries=summaries,
         versions=versions, roles=roles, rubric=rubric, scanned_at=scanned_at,
@@ -219,6 +249,12 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     if sbom is not None:
         (out_dir / "sbom.syft.json").write_text(json.dumps(sbom) + "\n", encoding="utf-8")
     (out_dir / "report.md").write_text(report_md, encoding="utf-8")
+    # What the web UI needs to rebuild the evidence card from out/ (not in the files above).
+    meta = {"source_name": source_name, "scanned_at": scanned_at, "versions": versions,
+            "semgrep_ruleset": semgrep_ruleset, "grype_db": grype_db,
+            "rubric_version": score["rubric_version"], "roles": roles}
+    (out_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    progress("stage", "done")
     return out_dir, score, report_md
 
 

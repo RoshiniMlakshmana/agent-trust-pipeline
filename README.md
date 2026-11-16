@@ -15,6 +15,7 @@ intake/             fetch, hash, file-type allowlist, unicode check
 scanners/           one adapter per tool -> normalised findings
 scoring/            gates, sub-scores, rubric_v1.yaml
 report/             evidence card (Markdown)
+web/                local web UI (FastAPI + plain HTML, 127.0.0.1 only)
 docker/             pinned scanner image (Dockerfile.scanners, locks/)
 scripts/            check_tools.sh (runs inside the scanner image)
 fixtures/benign/
@@ -69,6 +70,22 @@ Scanners always run with `--network none`, a read-only root filesystem, a `/tmp`
 the target mounted read-only, and the non-root `scanner` user (uid 10001). The only
 networked step is the separate OSV dependency lookup, which sends package names and
 versions only.
+
+## Web UI
+
+```sh
+scripts/start_ui.sh          # then open http://127.0.0.1:8000/
+```
+
+A local page to scan a public `https://github.com/<owner>/<repo>` URL (optional commit
+SHA) or a folder under `targets/`, watch progress (one scan at a time), read the result
+(gate, grade with coverage, sub-scores, findings, not evaluated / not applicable, tools and
+versions, Grype DB date), browse past scans in `out/`, and see the recorded detection
+matrix. It runs in a container built from `docker/Dockerfile.ui` (hash-locked deps, docker
+CLI by checksum), published on `127.0.0.1` only. It calls the same `run.py` pipeline:
+submitted code is only read, and scanners still run offline in the scanner image. Only
+github.com https URLs are accepted; the Host header must be local and form posts must come
+from the page itself. Build the scanner image first (`scripts/build_scanner_image.sh`).
 
 ## Development
 

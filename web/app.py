@@ -1,0 +1,158 @@
+"""Local web UI for the Phase 1 pipeline (FastAPI, plain HTML, no JavaScript, no CDN).
+
+    create_app(repo_root=..., targets_root=..., out_root=..., runner=...)
+
+Pages: / (scan form), POST /scan, /scans/<job> (progress), /result/<sha256>, /history,
+/evidence, /static/style.css. Scans run in a background queue, one at a time, through the
+existing run.run_pipeline -- scanners and scoring are untouched, and submitted code is
+only read (CLAUDE.md rule 1).
+
+Hardening for a localhost tool:
+  - Host header must be 127.0.0.1 or localhost (blocks DNS rebinding).
+  - A POST must come from the UI's own origin (blocks cross-site form posts).
+  - Only https://github.com/<owner>/<repo> URLs, 7-40 hex commits and listed targets/
+    folders are accepted (web/validate.py).
+  - Strict Content-Security-Policy; every scan value is HTML-escaped (web/render.py).
+  - FastAPI's /docs and /openapi.json are disabled (they would load a CDN).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from . import render
+from .jobs import ScanJobs
+from .markdown_lite import render as render_md
+from .results import list_scans, load_scan
+from .validate import ValidationError, list_target_folders, validate_commit, validate_folder, validate_git_url
+
+_STATIC = Path(__file__).resolve().parent / "static"
+LOCAL_HOSTS = ("127.0.0.1", "localhost")
+_MAX_FORM_BYTES = 4096
+_SECURITY_HEADERS = {
+    "Content-Security-Policy": ("default-src 'self'; script-src 'none'; style-src 'self'; "
+                                "img-src 'self'; form-action 'self'; frame-ancestors 'none'; "
+                                "base-uri 'none'"),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
+
+
+def default_runner(source, commit, out_root, progress, source_name):
+    import run as pipeline
+    return pipeline.run_pipeline(source, commit=commit or None, out_root=out_root,
+                                 source_name=source_name,
+                                 cache_dir=str(Path(out_root) / ".scan_cache"),
+                                 progress=progress)
+
+
+def _same_origin(request: Request) -> bool:
+    """True if the POST comes from this UI (Origin, else Referer, must be a local host).
+    Browsers always send Origin on a cross-site form POST, so a missing Origin AND
+    Referer means a non-browser client on this machine."""
+    for header in ("origin", "referer"):
+        value = request.headers.get(header)
+        if value:
+            parts = urlsplit(value)
+            return parts.scheme == "http" and parts.hostname in LOCAL_HOSTS
+    return True
+
+
+def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
+               allowed_hosts=LOCAL_HOSTS) -> FastAPI:
+    repo_root = Path(repo_root).resolve()
+    targets_root = Path(targets_root) if targets_root else repo_root / "targets"
+    out_root = Path(out_root) if out_root else repo_root / "out"
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    app = FastAPI(title="Agent Trust Pipeline", docs_url=None, redoc_url=None,
+                  openapi_url=None)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
+    app.state.jobs = ScanJobs(runner or default_runner, out_root)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        for k, v in _SECURITY_HEADERS.items():
+            response.headers.setdefault(k, v)
+        return response
+
+    def html(body: str, status: int = 200) -> HTMLResponse:
+        return HTMLResponse(body, status_code=status)
+
+    def rubric():
+        from scoring import load_rubric
+        return load_rubric()
+
+    @app.get("/", response_class=HTMLResponse)
+    def home():
+        return html(render.home(list_target_folders(targets_root)))
+
+    @app.post("/scan")
+    async def scan(request: Request):
+        if not _same_origin(request):
+            return html(render.message("Rejected", "Cross-site requests are not accepted."), 403)
+        body = await request.body()
+        if len(body) > _MAX_FORM_BYTES:
+            return html(render.message("Rejected", "Form too large."), 413)
+        form = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace"),
+                                              keep_blank_values=True).items()}
+        folders = list_target_folders(targets_root)
+        kind = form.get("kind", "")
+        try:
+            if kind == "git":
+                url = validate_git_url(form.get("url"))
+                commit = validate_commit(form.get("commit"))
+                label = url[len("https://github.com/"):-len(".git")]
+                job_id = app.state.jobs.submit(source=url, commit=commit, label=label)
+            elif kind == "folder":
+                if (form.get("commit") or "").strip():
+                    raise ValidationError("A commit can only be given for a git URL.")
+                folder = form.get("folder", "")
+                path = validate_folder(folder, targets_root)
+                job_id = app.state.jobs.submit(source=str(path), commit="", label=folder)
+            else:
+                raise ValidationError("Choose a git URL or a folder.")
+        except ValidationError as exc:
+            return html(render.home(folders, error=str(exc), values=form), 400)
+        return RedirectResponse(f"/scans/{job_id}", status_code=303)
+
+    @app.get("/scans/{job_id}", response_class=HTMLResponse)
+    def scan_progress(job_id: str):
+        job = app.state.jobs.get(job_id)
+        if job is None:
+            return html(render.message("Not found", "No such scan job."), 404)
+        return html(render.progress(job))
+
+    @app.get("/result/{sha}", response_class=HTMLResponse)
+    def result(sha: str):
+        scan = load_scan(out_root, sha)
+        if scan is None:
+            return html(render.message("Not found", "No finished scan with that hash."), 404)
+        return html(render.result(scan, rubric()))
+
+    @app.get("/history", response_class=HTMLResponse)
+    def history():
+        return html(render.history(list_scans(out_root)))
+
+    @app.get("/evidence", response_class=HTMLResponse)
+    def evidence():
+        md = repo_root / "tests" / "golden" / "detection_matrix.md"
+        try:
+            text = md.read_text(encoding="utf-8")
+        except OSError:
+            return html(render.evidence(None))
+        return html(render.evidence(render_md(text)))
+
+    @app.get("/static/style.css")
+    def style():
+        return Response((_STATIC / "style.css").read_text(encoding="utf-8"),
+                        media_type="text/css")
+
+    return app

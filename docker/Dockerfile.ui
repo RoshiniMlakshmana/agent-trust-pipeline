@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1.7
+# Local web UI image (Task 12): Python + git (intake clones at a commit) + the docker CLI
+# (the pipeline starts the hardened scanner containers through the host's docker socket)
+# + the hash-locked UI requirements. The repo itself is mounted at run time by
+# scripts/start_ui.sh, so this image holds no project code. Not a scanner image:
+# scanners still run only in agent-trust-scanners with --network none.
+FROM python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+
+RUN apt-get update \
+ && apt-get install --no-install-recommends -y git \
+ && rm -rf /var/lib/apt/lists/*
+
+# docker CLI only (no daemon), pinned by checksum.
+ADD --checksum=sha256:9b4f6fe406e50f9085ee474c451e2bb5adb119a03591f467922d3b4e2ddf31d3 \
+    https://download.docker.com/linux/static/stable/x86_64/docker-27.3.1.tgz /tmp/docker.tgz
+RUN tar -xzf /tmp/docker.tgz -C /usr/local/bin --strip-components=1 docker/docker \
+ && rm /tmp/docker.tgz
+
+COPY locks/ui.txt /tmp/ui.txt
+RUN pip install --no-cache-dir --root-user-action=ignore --require-hashes -r /tmp/ui.txt \
+ && pip install --no-cache-dir --root-user-action=ignore jsonschema==4.26.0 pyyaml==6.0.3 \
+ && rm /tmp/ui.txt
+
+# Deterministic git identity; never read host git config.
+ENV GIT_AUTHOR_NAME=atp GIT_AUTHOR_EMAIL=atp@example.invalid \
+    GIT_COMMITTER_NAME=atp GIT_COMMITTER_EMAIL=atp@example.invalid \
+    GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1 \
+    ATP_UI_IN_CONTAINER=1
+
+EXPOSE 8000
+CMD ["python", "-m", "web", "--host", "0.0.0.0", "--port", "8000"]

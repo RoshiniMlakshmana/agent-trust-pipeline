@@ -10,6 +10,12 @@ RUN apt-get update \
 RUN pip install --no-cache-dir --root-user-action=ignore \
       pytest==9.2.0 jsonschema==4.26.0 pyyaml==6.0.3
 
+# Web UI deps (hash-locked, the same file docker/Dockerfile.ui installs) + httpx, which
+# FastAPI's TestClient needs.
+COPY locks/ui.txt /tmp/ui.txt
+RUN pip install --no-cache-dir --root-user-action=ignore --require-hashes -r /tmp/ui.txt \
+ && pip install --no-cache-dir --root-user-action=ignore httpx==0.28.1
+
 # A deterministic git identity so test clones/commits don't depend on host config.
 ENV GIT_AUTHOR_NAME=atp GIT_AUTHOR_EMAIL=atp@example.invalid \
     GIT_COMMITTER_NAME=atp GIT_COMMITTER_EMAIL=atp@example.invalid \

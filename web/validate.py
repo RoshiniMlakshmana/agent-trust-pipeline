@@ -1,0 +1,91 @@
+"""Input validation for the local web UI.
+
+Nothing reaches git or the pipeline unless it passes here:
+  - git URL: https://github.com/<owner>/<repo>[.git][/] only. No other scheme or host, no
+    userinfo, port, query, fragment, extra path or percent-encoding. Normalised to
+    https://github.com/<owner>/<repo>.git.
+  - commit: optional, 7-40 hex characters (lower-cased). Never a branch or an option.
+  - folder: must be one of the scannable folders found under targets/ (exact match).
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+# GitHub owner: 1-39 alnum/hyphen, not starting with a hyphen. Repo: 1-100 of
+# alnum . _ - , not starting with a hyphen or dot, and not "." / "..".
+_URL_RE = re.compile(
+    r"https://github\.com/"
+    r"(?P<owner>[A-Za-z0-9][A-Za-z0-9-]{0,38})/"
+    r"(?P<repo>[A-Za-z0-9_][A-Za-z0-9._-]{0,99}?)"
+    r"(?:\.git)?/?",
+    re.IGNORECASE)
+_COMMIT_RE = re.compile(r"[0-9a-f]{7,40}")
+HASH_RE = re.compile(r"[0-9a-f]{64}")
+
+# A folder under targets/ is offered for scanning if it directly holds one of these.
+_MARKERS = ("skill.md", "package.json", "pyproject.toml", "readme.md", "requirements.txt")
+_MAX_DEPTH = 4
+
+
+class ValidationError(ValueError):
+    """User input rejected; the message is shown to the user (escaped)."""
+
+
+def validate_git_url(url) -> str:
+    url = (url or "").strip()
+    if not url:
+        raise ValidationError("Enter a git URL.")
+    m = _URL_RE.fullmatch(url)
+    if not m or not url.lower().startswith("https://github.com/"):
+        raise ValidationError("Only https://github.com/<owner>/<repo> URLs are accepted.")
+    owner, repo = m.group("owner"), m.group("repo")
+    if repo in (".", "..") or repo.endswith("."):
+        raise ValidationError("Only https://github.com/<owner>/<repo> URLs are accepted.")
+    return f"https://github.com/{owner}/{repo}.git"
+
+
+def validate_commit(commit) -> str:
+    commit = (commit or "").strip().lower()
+    if not commit:
+        return ""
+    if not _COMMIT_RE.fullmatch(commit):
+        raise ValidationError("A commit must be 7-40 hexadecimal characters (a SHA).")
+    return commit
+
+
+def list_target_folders(targets_root) -> list:
+    """Scannable folders under targets_root, as sorted relative posix paths."""
+    root = Path(targets_root)
+    if not root.is_dir():
+        return []
+    root = root.resolve()
+    found = []
+
+    def walk(d: Path, depth: int):
+        try:
+            entries = sorted(d.iterdir())
+        except OSError:
+            return
+        names = {e.name.lower() for e in entries if e.is_file() and not e.is_symlink()}
+        if d != root and any(m in names for m in _MARKERS):
+            found.append(d.relative_to(root).as_posix())
+            return                       # a scannable folder; don't offer its sub-folders
+        if depth >= _MAX_DEPTH:
+            return
+        for e in entries:
+            if e.is_dir() and not e.is_symlink() and not e.name.startswith("."):
+                walk(e, depth + 1)
+
+    walk(root, 0)
+    return sorted(found)
+
+
+def validate_folder(folder, targets_root) -> Path:
+    folder = folder or ""
+    if folder not in list_target_folders(targets_root):
+        raise ValidationError("Pick one of the listed folders under targets/.")
+    path = (Path(targets_root) / folder).resolve()
+    if Path(targets_root).resolve() not in path.parents:
+        raise ValidationError("Pick one of the listed folders under targets/.")
+    return path

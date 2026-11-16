@@ -1,0 +1,122 @@
+"""Background scan jobs for the web UI: a queue served by ONE worker thread, so at most
+one scan runs at a time. Job state lives in memory (it is a local, single-user tool);
+finished scans are durable in out/<hash>/ and listed by the History page.
+"""
+from __future__ import annotations
+
+import threading
+import time
+import traceback
+import uuid
+from dataclasses import dataclass, field
+
+# Adapter groups (run.py _ADAPTERS) -> what the progress page shows.
+ENGINE_LABELS = {
+    "gitleaks": "gitleaks",
+    "semgrep_bandit": "semgrep + bandit",
+    "skillspector": "skillspector",
+    "aguara": "aguara",
+    "cisco": "cisco-skill-scanner",
+    "deps": "osv-scanner + syft + grype",
+}
+
+
+@dataclass
+class Job:
+    id: str
+    label: str
+    source: str
+    commit: str
+    status: str = "queued"            # queued | running | done | error
+    stage: str = ""
+    running: list = field(default_factory=list)
+    done: list = field(default_factory=list)
+    submitted: float = field(default_factory=time.time)
+    started: float | None = None
+    finished: float | None = None
+    result_hash: str | None = None
+    gate: str | None = None
+    grade: str | None = None
+    error: str | None = None
+
+    def elapsed(self) -> float:
+        if self.started is None:
+            return 0.0
+        return (self.finished or time.time()) - self.started
+
+
+class ScanJobs:
+    """runner(source, commit, out_root, progress, source_name) -> (out_dir, score, ...)."""
+
+    def __init__(self, runner, out_root):
+        self._runner = runner
+        self._out_root = str(out_root)
+        self._jobs: dict = {}
+        self._order: list = []
+        self._queue: list = []
+        self._lock = threading.Lock()
+        self._wake = threading.Condition(self._lock)
+        self._worker = threading.Thread(target=self._loop, name="scan-worker", daemon=True)
+        self._worker.start()
+
+    # -- public ------------------------------------------------------------
+    def submit(self, *, source: str, commit: str, label: str) -> str:
+        job = Job(id=uuid.uuid4().hex[:16], label=label, source=source, commit=commit)
+        with self._wake:
+            self._jobs[job.id] = job
+            self._order.append(job.id)
+            self._queue.append(job.id)
+            self._wake.notify()
+        return job.id
+
+    def get(self, job_id: str):
+        with self._lock:
+            return self._jobs.get(job_id)
+
+    def all(self) -> list:
+        with self._lock:
+            return [self._jobs[j] for j in self._order]
+
+    # -- worker ------------------------------------------------------------
+    def _progress(self, job: Job):
+        def cb(event, value):
+            with self._lock:
+                if event == "stage":
+                    job.stage = str(value)
+                elif event == "engine_start":
+                    label = ENGINE_LABELS.get(value, str(value))
+                    if label not in job.running:
+                        job.running.append(label)
+                elif event == "engine_done":
+                    label = ENGINE_LABELS.get(value, str(value))
+                    if label in job.running:
+                        job.running.remove(label)
+                    if label not in job.done:
+                        job.done.append(label)
+        return cb
+
+    def _loop(self):
+        while True:
+            with self._wake:
+                while not self._queue:
+                    self._wake.wait()
+                job = self._jobs[self._queue.pop(0)]
+                job.status, job.started = "running", time.time()
+            try:
+                result = self._runner(job.source, job.commit, self._out_root,
+                                      self._progress(job), job.label)
+                out_dir, score = result[0], result[1]
+                with self._lock:
+                    job.result_hash = out_dir.name
+                    job.gate = score.get("gate")
+                    job.grade = score.get("composite_grade")
+                    job.status = "done"
+            except Exception as exc:          # the UI must survive any scan failure
+                with self._lock:
+                    job.error = f"{type(exc).__name__}: {exc}"
+                    job.status = "error"
+                traceback.print_exc()
+            finally:
+                with self._lock:
+                    job.finished = time.time()
+                    job.running = []
