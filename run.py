@@ -99,7 +99,8 @@ def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
     if name == "aguara":
         return {"aguara": versions.get("aguara")}
     if name == "cisco":
-        return {"cisco": versions.get("cisco-skill-scanner")}
+        return {"cisco": versions.get("cisco-skill-scanner"),
+                "normaliser": cisco_skill.adapter.NORMALISER_VERSION}
     if name == "deps":
         return {"osv": versions.get("osv-scanner"), "grype": versions.get("grype"),
                 "syft": versions.get("syft"), "grype_db": grype_db_built}

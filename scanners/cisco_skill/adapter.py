@@ -26,6 +26,9 @@ from ..runner import (DEFAULT_IMAGE, TARGET_MOUNT, ScanResult, ToolError,
                       ToolTimeout, docker_scan, not_evaluated, version_probe_failed)
 
 ENGINE = "cisco-skill-scanner"
+# Bump when normalised rows change shape (they are what the scan cache stores).
+# 2: file paths relative to the scanned root via skill_path (was prefixed with skill_name).
+NORMALISER_VERSION = "2"
 DEFAULT_TIMEOUT = 300.0
 
 _SEVERITY = {"INFO": "info", "LOW": "low", "MEDIUM": "medium",
@@ -39,6 +42,8 @@ def _severity_for(value) -> str:
 def _relpath(path, mount: str) -> str:
     if not isinstance(path, str) or not path:
         return ""
+    if path.rstrip("/") == mount.rstrip("/"):
+        return ""
     prefix = mount.rstrip("/") + "/"
     if path.startswith(prefix):
         return path[len(prefix):]
@@ -47,15 +52,15 @@ def _relpath(path, mount: str) -> str:
 
 def _iter_findings(raw: dict):
     for result in raw.get("results", []) or []:
-        skill = result.get("skill_name") or ""
+        skill_path = result.get("skill_path") or ""
         for finding in result.get("findings", []) or []:
-            yield skill, finding
+            yield skill_path, finding
 
 
 def normalize_findings(raw: dict, engine_version: str, *, mount: str = TARGET_MOUNT) -> list:
     """Turn skill-scanner's scan-all JSON into normalised finding rows."""
     findings = []
-    for skill, item in _iter_findings(raw):
+    for skill_path, item in _iter_findings(raw):
         line = item.get("line_number")
         line = line if isinstance(line, int) and line >= 1 else None
         rule_id = item.get("rule_id") or item.get("id") or "skill-scanner"
@@ -66,8 +71,7 @@ def normalize_findings(raw: dict, engine_version: str, *, mount: str = TARGET_MO
             "engine": ENGINE,
             "engine_version": engine_version,
             "rule_id": str(rule_id),
-            # file_path is relative to each skill; prefix with the skill dir for clarity.
-            "file": _skill_file(skill, item.get("file_path"), mount),
+            "file": _skill_file(skill_path, item.get("file_path"), mount),
             "line": line,
             "severity": _severity_for(item.get("severity")),
             "message": str(message).strip(),
@@ -76,11 +80,16 @@ def normalize_findings(raw: dict, engine_version: str, *, mount: str = TARGET_MO
     return findings
 
 
-def _skill_file(skill: str, file_path, mount: str) -> str:
-    rel = _relpath(file_path, mount) if file_path else ""
-    if skill and rel and not rel.startswith(skill + "/"):
-        return f"{skill}/{rel}"
-    return rel or skill
+def _skill_file(skill_path, file_path, mount: str) -> str:
+    """Path relative to the scanned root, like every other engine. file_path is relative
+    to its skill's DIRECTORY (skill_path) -- not to skill_name, which is the SKILL.md
+    frontmatter name and need not match the directory. A skill-level finding with no
+    file_path is attributed to that skill's SKILL.md."""
+    skill_dir = _relpath(skill_path, mount)
+    if isinstance(file_path, str) and file_path.startswith("/"):
+        return _relpath(file_path, mount)          # already absolute under the mount
+    rel = file_path if isinstance(file_path, str) and file_path else "SKILL.md"
+    return f"{skill_dir}/{rel}" if skill_dir else rel
 
 
 def _summary(raw: dict) -> dict:

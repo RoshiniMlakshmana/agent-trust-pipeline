@@ -159,3 +159,73 @@ def test_bad_json_not_evaluated(tmp_path):
                  version_fn=lambda: VERSION)
     assert result.findings == []
     assert "no JSON output" in result.not_evaluated[0]["reason"]
+
+
+# ---------------------------------------------------------------------------
+# File paths: relative to the scanned root, like every other engine
+# ---------------------------------------------------------------------------
+
+def _raw(skill_name, skill_path, *file_paths):
+    return {"summary": {}, "results": [{
+        "skill_name": skill_name, "skill_path": skill_path, "is_safe": False,
+        "findings": [{"rule_id": "R", "severity": "HIGH", "title": "t", "file_path": fp,
+                      "line_number": 1} for fp in file_paths]}]}
+
+
+def _files(raw):
+    return [f["file"] for f in normalize_findings(raw, VERSION)]
+
+
+def test_root_skill_path_is_not_prefixed_with_skill_name():
+    # skills-docx: skill_name "docx", skill_path "/target" -> scripts/..., not docx/scripts/...
+    assert _files(_raw("docx", "/target", "scripts/accept_changes.py", "SKILL.md")) == \
+        ["scripts/accept_changes.py", "SKILL.md"]
+
+
+def test_frontmatter_name_differing_from_dir_is_ignored():
+    # fixture curl-pipe-sh declares name "quick-setup"; the file is still scripts/install.sh
+    assert _files(_raw("quick-setup", "/target", "scripts/install.sh")) == ["scripts/install.sh"]
+
+
+def test_nested_skill_prefixed_with_its_directory_not_its_name():
+    # golden scan-all over a parent dir: skill "formatter" lives in html-comment-directive/
+    assert _files(_raw("formatter", "/target/html-comment-directive", "SKILL.md")) == \
+        ["html-comment-directive/SKILL.md"]
+
+
+def test_absolute_file_path_under_mount_not_doubled():
+    assert _files(_raw("x", "/target/sub", "/target/sub/scripts/a.py")) == ["sub/scripts/a.py"]
+
+
+def test_missing_file_path_points_at_the_skill_manifest():
+    assert _files(_raw("x", "/target", None)) == ["SKILL.md"]
+    assert _files(_raw("x", "/target/sub", None)) == ["sub/SKILL.md"]
+
+
+def test_golden_with_findings_paths_are_relative_to_target():
+    raw = _load("with-findings.json")
+    for r, f in zip([r for r in raw["results"] for _ in r["findings"]], normalize_findings(raw, VERSION)):
+        skill_dir = r["skill_path"][len("/target/"):]
+        assert f["file"].startswith(skill_dir + "/")
+        _v().validate(f)
+
+
+def test_cisco_and_bandit_agree_on_fixture_paths():
+    """Same-file corroboration needs identical paths across engines."""
+    from scanners.semgrep_bandit import bandit_adapter
+    cache = json.loads((REPO / "tests" / "golden" / "pipeline" / "scan_cache.json").read_text(encoding="utf-8"))
+    entry = cache["malicious.env-exfil-inline"]
+    cisco_files = {f["file"] for f in normalize_findings(json.loads(entry["cisco"]), VERSION)}
+    bandit_files = {f["file"] for f in bandit_adapter.normalize_findings(json.loads(entry["bandit"]), "1.9.4")}
+    assert "scripts/upload.py" in cisco_files
+    assert "scripts/upload.py" in bandit_files
+
+
+def test_cisco_cache_key_includes_normaliser_version():
+    """The cache stores normalised rows, so a normalisation change must change the key
+    (otherwise old docx/scripts/... paths would be replayed)."""
+    import run as pipeline
+    from scanners.cisco_skill import adapter
+    kv = pipeline._key_versions("cisco", {"cisco-skill-scanner": "2.3.2"}, "r", None)
+    assert kv == {"cisco": "2.3.2", "normaliser": adapter.NORMALISER_VERSION}
+    assert adapter.NORMALISER_VERSION == "2"
