@@ -21,6 +21,7 @@ from report import build_report
 from scanners import aguara, cisco_skill, deps, gitleaks, scan_cache, semgrep_bandit, skillspector
 from scanners.runner import (DEFAULT_IMAGE, ScanResult, ToolError, ToolTimeout, docker_scan,
                              remove_volume, stage_target_volume)
+from scanners.runner import not_evaluated as make_not_evaluated  # `not_evaluated` is a local below
 from scoring import classify_roles, load_rubric, score_submission
 
 _REPO = Path(__file__).resolve().parent
@@ -81,6 +82,12 @@ _ADAPTERS = (("gitleaks", gitleaks), ("semgrep_bandit", semgrep_bandit),
              ("cisco", cisco_skill), ("deps", deps))
 
 
+def _staging_failed(exc) -> ScanResult:
+    kind = "timeout" if isinstance(exc, ToolTimeout) else "error"
+    return ScanResult([], [make_not_evaluated(engine, f"target staging {kind}: {exc}")
+                           for engine in _VERSION_CMDS])
+
+
 def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
     if name == "gitleaks":
         return {"gitleaks": versions.get("gitleaks")}
@@ -116,41 +123,51 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
     # Stage the target into a fast container-local docker volume so the scanners don't
     # read through a slow host bind mount. Only when using the real docker runner.
     staged = None
+    stage_error = None
     active_scan_fn = scan_fn
     if scan_fn is docker_scan:
-        staged = stage_target_volume(workdir, image=image)
-        active_scan_fn = functools.partial(docker_scan, volume=staged)
+        try:
+            staged = stage_target_volume(workdir, image=image)
+            active_scan_fn = functools.partial(docker_scan, volume=staged)
+        except (ToolTimeout, ToolError) as exc:
+            stage_error = exc
 
-    try:
-        versions = _probe_versions(active_scan_fn, image, max_workers)   # needed for cache keys
-        grype_db_built = None
-        if cache_dir:
-            try:
-                grype_db_built = deps.grype_adapter.db_status(image, active_scan_fn).get("built")
-            except Exception:
-                grype_db_built = None
+    if stage_error is not None:
+        # No staged copy -> no scanner can run: every engine is not evaluated (rule 4),
+        # and the run still completes and writes its outputs.
+        versions = {engine: "unknown" for engine in _VERSION_CMDS}
+        results = [("staging", _staging_failed(stage_error))]
+    else:
+        try:
+            versions = _probe_versions(active_scan_fn, image, max_workers)   # needed for cache keys
+            grype_db_built = None
+            if cache_dir:
+                try:
+                    grype_db_built = deps.grype_adapter.db_status(image, active_scan_fn).get("built")
+                except Exception:
+                    grype_db_built = None
 
-        def make_task(name, adapter):
-            def task():
-                key = None
-                if cache_dir:
-                    kv = _key_versions(name, versions, semgrep_ruleset, grype_db_built)
-                    key = scan_cache.cache_key(intake["overall_sha256"], name, kv)
-                    hit = scan_cache.load(cache_dir, key)
-                    if hit is not None:
-                        return name, ScanResult(hit["findings"], hit["not_evaluated"], hit["summary"])
-                r = adapter.run(workdir, scan_fn=active_scan_fn, image=image)
-                if cache_dir and key:
-                    scan_cache.store(cache_dir, key, {"findings": r.findings,
-                                                      "not_evaluated": r.not_evaluated,
-                                                      "summary": r.summary})
-                return name, r
-            return task
+            def make_task(name, adapter):
+                def task():
+                    key = None
+                    if cache_dir:
+                        kv = _key_versions(name, versions, semgrep_ruleset, grype_db_built)
+                        key = scan_cache.cache_key(intake["overall_sha256"], name, kv)
+                        hit = scan_cache.load(cache_dir, key)
+                        if hit is not None:
+                            return name, ScanResult(hit["findings"], hit["not_evaluated"], hit["summary"])
+                    r = adapter.run(workdir, scan_fn=active_scan_fn, image=image)
+                    if cache_dir and key:
+                        scan_cache.store(cache_dir, key, {"findings": r.findings,
+                                                          "not_evaluated": r.not_evaluated,
+                                                          "summary": r.summary})
+                    return name, r
+                return task
 
-        results = _run_parallel([make_task(n, a) for n, a in _ADAPTERS], max_workers)
-    finally:
-        if staged:
-            remove_volume(staged)
+            results = _run_parallel([make_task(n, a) for n, a in _ADAPTERS], max_workers)
+        finally:
+            if staged:
+                remove_volume(staged)
 
     findings, not_evaluated, summaries = [], [], {}
     for name, r in results:

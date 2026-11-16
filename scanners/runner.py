@@ -16,9 +16,12 @@ import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from uuid import uuid4
 
 DEFAULT_IMAGE = os.environ.get("ATP_SCANNER_IMAGE", "agent-trust-scanners:phase1")
 TARGET_MOUNT = "/target"
+STAGE_TIMEOUT = 120.0     # copying a target into the staging volume (seconds)
+CLEANUP_TIMEOUT = 30.0    # docker rm -f / volume rm -f after a timeout
 
 
 @dataclass
@@ -66,14 +69,17 @@ def version_probe_failed(engine: str, exc: Exception) -> ScanResult:
     return ScanResult([], [not_evaluated(engine, f"version probe {kind}: {exc}")])
 
 
-def _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume):
+def _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume, name=None):
     """Build the `docker run` command. If `volume` is set, the target is read from that
-    docker volume (a fast container-local staged copy) instead of a host bind mount."""
+    docker volume (a fast container-local staged copy) instead of a host bind mount.
+    `name` names the container so a timed-out run can be force-removed."""
     cmd = [
         "docker", "run", "--rm",
         "--network", network,
         "--read-only", "--tmpfs", "/tmp",
     ]
+    if name:
+        cmd += ["--name", name]
     if volume:
         cmd += ["-v", f"{volume}:{mount}:ro"]
     else:
@@ -82,6 +88,20 @@ def _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume)
         cmd += ["-v", f"{Path(host_path).resolve()}:{container_path}:ro"]
     cmd += [image, *argv]
     return cmd
+
+
+def _cleanup(cmd: list[str]) -> None:
+    """Best-effort cleanup command; never raises, never hangs past CLEANUP_TIMEOUT."""
+    try:
+        subprocess.run(cmd, timeout=CLEANUP_TIMEOUT, capture_output=True, text=True)
+    except (subprocess.TimeoutExpired, OSError, ValueError):
+        pass
+
+
+def force_remove_container(name: str) -> None:
+    """Remove a container left behind by a timed-out `docker run`. Docker Desktop can
+    keep a container "running" after its process exited; `docker rm -f` clears it."""
+    _cleanup(["docker", "rm", "-f", name])
 
 
 def docker_scan(argv: list[str], target_dir: str | Path, timeout: float,
@@ -95,11 +115,14 @@ def docker_scan(argv: list[str], target_dir: str | Path, timeout: float,
     (e.g. a vendored rules directory). The target itself is always read-only.
     volume: a docker volume holding a staged copy of the target; when set, the scanner
     reads /target from it instead of the (possibly slow) host bind mount.
+    On timeout the container is force-removed so it can't linger and load docker.
     """
-    cmd = _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume)
+    name = f"atp-scan-{uuid4().hex[:12]}"
+    cmd = _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume, name)
     try:
         proc = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
     except subprocess.TimeoutExpired as exc:
+        force_remove_container(name)
         raise ToolTimeout(f"timeout after {timeout}s") from exc
     except (OSError, ValueError) as exc:
         raise ToolError(str(exc)) from exc
@@ -107,24 +130,36 @@ def docker_scan(argv: list[str], target_dir: str | Path, timeout: float,
 
 
 def stage_target_volume(target_dir: str | Path, *, image: str = DEFAULT_IMAGE,
-                        name: str | None = None) -> str:
+                        name: str | None = None, timeout: float = STAGE_TIMEOUT) -> str:
     """Copy the target into a fresh docker volume (a fast, container-local working copy)
     and return the volume name. The slow host filesystem is read exactly once here, so
     the scanners that follow read from the volume instead of the bind mount.
+
+    Each step has `timeout`. On timeout (ToolTimeout) or failure (ToolError) the copy
+    container and the volume are force-removed.
     """
-    from uuid import uuid4
     target_dir = Path(target_dir).resolve()
     name = name or f"atp-stage-{uuid4().hex[:12]}"
-    subprocess.run(["docker", "volume", "create", name],
-                   check=True, capture_output=True, text=True)
-    # Populate as root (the fresh volume is root-owned); cp -a preserves tree + perms.
-    subprocess.run(
-        ["docker", "run", "--rm", "--user", "0",
-         "-v", f"{target_dir}:/src:ro", "-v", f"{name}:/dst", image,
-         "sh", "-c", "cp -a /src/. /dst/"],
-        check=True, capture_output=True, text=True)
+    container = f"{name}-cp"
+    try:
+        subprocess.run(["docker", "volume", "create", name],
+                       check=True, capture_output=True, text=True, timeout=timeout)
+        # Populate as root (the fresh volume is root-owned); cp -a preserves tree + perms.
+        subprocess.run(
+            ["docker", "run", "--rm", "--user", "0", "--name", container,
+             "-v", f"{target_dir}:/src:ro", "-v", f"{name}:/dst", image,
+             "sh", "-c", "cp -a /src/. /dst/"],
+            check=True, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        force_remove_container(container)
+        remove_volume(name)
+        raise ToolTimeout(f"timeout after {timeout}s") from exc
+    except (subprocess.CalledProcessError, OSError, ValueError) as exc:
+        force_remove_container(container)
+        remove_volume(name)
+        raise ToolError(f"could not stage target: {exc}") from exc
     return name
 
 
 def remove_volume(name: str) -> None:
-    subprocess.run(["docker", "volume", "rm", "-f", name], capture_output=True, text=True)
+    _cleanup(["docker", "volume", "rm", "-f", name])

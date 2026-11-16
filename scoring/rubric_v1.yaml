@@ -1,6 +1,6 @@
 # Trust-scoring rubric. Weights and deductions are a FIRST PROPOSAL, deliberately kept
 # here (not in code) so they can be tuned without touching logic.
-rubric_version: v1.5
+rubric_version: v1.6
 
 # --- File roles -------------------------------------------------------------
 # A file is "non-runtime" (test/config/lockfile) unless it is referenced by an
@@ -124,3 +124,45 @@ notrated:
   outbound_rules:            # findings that indicate an outbound network send
     - atp-python-outbound-request
     - B310                   # bandit: audit url open (urllib)
+
+# --- Applicability + incomplete scan (v1.6) ------------------------------------
+# CLAUDE.md rule 4: if an engine that APPLIES to the target failed as a whole engine
+# (scan error/timeout, version-probe failure, staging failure), the result is NotRated
+# "incomplete scan: <engines>" -- never a pass. A Blocked result from findings still
+# wins. Partial checks inside a scan that ran (not_evaluated entries with `check`, e.g.
+# SkillSpector's offline dependency_check) and per-file entries (`file`) do not count.
+# An engine is NOT applicable (and recorded as such) when the target has nothing for it:
+applicability:
+  # need an agent instruction file (agent_instruction_basenames, e.g. SKILL.md)
+  skill_engines: [cisco-skill-scanner]
+  # need at least one dependency manifest or lockfile (basename globs, case-insensitive)
+  dependency_engines: [osv-scanner, syft, grype]
+  dependency_manifest_globs:
+    - "requirements*.txt"
+    - "pyproject.toml"
+    - "setup.py"
+    - "setup.cfg"
+    - "pipfile"
+    - "pipfile.lock"
+    - "poetry.lock"
+    - "uv.lock"
+    - "pdm.lock"
+    - "package.json"
+    - "package-lock.json"
+    - "npm-shrinkwrap.json"
+    - "yarn.lock"
+    - "pnpm-lock.yaml"
+    - "go.mod"
+    - "go.sum"
+    - "cargo.toml"
+    - "cargo.lock"
+    - "gemfile"
+    - "gemfile.lock"
+    - "composer.json"
+    - "composer.lock"
+    - "pom.xml"
+    - "build.gradle"
+    - "build.gradle.kts"
+    - "gradle.lockfile"
+    - "packages.lock.json"
+    - "*.csproj"

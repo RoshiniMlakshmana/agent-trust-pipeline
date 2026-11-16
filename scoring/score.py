@@ -3,7 +3,9 @@
 Gate order (CLAUDE.md gate 5, "hard gates before arithmetic"):
   1. Blocked  - any of the hard-gate rules fired.
   2. NotRated - a file both reads secrets and sends out, but nothing blocked it
-                ("needs behaviour check -- Phase 2 sandbox").
+                ("needs behaviour check -- Phase 2 sandbox"); or other review rules;
+                or (v1.6) an applicable engine failed as a whole engine
+                ("incomplete scan: <engines>", rule 4 -- never a pass).
   3. Passed   - otherwise; sub-scores and a grade are computed.
 
 Every decision carries a gate_reason {rules, triggers} naming what fired.
@@ -13,7 +15,8 @@ sub-score is excluded from the composite entirely.
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from fnmatch import fnmatch
+from pathlib import Path, PurePosixPath
 
 import yaml
 
@@ -269,6 +272,38 @@ def composite_grade(subscores: dict, rubric: dict, corroborated: bool) -> str:
 
 
 # ---------------------------------------------------------------------------
+# applicability + incomplete scan (v1.6)
+# ---------------------------------------------------------------------------
+
+def not_applicable_engines(intake: dict, rubric: dict) -> list:
+    """Engines with nothing to scan in this target (sorted). Cisco needs an agent
+    instruction file (SKILL.md); the dependency engines need a manifest or lockfile."""
+    app = rubric.get("applicability") or {}
+    names = [PurePosixPath(f.get("path", "")).name.lower() for f in intake.get("files", [])]
+    skill_names = set(rubric["file_roles"]["agent_instruction_basenames"])
+    globs = app.get("dependency_manifest_globs", [])
+    na = []
+    if not any(n in skill_names for n in names):
+        na += app.get("skill_engines", [])
+    if not any(fnmatch(n, g) for n in names for g in globs):
+        na += app.get("dependency_engines", [])
+    return sorted(set(na))
+
+
+def incomplete_engines(not_evaluated: list, not_applicable: list) -> list:
+    """Applicable engines that failed as a whole engine, in first-seen order. Entries
+    with `check` (a partial check inside a scan that ran) or `file` (one file) are not
+    whole-engine failures."""
+    out = []
+    for e in not_evaluated or []:
+        eng = e.get("engine")
+        if "check" in e or "file" in e or eng in not_applicable or eng in out:
+            continue
+        out.append(eng)
+    return out
+
+
+# ---------------------------------------------------------------------------
 # top-level
 # ---------------------------------------------------------------------------
 
@@ -291,6 +326,17 @@ def score_submission(findings: list, intake: dict, summaries: dict | None = None
 
     gate, gate_reason = evaluate_gate(findings, intake, summaries, rubric, role_of)
 
+    # Rule 4: an incomplete scan is never a pass. Blocked (from findings) still wins.
+    not_applicable = not_applicable_engines(intake, rubric)
+    incomplete = incomplete_engines(not_evaluated, not_applicable)
+    if incomplete and gate != "Blocked":
+        trigger = "incomplete scan: " + ", ".join(incomplete)
+        if gate == "NotRated":
+            gate_reason = {"rules": gate_reason["rules"] + ["incomplete_scan"],
+                           "triggers": gate_reason["triggers"] + [trigger]}
+        else:
+            gate, gate_reason = "NotRated", {"rules": ["incomplete_scan"], "triggers": [trigger]}
+
     if gate in ("Blocked", "NotRated"):
         subscores = {
             "artifact_security": "NotRated", "provenance": "NotRated",
@@ -308,6 +354,7 @@ def score_submission(findings: list, intake: dict, summaries: dict | None = None
         "subscores": subscores,
         "composite_grade": grade,
         "not_evaluated": list(not_evaluated or []),
+        "not_applicable": not_applicable,
         "rubric_version": rubric["rubric_version"],
         "gate_reason": gate_reason,
     }
