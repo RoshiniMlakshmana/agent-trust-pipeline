@@ -303,6 +303,28 @@ def incomplete_engines(not_evaluated: list, not_applicable: list) -> list:
     return out
 
 
+def incomplete_scan_triggers(not_evaluated, not_applicable, files_scanned, intake) -> list:
+    """Why a scan is incomplete (empty list = complete):
+      - staging integrity failed (the staged volume did not match intake) ->
+        "incomplete scan: staging integrity";
+      - otherwise, applicable engines that failed as a whole engine ->
+        "incomplete scan: <engines>";
+      - every engine reporting a scanned-file count reported 0 although intake accepted
+        files -> "incomplete scan: engines scanned 0 files (<engines>)"."""
+    out = []
+    if any(str(e.get("reason", "")).startswith("staging integrity:") for e in not_evaluated or []):
+        out.append("incomplete scan: staging integrity")
+    else:
+        incomplete = incomplete_engines(not_evaluated, not_applicable)
+        if incomplete:
+            out.append("incomplete scan: " + ", ".join(incomplete))
+    if (files_scanned and intake.get("files")
+            and all(n == 0 for n in files_scanned.values())):
+        out.append("incomplete scan: engines scanned 0 files ("
+                   + ", ".join(sorted(files_scanned)) + ")")
+    return out
+
+
 # ---------------------------------------------------------------------------
 # top-level
 # ---------------------------------------------------------------------------
@@ -328,14 +350,14 @@ def score_submission(findings: list, intake: dict, summaries: dict | None = None
 
     # Rule 4: an incomplete scan is never a pass. Blocked (from findings) still wins.
     not_applicable = not_applicable_engines(intake, rubric)
-    incomplete = incomplete_engines(not_evaluated, not_applicable)
-    if incomplete and gate != "Blocked":
-        trigger = "incomplete scan: " + ", ".join(incomplete)
+    files_scanned = dict(summaries.get("files_scanned") or {})
+    triggers = incomplete_scan_triggers(not_evaluated, not_applicable, files_scanned, intake)
+    if triggers and gate != "Blocked":
         if gate == "NotRated":
             gate_reason = {"rules": gate_reason["rules"] + ["incomplete_scan"],
-                           "triggers": gate_reason["triggers"] + [trigger]}
+                           "triggers": gate_reason["triggers"] + triggers}
         else:
-            gate, gate_reason = "NotRated", {"rules": ["incomplete_scan"], "triggers": [trigger]}
+            gate, gate_reason = "NotRated", {"rules": ["incomplete_scan"], "triggers": triggers}
 
     if gate in ("Blocked", "NotRated"):
         subscores = {
@@ -355,6 +377,7 @@ def score_submission(findings: list, intake: dict, summaries: dict | None = None
         "composite_grade": grade,
         "not_evaluated": list(not_evaluated or []),
         "not_applicable": not_applicable,
+        **({"files_scanned": files_scanned} if files_scanned else {}),
         "rubric_version": rubric["rubric_version"],
         "gate_reason": gate_reason,
     }

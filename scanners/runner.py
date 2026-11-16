@@ -12,6 +12,7 @@ This module is adapter-agnostic infrastructure, not a scanner adapter itself.
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from dataclasses import dataclass, field
@@ -129,14 +130,91 @@ def docker_scan(argv: list[str], target_dir: str | Path, timeout: float,
     return ToolRun(proc.returncode, proc.stdout, proc.stderr)
 
 
+
+class StagingIntegrityError(ToolError):
+    """The staged volume does not hold exactly the files intake recorded."""
+
+
+class WorkDirNotVisible(RuntimeError):
+    """The intake work dir cannot be seen by the Docker daemon (so staging would copy an
+    empty directory). The pipeline refuses to run."""
+
+
+# Lists a tree as {relative_posix_path: sha256} with intake's own rules (intake/core.py):
+# skip `.git` directories, never follow symlinks, hash a symlink by its target string.
+# Runs with `python -I` in a --network none, read-only container against the staged
+# volume; it only reads files.
+MANIFEST_SCRIPT = r"""
+import hashlib, json, os, sys
+root = sys.argv[1]
+out = {}
+for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+    dirnames[:] = sorted(d for d in dirnames if d != ".git")
+    for name in sorted(filenames):
+        p = os.path.join(dirpath, name)
+        rel = os.path.relpath(p, root).replace(os.sep, "/")
+        if os.path.islink(p):
+            data = os.readlink(p).encode("utf-8")
+        else:
+            with open(p, "rb") as fh:
+                data = fh.read()
+        out[rel] = hashlib.sha256(data).hexdigest()
+json.dump(out, sys.stdout, sort_keys=True)
+""".strip()
+
+
+def verify_manifest(expected: dict, actual: dict) -> None:
+    """Raise StagingIntegrityError unless `actual` == `expected` ({path: sha256})."""
+    if expected and not actual:
+        raise StagingIntegrityError(f"staged volume is empty (expected {len(expected)} files)")
+    missing = sorted(set(expected) - set(actual))
+    extra = sorted(set(actual) - set(expected))
+    changed = sorted(p for p in set(expected) & set(actual) if expected[p] != actual[p])
+    problems = []
+    for label, paths in (("missing", missing), ("unexpected", extra), ("hash mismatch", changed)):
+        if paths:
+            shown = ", ".join(paths[:3]) + (", ..." if len(paths) > 3 else "")
+            problems.append(f"{len(paths)} {label} ({shown})")
+    if problems:
+        raise StagingIntegrityError("staged files differ from intake: " + "; ".join(problems))
+
+
+def staged_manifest(volume: str, *, image: str = DEFAULT_IMAGE,
+                    timeout: float = STAGE_TIMEOUT) -> dict:
+    """{path: sha256} of everything in the staged volume, read in a hardened container."""
+    container = f"{volume}-manifest"
+    cmd = ["docker", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp",
+           "--name", container, "-v", f"{volume}:{TARGET_MOUNT}:ro", image,
+           "python", "-I", "-c", MANIFEST_SCRIPT, TARGET_MOUNT]
+    try:
+        proc = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        force_remove_container(container)
+        raise ToolTimeout(f"timeout after {timeout}s (staged manifest)") from exc
+    except (subprocess.CalledProcessError, OSError, ValueError) as exc:
+        raise ToolError(f"could not list staged volume: {exc}") from exc
+    try:
+        data = json.loads(proc.stdout or "{}")
+    except json.JSONDecodeError as exc:
+        raise StagingIntegrityError(f"unreadable staged manifest: {exc}") from exc
+    if not isinstance(data, dict):
+        raise StagingIntegrityError("unreadable staged manifest")
+    return data
+
+
 def stage_target_volume(target_dir: str | Path, *, image: str = DEFAULT_IMAGE,
-                        name: str | None = None, timeout: float = STAGE_TIMEOUT) -> str:
+                        name: str | None = None, timeout: float = STAGE_TIMEOUT,
+                        expected: dict | None = None) -> str:
     """Copy the target into a fresh docker volume (a fast, container-local working copy)
     and return the volume name. The slow host filesystem is read exactly once here, so
     the scanners that follow read from the volume instead of the bind mount.
 
-    Each step has `timeout`. On timeout (ToolTimeout) or failure (ToolError) the copy
-    container and the volume are force-removed.
+    expected: {path: sha256} from intake.json (files + rejected_files). When given, the
+    staged volume must match it exactly, else StagingIntegrityError -- an empty or wrong
+    copy must never be scanned and reported as clean.
+
+    Each step has `timeout`. On timeout (ToolTimeout) or failure (ToolError, including
+    StagingIntegrityError) the copy container and the volume are force-removed.
     """
     target_dir = Path(target_dir).resolve()
     name = name or f"atp-stage-{uuid4().hex[:12]}"
@@ -158,7 +236,44 @@ def stage_target_volume(target_dir: str | Path, *, image: str = DEFAULT_IMAGE,
         force_remove_container(container)
         remove_volume(name)
         raise ToolError(f"could not stage target: {exc}") from exc
+    if expected is not None:
+        try:
+            verify_manifest(expected, staged_manifest(name, image=image, timeout=timeout))
+        except ToolError:
+            remove_volume(name)
+            raise
     return name
+
+
+def check_docker_visible(path: str | Path, *, image: str = DEFAULT_IMAGE,
+                         timeout: float = 60.0) -> None:
+    """Raise WorkDirNotVisible unless the Docker daemon sees `path` as we do: write a
+    random marker there and read it back through a bind mount in a container."""
+    path = Path(path).resolve()
+    token = uuid4().hex
+    marker = path / f".atp-visible-{token[:12]}"
+    marker.write_text(token, encoding="utf-8")
+    container = f"atp-probe-{token[:12]}"
+    cmd = ["docker", "run", "--rm", "--network", "none", "--read-only", "--name", container,
+           "-v", f"{path}:/probe:ro", image, "cat", f"/probe/{marker.name}"]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        seen = proc.stdout.strip() if proc.returncode == 0 else None
+    except subprocess.TimeoutExpired:
+        force_remove_container(container)
+        raise WorkDirNotVisible(f"work dir {path}: visibility probe timed out after {timeout}s")
+    except OSError as exc:
+        raise WorkDirNotVisible(f"work dir {path}: could not run docker: {exc}") from exc
+    finally:
+        try:
+            marker.unlink()
+        except OSError:
+            pass
+    if seen != token:
+        raise WorkDirNotVisible(
+            f"work dir {path} is not visible to the Docker daemon (a bind mount of it does "
+            "not contain the files written here). Run from a path the daemon shares -- "
+            "e.g. the same path mounted at the same location in a runner container.")
 
 
 def remove_volume(name: str) -> None:

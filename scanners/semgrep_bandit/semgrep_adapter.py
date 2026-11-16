@@ -59,6 +59,11 @@ def _taxonomy(metadata: dict) -> list:
     return []
 
 
+def files_scanned(raw: dict) -> int:
+    """Number of files Semgrep reports having scanned (`paths.scanned`)."""
+    return len((raw.get("paths") or {}).get("scanned") or [])
+
+
 def normalize_findings(raw: dict, engine_version: str, ruleset_version: str,
                        *, mount: str = TARGET_MOUNT) -> list:
     """Turn Semgrep's JSON (the whole document) into normalised finding rows."""
@@ -118,4 +123,5 @@ def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIME
         return ScanResult([], [not_evaluated(ENGINE, "unexpected JSON output (no results)")])
 
     version = str(raw.get("version") or "unknown")
-    return ScanResult(normalize_findings(raw, version, ruleset_version, mount=mount), [])
+    return ScanResult(normalize_findings(raw, version, ruleset_version, mount=mount), [],
+                      summary={"files_scanned": {ENGINE: files_scanned(raw)}})

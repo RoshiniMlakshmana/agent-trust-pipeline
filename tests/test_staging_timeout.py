@@ -124,6 +124,7 @@ def test_pipeline_completes_when_staging_hangs(monkeypatch, tmp_path):
     def no_docker(*a, **kw):
         raise AssertionError("no scanner may run after staging failed")
 
+    monkeypatch.setattr(pipeline, "check_docker_visible", lambda *a, **k: None)
     monkeypatch.setattr(pipeline, "stage_target_volume", hung_stage)
     monkeypatch.setattr(runner.subprocess, "run", no_docker)
 

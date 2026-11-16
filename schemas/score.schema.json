@@ -51,6 +51,11 @@
         }
       }
     },
+    "files_scanned": {
+      "description": "Number of files each engine reports having scanned (engines that report it). All zero on a non-empty intake = incomplete scan.",
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
     "not_applicable": {
       "description": "Engines with nothing to scan in this target (e.g. Cisco without a SKILL.md; dependency scanners without a manifest or lockfile). Their failures do not make the scan incomplete.",
       "type": "array",

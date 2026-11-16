@@ -82,8 +82,11 @@ def normalize_findings(raw: dict, engine_version: str, *, mount: str = TARGET_MO
 
 
 def _summary(raw: dict) -> dict:
-    return {"engine": ENGINE, "verdict": raw.get("verdict"),
-            "risk_score": raw.get("risk_score")}
+    out = {"engine": ENGINE, "verdict": raw.get("verdict"),
+           "risk_score": raw.get("risk_score")}
+    if isinstance(raw.get("files_scanned"), int):
+        out["files_scanned"] = {ENGINE: raw["files_scanned"]}
+    return out
 
 
 def _default_version_fn(image: str, scan_fn) -> str:

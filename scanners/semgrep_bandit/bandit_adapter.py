@@ -53,6 +53,11 @@ def _taxonomy(issue_cwe) -> list:
     return []
 
 
+def files_scanned(raw: dict) -> int:
+    """Number of files Bandit reports having scanned (per-file `metrics` entries)."""
+    return len([k for k in (raw.get("metrics") or {}) if k != "_totals"])
+
+
 def normalize_findings(raw: dict, engine_version: str, *, mount: str = TARGET_MOUNT) -> list:
     """Turn Bandit's JSON (the whole document) into normalised finding rows."""
     findings = []
@@ -107,4 +112,5 @@ def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIME
         version = version_fn() if version_fn else _default_version_fn(image, scan_fn)
     except (ToolTimeout, ToolError) as exc:
         return version_probe_failed(ENGINE, exc)
-    return ScanResult(normalize_findings(raw, version, mount=mount), [])
+    return ScanResult(normalize_findings(raw, version, mount=mount), [],
+                      summary={"files_scanned": {ENGINE: files_scanned(raw)}})

@@ -12,15 +12,18 @@ import argparse
 import functools
 import json
 import re
+import shutil
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 from intake import run_intake
 from report import build_report
 from scanners import aguara, cisco_skill, deps, gitleaks, scan_cache, semgrep_bandit, skillspector
-from scanners.runner import (DEFAULT_IMAGE, ScanResult, ToolError, ToolTimeout, docker_scan,
-                             remove_volume, stage_target_volume)
+from scanners.runner import (DEFAULT_IMAGE, ScanResult, StagingIntegrityError, ToolError,
+                             ToolTimeout, check_docker_visible, docker_scan, remove_volume,
+                             stage_target_volume)
 from scanners.runner import not_evaluated as make_not_evaluated  # `not_evaluated` is a local below
 from scoring import classify_roles, load_rubric, score_submission
 
@@ -83,9 +86,12 @@ _ADAPTERS = (("gitleaks", gitleaks), ("semgrep_bandit", semgrep_bandit),
 
 
 def _staging_failed(exc) -> ScanResult:
-    kind = "timeout" if isinstance(exc, ToolTimeout) else "error"
-    return ScanResult([], [make_not_evaluated(engine, f"target staging {kind}: {exc}")
-                           for engine in _VERSION_CMDS])
+    if isinstance(exc, StagingIntegrityError):
+        reason = f"staging integrity: {exc}"
+    else:
+        kind = "timeout" if isinstance(exc, ToolTimeout) else "error"
+        reason = f"target staging {kind}: {exc}"
+    return ScanResult([], [make_not_evaluated(engine, reason) for engine in _VERSION_CMDS])
 
 
 def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
@@ -115,8 +121,30 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
     Scanners run in parallel (<= max_workers). When cache_dir is set, each scanner's
     result is cached by (overall hash, engine, versions) and reused on an unchanged
     target with unchanged tool/ruleset versions.
+
+    With the real docker runner, intake's work dir lives under <out_root>/.work -- not
+    in a temp dir that may exist only inside a runner container -- and the pipeline
+    refuses to run (WorkDirNotVisible) unless the Docker daemon can see it. It does not
+    depend on how it was launched (e.g. TMPDIR). The work dir is removed afterwards.
     """
-    result = run_intake(source, commit=commit)
+    work_dir = None
+    if scan_fn is docker_scan:
+        work_root = Path(out_root).resolve() / ".work"
+        work_root.mkdir(parents=True, exist_ok=True)
+        check_docker_visible(work_root, image=image)
+        work_dir = Path(tempfile.mkdtemp(prefix="atp-intake-", dir=work_root))
+    try:
+        return _run_pipeline(source, commit=commit, out_root=out_root, image=image,
+                             scan_fn=scan_fn, scanned_at=scanned_at, source_name=source_name,
+                             cache_dir=cache_dir, max_workers=max_workers, work_dir=work_dir)
+    finally:
+        if work_dir is not None:
+            shutil.rmtree(work_dir, ignore_errors=True)
+
+
+def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, source_name,
+                  cache_dir, max_workers, work_dir):
+    result = run_intake(source, commit=commit, work_dir=work_dir)
     workdir, intake = result.work_dir, result.data
     file_texts = _collect_file_texts(workdir)
     semgrep_ruleset = (_REPO / "scanners" / "semgrep" / "rules" / "VERSION").read_text(encoding="utf-8").strip()
@@ -128,7 +156,9 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
     active_scan_fn = scan_fn
     if scan_fn is docker_scan:
         try:
-            staged = stage_target_volume(workdir, image=image)
+            expected = {e["path"]: e["sha256"]
+                        for e in intake["files"] + intake["rejected_files"]}
+            staged = stage_target_volume(workdir, image=image, expected=expected)
             active_scan_fn = functools.partial(docker_scan, volume=staged)
         except (ToolTimeout, ToolError) as exc:
             stage_error = exc
@@ -178,8 +208,12 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
             summaries[name] = r.summary
 
     rubric = load_rubric()
+    files_scanned = {}
+    for s in summaries.values():
+        files_scanned.update(s.get("files_scanned") or {})
     score = score_submission(findings, intake, summaries={"skillspector": summaries.get("skillspector", {}),
-                                                          "cisco": summaries.get("cisco", {})},
+                                                          "cisco": summaries.get("cisco", {}),
+                                                          "files_scanned": files_scanned},
                              not_evaluated=not_evaluated, file_texts=file_texts, rubric=rubric)
 
     paths = {f.get("file", "") for f in findings}

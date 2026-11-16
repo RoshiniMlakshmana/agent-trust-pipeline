@@ -30,6 +30,8 @@ def run(target_dir, *, image=None, mount=None, scan_fn=None) -> ScanResult:
     return ScanResult(
         findings=s.findings + b.findings,
         not_evaluated=s.not_evaluated + b.not_evaluated,
+        summary={"files_scanned": {**(s.summary.get("files_scanned") or {}),
+                                   **(b.summary.get("files_scanned") or {})}},
     )
 
 
