@@ -86,3 +86,72 @@ def test_collapse_counts_unique_file_line():
                 _finding("bandit", "tests/a.py", "low", rule_id="B101", line=5)]
     sec = _findings_section(_build(findings, roles))
     assert "1 occurrences in 1 non-runtime files" in sec
+
+
+# ---------------------------------------------------------------------------
+# "not applicable" vs "not evaluated" (report label only; scoring unchanged)
+# ---------------------------------------------------------------------------
+
+CISCO_NO_SKILLS = {"engine": "cisco-skill-scanner",
+                   "reason": "no JSON output (exit 1): No skills found to scan."}
+SS_DEP = {"engine": "skillspector", "check": "dependency_check", "reason": "offline"}
+
+
+def _section(md, title):
+    body = md.split(f"## {title}", 1)[1]
+    return body.split("\n## ", 1)[0]
+
+
+def _na_score(not_applicable, not_evaluated, gate="Passed", grade="A"):
+    s = _score(gate, grade)
+    s["not_applicable"] = not_applicable
+    s["not_evaluated"] = not_evaluated
+    return s
+
+
+def test_cisco_without_skill_md_is_labelled_not_applicable():
+    md = _build([], {}, _na_score(["cisco-skill-scanner"], [CISCO_NO_SKILLS, SS_DEP]))
+    na = _section(md, "Not applicable")
+    assert "**cisco-skill-scanner**" in na
+    assert "not applicable" in na and "SKILL.md" in na
+    assert "No skills found to scan." in na             # the scanner's own message kept
+    ne = _section(md, "Not evaluated")
+    assert "cisco-skill-scanner" not in ne
+    assert "**skillspector** (dependency_check): offline" in ne
+
+
+def test_dependency_engines_not_applicable_name_the_reason():
+    md = _build([], {}, _na_score(["grype", "osv-scanner", "syft"], []))
+    na = _section(md, "Not applicable")
+    for eng in ("grype", "osv-scanner", "syft"):
+        assert f"**{eng}**" in na
+    assert "manifest or lockfile" in na
+    assert "Nothing was skipped." in _section(md, "Not evaluated")
+
+
+def test_applicable_engine_failure_stays_not_evaluated():
+    fail = {"engine": "cisco-skill-scanner", "reason": "scan not completed: timeout after 300.0s"}
+    md = _build([], {}, _na_score([], [fail], gate="NotRated", grade=None))
+    assert "**cisco-skill-scanner**: scan not completed" in _section(md, "Not evaluated")
+    assert "## Not applicable" not in md
+
+
+def test_partial_check_of_not_applicable_engine_stays_not_evaluated():
+    chk = {"engine": "osv-scanner", "check": "lookup", "reason": "offline"}
+    md = _build([], {}, _na_score(["osv-scanner"], [chk]))
+    assert "**osv-scanner** (lookup): offline" in _section(md, "Not evaluated")
+    assert "**osv-scanner**" in _section(md, "Not applicable")
+
+
+def test_score_without_not_applicable_key_still_renders():
+    s = _score()
+    s["not_evaluated"] = [CISCO_NO_SKILLS]
+    md = _build([], {}, s)
+    assert "cisco-skill-scanner" in _section(md, "Not evaluated")
+    assert "## Not applicable" not in md
+
+
+def test_report_never_calls_not_applicable_a_pass_word():
+    md = _build([], {}, _na_score(["cisco-skill-scanner"], [CISCO_NO_SKILLS])).lower()
+    for banned in ("safe", "secure", "approved"):
+        assert banned not in md

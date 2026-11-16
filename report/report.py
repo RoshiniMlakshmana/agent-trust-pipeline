@@ -149,8 +149,17 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
     L.append("")
 
     # 7. Not evaluated ----------------------------------------------------------
+    # Engines with nothing to scan in this target (scoring's `not_applicable`) are listed
+    # separately as "not applicable", with their whole-engine entries; partial checks
+    # (`check`/`file`) of such an engine stay under "Not evaluated".
+    na = score.get("not_applicable") or []
+    app = rubric.get("applicability") or {}
+
+    def whole_engine_na(e):
+        return e["engine"] in na and not e.get("check") and not e.get("file")
+
     L += ["## Not evaluated", ""]
-    ne = score.get("not_evaluated", [])
+    ne = [e for e in score.get("not_evaluated", []) if not whole_engine_na(e)]
     if ne:
         for e in ne:
             where = f" ({e['check']})" if e.get("check") else ""
@@ -159,6 +168,21 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
     else:
         L.append("Nothing was skipped.")
     L.append("")
+
+    if na:
+        L += ["## Not applicable", ""]
+        for eng in na:
+            if eng in app.get("skill_engines", []):
+                why = "no agent instruction file (SKILL.md) in the target"
+            elif eng in app.get("dependency_engines", []):
+                why = "no dependency manifest or lockfile in the target"
+            else:
+                why = "nothing for this engine to scan in the target"
+            said = [e["reason"] for e in score.get("not_evaluated", [])
+                    if e["engine"] == eng and whole_engine_na(e)]
+            L.append(f"- **{eng}**: not applicable — {why}"
+                     + (f" (scanner: {said[0]})" if said else ""))
+        L.append("")
 
     # 8. Tools ------------------------------------------------------------------
     L += ["## Tools", "", "| tool | version |", "|---|---|"]
