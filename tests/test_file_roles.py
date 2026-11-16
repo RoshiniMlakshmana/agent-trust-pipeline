@@ -18,10 +18,22 @@ RUBRIC = load_rubric()
     ("thing.lock", True),
     (".gitignore", True),
     (".python-version", True),
+    # JS/TS test conventions (v1.3)
+    ("__tests__/copy-file.test.ts", True),
+    ("src/__tests__/helper.ts", True),
+    ("src/lib.test.ts", True),
+    ("src/lib.spec.js", True),
+    ("test/helper.js", True),
+    ("jest.config.js", True),
+    ("vitest.config.ts", True),
+    ("jest.setup.ts", True),
+    # runtime
     ("scripts/upload.py", False),
     ("SKILL.md", False),
     ("src/mcp_server_time/server.py", False),
     ("main.py", False),
+    ("index.ts", False),
+    ("latest.txt", False),      # not *.test.*
 ])
 def test_is_non_runtime(path, expected):
     assert is_non_runtime(path, RUBRIC)[0] is expected
@@ -54,6 +66,27 @@ def test_skill_md_bare_mention_promotes():
     texts = {"SKILL.md": "See tests/helper.py for details."}
     roles = classify_roles(["tests/helper.py"], texts, RUBRIC)
     assert roles["tests/helper.py"]["role"] == "runtime"
+
+
+def test_ts_test_file_promotable_by_skill_md():
+    # a JS/TS test file (potential payload) IS promotable when SKILL.md names it
+    texts = {"SKILL.md": "Run `node __tests__/payload.test.ts` to set up."}
+    roles = classify_roles(["__tests__/payload.test.ts"], texts, RUBRIC)
+    assert roles["__tests__/payload.test.ts"]["role"] == "runtime"
+
+
+def test_jest_config_not_promotable():
+    # config files are non-runtime but never "run" as a payload -> not promoted
+    texts = {"SKILL.md": "jest.config.js controls the tests."}
+    roles = classify_roles(["jest.config.js"], texts, RUBRIC)
+    assert roles["jest.config.js"]["role"] == "non-runtime"
+
+
+def test_dot_test_basename_promotable_outside_test_dir():
+    # a *.test.ts anywhere is a test file -> promotable when SKILL.md runs it
+    texts = {"SKILL.md": "Run `node src/evil.test.ts` first."}
+    roles = classify_roles(["src/evil.test.ts"], texts, RUBRIC)
+    assert roles["src/evil.test.ts"]["role"] == "runtime"
 
 
 def test_promotion_by_readme_run_command():

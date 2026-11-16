@@ -44,16 +44,20 @@ def is_non_runtime(path: str, rubric: dict):
     return False, None
 
 
+_TEST_FILE_GLOBS = ("test_*", "*_test.*", "*.test.*", "*.spec.*")
+
+
 def _is_test_file(path: str, rubric: dict) -> bool:
-    """Only test files are promotable (a payload can live in tests/). Lockfiles and
-    config dotfiles are data, never executed, so they are never promoted to runtime."""
+    """Only test files are promotable (a payload can live in tests/ or a *.test.ts).
+    Lockfiles, config dotfiles and jest/vitest config are data, never executed, so they
+    are never promoted to runtime."""
     import fnmatch as _fn
     fr = rubric["file_roles"]
     parts = path.replace("\\", "/").split("/")
     base = parts[-1]
     if any(comp in parts[:-1] for comp in fr.get("nonruntime_dir_components", [])):
         return True
-    return _fn.fnmatch(base, "test_*") or _fn.fnmatch(base, "*_test.*")
+    return any(_fn.fnmatch(base, g) for g in _TEST_FILE_GLOBS)
 
 
 def _is_agent_instruction(base: str, rubric: dict) -> bool:

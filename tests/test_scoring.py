@@ -224,7 +224,16 @@ def test_not_evaluated_passed_through():
 
 def test_rubric_version_recorded():
     d = score_submission([], intake())
-    assert d["rubric_version"] == "v1.2"
+    assert d["rubric_version"] == "v1.3"
+
+
+def test_corroborated_high_in_ts_tests_does_not_block():
+    # v1.3: JS/TS test files are non-runtime, so corroboration there does not block
+    # (this is the mcp-filesystem calibration case).
+    fs = [finding("aguara", "__tests__/copy-file.test.ts", "high"),
+          finding("skillspector", "__tests__/copy-file.test.ts", "high")]
+    d = score_submission(fs, intake())
+    assert d["gate"] == "Passed"
 
 
 # ---------------------------------------------------------------------------

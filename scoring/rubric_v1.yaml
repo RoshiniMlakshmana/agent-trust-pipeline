@@ -1,6 +1,6 @@
 # Trust-scoring rubric. Weights and deductions are a FIRST PROPOSAL, deliberately kept
 # here (not in code) so they can be tuned without touching logic.
-rubric_version: v1.2
+rubric_version: v1.3
 
 # --- File roles -------------------------------------------------------------
 # A file is "non-runtime" (test/config/lockfile) unless it is referenced by an
@@ -9,10 +9,15 @@ rubric_version: v1.2
 # (at half weight), and a critical still blocks; but they do NOT count toward the
 # corroborated-high gate, and SkillSpector highs there do not drive its verdict gate.
 file_roles:
-  nonruntime_dir_components: [tests, test]
+  nonruntime_dir_components: [tests, test, __tests__]
   nonruntime_basename_globs:
     - "test_*"
     - "*_test.*"
+    - "*.test.*"            # JS/TS: foo.test.ts
+    - "*.spec.*"            # JS/TS: foo.spec.js
+    - "jest.config.*"       # jest/vitest config (non-runtime, not promotable)
+    - "vitest.config.*"
+    - "jest.setup.*"
     - "*.lock"
     - "package-lock.json"
     - "poetry.lock"
