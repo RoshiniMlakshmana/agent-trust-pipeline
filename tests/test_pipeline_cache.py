@@ -99,3 +99,31 @@ def test_cache_invalidated_when_a_version_changes(tmp_path):
     assert "gitleaks" in calls2                  # gitleaks re-ran (version changed)
     assert "skillspector" not in calls2          # others still cached
     assert "aguara" not in calls2
+
+
+def test_failed_scan_is_not_cached_and_reruns(tmp_path):
+    """A timed-out engine must not be replayed from the cache on the next run."""
+    from scanners.runner import ToolTimeout
+    src = REPO / "fixtures" / "benign" / "greeter"
+    entry = CACHE["benign.greeter"]
+    cache_dir = tmp_path / "cache"
+
+    good = _counting_scan_fn(entry, [])
+
+    def aguara_times_out(argv, *a, **kw):
+        if argv[0] == "aguara" and argv[1] == "scan":
+            raise ToolTimeout("timeout after 300.0s")
+        return good(argv, *a, **kw)
+
+    _, s1, _ = pipeline.run_pipeline(str(src), out_root=str(tmp_path / "o1"),
+                                     scan_fn=aguara_times_out, cache_dir=str(cache_dir),
+                                     source_name="greeter")
+    assert s1["gate"] == "NotRated"              # v1.6: incomplete scan
+    assert all("timeout" not in p.read_text(encoding="utf-8") for p in cache_dir.glob("*.json"))
+
+    calls2 = []
+    _, s2, _ = pipeline.run_pipeline(str(src), out_root=str(tmp_path / "o2"),
+                                     scan_fn=_counting_scan_fn(entry, calls2),
+                                     cache_dir=str(cache_dir), source_name="greeter")
+    assert calls2 == ["aguara"]                  # only the failed engine re-ran
+    assert s2["gate"] == "Passed"

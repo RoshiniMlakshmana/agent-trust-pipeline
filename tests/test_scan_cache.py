@@ -69,3 +69,53 @@ def test_run_parallel_caps_concurrency():
     _run_parallel([work for _ in range(12)], max_workers=4)
     assert state["max"] <= 4
     assert state["max"] >= 2    # genuinely ran in parallel
+
+
+# ---------------------------------------------------------------------------
+# failed scans are never cached
+# ---------------------------------------------------------------------------
+
+OK = {"findings": [], "not_evaluated": [], "summary": {}}
+PARTIAL = {"findings": [], "summary": {},
+           "not_evaluated": [{"engine": "skillspector", "check": "dependency_check", "reason": "offline"}]}
+PER_FILE = {"findings": [], "summary": {},
+            "not_evaluated": [{"engine": "semgrep", "file": "a.py", "reason": "unparsable"}]}
+TIMEOUT = {"findings": [], "summary": {},
+           "not_evaluated": [{"engine": "semgrep", "reason": "scan not completed: timeout after 300.0s"}]}
+PROBE = {"findings": [], "summary": {},
+         "not_evaluated": [{"engine": "grype", "reason": "version probe timeout: timeout after 300.0s"}]}
+
+
+def test_successful_results_are_cacheable():
+    assert scan_cache.is_cacheable(OK)
+    assert scan_cache.is_cacheable(PARTIAL)      # partial check inside a scan that ran
+    assert scan_cache.is_cacheable(PER_FILE)     # one file, engine still ran
+
+
+def test_failed_results_are_not_cacheable():
+    assert not scan_cache.is_cacheable(TIMEOUT)
+    assert not scan_cache.is_cacheable(PROBE)
+
+
+def test_store_refuses_a_failed_result(tmp_path):
+    for i, bad in enumerate((TIMEOUT, PROBE)):
+        key = f"k{i}"
+        assert scan_cache.store(tmp_path, key, bad) is False
+        assert not (tmp_path / f"{key}.json").exists()
+    assert scan_cache.store(tmp_path, "ok", OK) is True
+
+
+def test_load_ignores_a_failed_entry_written_before_the_fix(tmp_path):
+    import json
+    (tmp_path / "old.json").write_text(json.dumps(TIMEOUT), encoding="utf-8")
+    assert scan_cache.load(tmp_path, "old") is None
+
+
+def test_purge_failed_removes_only_failures(tmp_path):
+    import json
+    for name, res in {"ok": OK, "partial": PARTIAL, "t": TIMEOUT, "p": PROBE}.items():
+        (tmp_path / f"{name}.json").write_text(json.dumps(res), encoding="utf-8")
+    (tmp_path / "junk.json").write_text("{not json", encoding="utf-8")
+    removed = scan_cache.purge_failed(tmp_path)
+    assert sorted(removed) == ["junk", "p", "t"]
+    assert sorted(p.stem for p in tmp_path.glob("*.json")) == ["ok", "partial"]
