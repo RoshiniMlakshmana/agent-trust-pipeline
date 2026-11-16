@@ -4,13 +4,19 @@ Public, benign projects cloned here at a pinned commit. The clones themselves ar
 git-ignored; this file is the record. Nothing in `targets/` is ever run, imported or
 installed (CLAUDE.md rule 1).
 
-| Name | Repo URL | Commit | Path scanned | Cloned |
-|---|---|---|---|---|
-| mcp-time | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/time` | 2026-11-13 |
-| mcp-fetch | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/fetch` | 2026-11-15 |
-| mcp-git | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/git` | 2026-11-15 |
-| mcp-filesystem | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/filesystem` | 2026-11-15 |
-| skills-pdf | https://github.com/anthropics/skills | `1780c5e5a552fd4d1c9d6a7b0cab26b0c2bef064` | `targets/anthropics-skills/skills/pdf` | 2026-11-15 |
+| Name | Repo URL | Commit | Path scanned | Held-out | Cloned |
+|---|---|---|---|---|---|
+| mcp-time | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/time` | no | 2026-11-13 |
+| mcp-fetch | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/fetch` | no | 2026-11-15 |
+| mcp-git | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/git` | no | 2026-11-15 |
+| mcp-filesystem | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/filesystem` | no | 2026-11-15 |
+| skills-pdf | https://github.com/anthropics/skills | `1780c5e5a552fd4d1c9d6a7b0cab26b0c2bef064` | `targets/anthropics-skills/skills/pdf` | no | 2026-11-15 |
+| mcp-memory | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/memory` | **yes** | 2026-11-16 |
+| mcp-sequentialthinking | https://github.com/modelcontextprotocol/servers | `e1dc4b18dbb948921da37f3d4224a628730b43b0` | `targets/mcp-servers/src/sequentialthinking` | **yes** | 2026-11-16 |
+| skills-docx | https://github.com/anthropics/skills | `1780c5e5a552fd4d1c9d6a7b0cab26b0c2bef064` | `targets/anthropics-skills/skills/docx` | **yes** | 2026-11-16 |
+
+Held-out targets are benign public projects not looked at while tuning the rubric; they
+measure calibration generalisation.
 
 Commit details (modelcontextprotocol/servers): 2026-11-11, "Merge pull request #5518
 from modelcontextprotocol/v2/chore/5509-release-v2.4.0" (branch `main`). The fetch, git
