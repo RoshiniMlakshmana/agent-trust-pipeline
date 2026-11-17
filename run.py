@@ -22,7 +22,7 @@ from intake import run_intake
 from report import build_report
 from scanners import aguara, cisco_skill, deps, gitleaks, scan_cache, semgrep_bandit, skillspector
 from scanners.runner import (DEFAULT_IMAGE, ScanResult, StagingIntegrityError, ToolError,
-                             ToolTimeout, check_docker_visible, docker_scan, image_metadata,
+                             ToolTimeout, docker_scan, image_metadata,
                              remove_volume, stage_target_volume)
 from scanners.runner import not_evaluated as make_not_evaluated  # `not_evaluated` is a local below
 from scoring import classify_roles, load_rubric, score_submission
@@ -114,16 +114,16 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
     target with unchanged tool/ruleset versions.
 
     With the real docker runner, intake's work dir lives under <out_root>/.work -- not
-    in a temp dir that may exist only inside a runner container -- and the pipeline
-    refuses to run (WorkDirNotVisible) unless the Docker daemon can see it. It does not
-    depend on how it was launched (e.g. TMPDIR). The work dir is removed afterwards.
+    in a temp dir that may exist only inside a runner container -- so it does not depend
+    on how the pipeline was launched (e.g. TMPDIR). If the Docker daemon still cannot see
+    it, staging copies an empty directory and the staging integrity check makes the run
+    NotRated "incomplete scan: staging integrity". The work dir is removed afterwards.
     """
     notify = _safe_progress(progress)
     work_dir = None
     if scan_fn is docker_scan:
         work_root = Path(out_root).resolve() / ".work"
         work_root.mkdir(parents=True, exist_ok=True)
-        check_docker_visible(work_root, image=image)
         work_dir = Path(tempfile.mkdtemp(prefix="atp-intake-", dir=work_root))
     try:
         return _run_pipeline(source, commit=commit, out_root=out_root, image=image,

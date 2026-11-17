@@ -9,8 +9,9 @@ the result looked like a clean pass. Now:
      engine not_evaluated -> NotRated "incomplete scan: staging integrity".
   2. If every engine that reports a scanned-file count reports 0 while intake accepted
      files, the scan is incomplete -- never a pass.
-  3. run.py puts intake's work dir under <out_root>/.work and checks that Docker can see
-     it; if not, the pipeline refuses to run.
+  3. run.py puts intake's work dir under <out_root>/.work. A work dir the Docker daemon
+     cannot see stages an empty volume, which check 1 rejects (no separate probe
+     container: it could hang like any other).
 
 No live docker: subprocess.run in scanners.runner is replaced by fakes.
 """
@@ -25,8 +26,8 @@ import run as pipeline
 from intake import run_intake
 from scanners import runner
 from scanners.aguara import adapter as aguara
-from scanners.runner import (StagingIntegrityError, ToolTimeout, WorkDirNotVisible,
-                             MANIFEST_SCRIPT, verify_manifest)
+from scanners.runner import (StagingIntegrityError, ToolTimeout, MANIFEST_SCRIPT,
+                             verify_manifest)
 from scanners.semgrep_bandit import bandit_adapter, semgrep_adapter
 from scoring import score_submission
 from tests.test_pipeline_e2e import CACHE, REPO
@@ -122,12 +123,7 @@ def test_stage_empty_volume_raises_and_removes_volume(monkeypatch, tmp_path):
 # 1c. pipeline: integrity failure -> every engine not_evaluated -> NotRated
 # ---------------------------------------------------------------------------
 
-def _visible(monkeypatch):
-    monkeypatch.setattr(pipeline, "check_docker_visible", lambda *a, **k: None)
-
-
 def test_pipeline_staging_integrity_failure_is_incomplete_scan(monkeypatch, tmp_path):
-    _visible(monkeypatch)
 
     def bad_stage(*a, **kw):
         raise StagingIntegrityError("staged volume is empty (expected 2 files)")
@@ -146,7 +142,6 @@ def test_pipeline_staging_integrity_failure_is_incomplete_scan(monkeypatch, tmp_
 
 
 def test_pipeline_passes_intake_hashes_to_staging(monkeypatch, tmp_path):
-    _visible(monkeypatch)
     seen = {}
 
     def capture(workdir, **kw):
@@ -207,59 +202,50 @@ def test_pipeline_collects_files_scanned_into_scoring(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 3. host-visible work dir, or refuse to run
+# 3. work dir under out_root/.work; an invisible one is caught by staging integrity
 # ---------------------------------------------------------------------------
 
-def test_pipeline_refuses_when_work_dir_not_visible_to_docker(monkeypatch, tmp_path):
-    calls = []
-
-    def daemon_sees_nothing(cmd, *a, **kw):
-        calls.append(list(cmd))
-        return subprocess.CompletedProcess(cmd, 1, "", "cat: /probe/x: No such file")
-    monkeypatch.setattr(runner.subprocess, "run", daemon_sees_nothing)
-
-    with pytest.raises(WorkDirNotVisible, match="not visible to the Docker daemon"):
-        pipeline.run_pipeline(str(GREETER), out_root=str(tmp_path / "out"), scanned_at="x")
-    assert len(calls) == 1                         # only the probe; no staging, no scans
-    assert not list((tmp_path / "out").glob("*/score.json"))
+def test_no_separate_visibility_probe_exists():
+    """The work-dir probe container is gone (it could hang on Docker Desktop like any
+    other container); staging integrity catches a work dir Docker cannot see."""
+    assert not hasattr(runner, "check_docker_visible")
+    assert not hasattr(pipeline, "check_docker_visible")
+    assert not hasattr(runner, "WorkDirNotVisible")
 
 
-def test_visibility_probe_reads_a_marker_through_docker(monkeypatch, tmp_path):
-    seen = []
+def test_invisible_work_dir_is_incomplete_scan_via_staging_integrity(monkeypatch, tmp_path):
+    """The daemon cannot see the work dir: `docker run -v <work dir>:/src` mounts an empty
+    directory, the copy stages nothing, and the integrity check rejects the empty volume.
+    Every engine is not_evaluated, no scanner and no probe container runs, and the run
+    still writes its outputs as NotRated."""
+    cmds = []
 
-    def echo_marker(cmd, *a, **kw):
+    def daemon_sees_empty_dir(cmd, *a, **kw):
         cmd = list(cmd)
-        seen.append(cmd)
-        mount = next(c for c in cmd if c.endswith(":/probe:ro"))
-        host_dir = mount[:-len(":/probe:ro")]
-        name = cmd[-1].rsplit("/", 1)[-1]
-        token = open(os.path.join(host_dir, name), encoding="utf-8").read()
-        return subprocess.CompletedProcess(cmd, 0, token, "")
-    monkeypatch.setattr(runner.subprocess, "run", echo_marker)
-    runner.check_docker_visible(tmp_path, image="img")       # no raise
-    assert "--network" in seen[0] and "none" in seen[0]
-    assert not list(tmp_path.glob(".atp-visible-*"))         # marker cleaned up
+        cmds.append(cmd)
+        out = "{}" if MANIFEST_SCRIPT in cmd else ""          # the staged volume is empty
+        return subprocess.CompletedProcess(cmd, 0, out, "")
+    monkeypatch.setattr(runner.subprocess, "run", daemon_sees_empty_dir)
 
+    out_dir, score, report_md = pipeline.run_pipeline(
+        str(GREETER), out_root=str(tmp_path / "out"), scanned_at="x", source_name="greeter")
 
-def test_visibility_probe_wrong_token_fails(monkeypatch, tmp_path):
-    monkeypatch.setattr(runner.subprocess, "run",
-                        lambda cmd, *a, **k: subprocess.CompletedProcess(cmd, 0, "other", ""))
-    with pytest.raises(WorkDirNotVisible):
-        runner.check_docker_visible(tmp_path, image="img")
-
-
-def test_visibility_probe_timeout_fails_loudly(monkeypatch, tmp_path):
-    def hang(cmd, *a, timeout=None, **k):
-        if cmd[:2] == ["docker", "run"]:
-            raise subprocess.TimeoutExpired(cmd, timeout)
-        return subprocess.CompletedProcess(cmd, 0, "", "")
-    monkeypatch.setattr(runner.subprocess, "run", hang)
-    with pytest.raises(WorkDirNotVisible, match="timed out"):
-        runner.check_docker_visible(tmp_path, image="img")
+    assert score["gate"] == "NotRated"
+    assert score["gate_reason"]["triggers"] == ["incomplete scan: staging integrity"]
+    assert all(e["reason"].startswith("staging integrity: staged volume is empty")
+               for e in score["not_evaluated"])
+    assert "No blocking issues found by tools" not in report_md
+    runs = [c for c in cmds if c[:2] == ["docker", "run"]]
+    assert len(runs) == 2                          # the copy and the manifest -- nothing else
+    assert not any(":/probe" in " ".join(c) for c in cmds)
+    scanner_argv0 = {"gitleaks", "semgrep", "bandit", "skillspector", "aguara",
+                     "skill-scanner", "osv-scanner", "syft", "grype"}
+    assert not any(set(c) & scanner_argv0 for c in runs)
+    assert ["docker", "volume", "rm", "-f"] == next(
+        c for c in cmds if c[:3] == ["docker", "volume", "rm"])[:4]
 
 
 def test_pipeline_work_dir_is_under_out_root(monkeypatch, tmp_path):
-    _visible(monkeypatch)
     seen = {}
 
     def capture(workdir, **kw):

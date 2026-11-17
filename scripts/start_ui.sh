@@ -8,7 +8,7 @@
 #   -p 127.0.0.1:PORT:8000   reachable from this machine only (host loopback)
 #   the docker socket         so the pipeline can start the hardened scanner containers
 #   the repo at the SAME path the Docker daemon sees, so out/ (and out/.work, the intake
-#   work dir) is visible to the daemon -- run.py checks this and refuses otherwise.
+#   work dir) is visible to the daemon; if not, staging integrity makes a scan NotRated.
 # Submitted code is only read; scanners run in agent-trust-scanners with --network none.
 # Build that image first with scripts/build_scanner_image.sh.
 

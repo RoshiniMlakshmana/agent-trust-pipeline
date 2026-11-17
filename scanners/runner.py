@@ -207,11 +207,6 @@ class StagingIntegrityError(ToolError):
     """The staged volume does not hold exactly the files intake recorded."""
 
 
-class WorkDirNotVisible(RuntimeError):
-    """The intake work dir cannot be seen by the Docker daemon (so staging would copy an
-    empty directory). The pipeline refuses to run."""
-
-
 # Lists a tree as {relative_posix_path: sha256} with intake's own rules (intake/core.py):
 # skip `.git` directories, never follow symlinks, hash a symlink by its target string.
 # Runs with `python -I` in a --network none, read-only container against the staged
@@ -315,37 +310,6 @@ def stage_target_volume(target_dir: str | Path, *, image: str = DEFAULT_IMAGE,
             remove_volume(name)
             raise
     return name
-
-
-def check_docker_visible(path: str | Path, *, image: str = DEFAULT_IMAGE,
-                         timeout: float = 60.0) -> None:
-    """Raise WorkDirNotVisible unless the Docker daemon sees `path` as we do: write a
-    random marker there and read it back through a bind mount in a container."""
-    path = Path(path).resolve()
-    token = uuid4().hex
-    marker = path / f".atp-visible-{token[:12]}"
-    marker.write_text(token, encoding="utf-8")
-    container = f"atp-probe-{token[:12]}"
-    cmd = ["docker", "run", "--rm", "--network", "none", "--read-only", "--name", container,
-           "-v", f"{path}:/probe:ro", image, "cat", f"/probe/{marker.name}"]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-        seen = proc.stdout.strip() if proc.returncode == 0 else None
-    except subprocess.TimeoutExpired:
-        force_remove_container(container)
-        raise WorkDirNotVisible(f"work dir {path}: visibility probe timed out after {timeout}s")
-    except OSError as exc:
-        raise WorkDirNotVisible(f"work dir {path}: could not run docker: {exc}") from exc
-    finally:
-        try:
-            marker.unlink()
-        except OSError:
-            pass
-    if seen != token:
-        raise WorkDirNotVisible(
-            f"work dir {path} is not visible to the Docker daemon (a bind mount of it does "
-            "not contain the files written here). Run from a path the daemon shares -- "
-            "e.g. the same path mounted at the same location in a runner container.")
 
 
 def remove_volume(name: str) -> None:
