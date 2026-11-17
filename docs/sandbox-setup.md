@@ -1,0 +1,91 @@
+# Sandbox setup: gVisor on Ubuntu's own Docker Engine (P2-4, Step A)
+
+Set up on 2026-11-17 on the dev machine (Windows 11, Docker Desktop 4.66.1 with the WSL2
+backend, Ubuntu 24.04.1 WSL distro with its own Docker Engine 29.9.1). Reproduce with:
+
+```sh
+wsl -d Ubuntu -u root -- bash scripts/sandbox_setup_gvisor.sh
+```
+
+## Layout
+
+| Engine | Socket | Used for |
+|---|---|---|
+| Docker Desktop | `npipe:////./pipe/dockerDesktopLinuxEngine` (Windows), `/var/run/docker.sock` (inside Ubuntu, via Desktop's WSL integration) | Phase 1 scanners, tests, web UI. **Untouched.** |
+| Ubuntu's native engine | `/run/docker-native.sock` (systemd drop-in `/etc/systemd/system/docker.socket.d/10-native-socket.conf`) | Phase 2 sandbox only, with `--runtime=runsc` |
+
+`/etc/docker/daemon.json` (read by the native engine only):
+
+```json
+{
+  "runtimes": {
+    "runsc": { "path": "/usr/bin/runsc" }
+  }
+}
+```
+
+## gVisor (runsc)
+
+- **Version:** `runsc` `20261102.0` (`runsc --version`: `release-20261102.0`), held with `apt-mark hold`.
+- **Source:** gVisor's official apt repository, **dated suite** `20261102`
+  (`deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases 20261102 main`),
+  so only that version is offered. The latest release on the setup date was
+  `20261116.0` (one day old). An older release (about 15 days) was chosen on purpose.
+- **Ubuntu's own `runsc` is forbidden.** Ubuntu's archive offers an old `runsc`
+  (`0.0~20230807.0-4ubuntu0.24.04.3`); `/etc/apt/preferences.d/gvisor-runsc` gives it
+  priority -1 and gVisor's origin priority 1001.
+- **Platform:** gVisor's default (systrap); `/dev/kvm` exists but is not used.
+
+## Signing key (reference values)
+
+gVisor publishes **no** key fingerprint: not on https://gvisor.dev/docs/user_guide/install/,
+and not in its source (`g3doc/user_guide/install.md`). The reference was accepted on
+**2026-11-17** on these grounds:
+
+| Check | Result |
+|---|---|
+| `https://gvisor.dev/archive.key` vs `https://raw.githubusercontent.com/google/gvisor/master/website/archive.key` | byte-identical |
+| Key SHA-256 (armored file as downloaded) | `757d2ebdf00cdc5661f88443e2bea848d3e2ded0780cbcd2d811be05e0c1d5dd` |
+| **Fingerprint** | **`6F1DF85E3A71C24918E727D56FC6D554E32BD943`** (rsa4096, created 2019-07-10, uid "The gVisor Authors <gvisor-bot@google.com>") |
+| Signature on `dists/20261102/InRelease` | Good signature from that key |
+
+The website is built from that GitHub repository, so the match is a consistency check,
+not independent proof. `scripts/sandbox_setup_gvisor.sh` **fails (exit 2) if the
+downloaded key's fingerprint, or the installed keyring's, ever differs** from
+`6F1DF85E3A71C24918E727D56FC6D554E32BD943`.
+
+## Verification (2026-11-17)
+
+```
+$ docker --host unix:///run/docker-native.sock info --format '{{range $k, $v := .Runtimes}}{{$k}} {{end}}'
+io.containerd.runc.v2 runc runsc
+$ docker --host unix:///run/docker-native.sock run --rm --runtime=runsc hello-world
+Hello from Docker!
+$ docker --host unix:///run/docker-native.sock run --rm busybox:1.36.1 uname -r                 # runc
+6.18.58.1-microsoft-standard-WSL2
+$ docker --host unix:///run/docker-native.sock run --rm --runtime=runsc busybox:1.36.1 uname -r # gVisor
+4.19.0-gvisor
+$ docker version --format '{{.Server.Platform.Name}}'      # inside Ubuntu, default socket
+Docker Desktop 4.66.1 (222799)
+```
+
+Windows-side `docker run --rm hello-world` (Docker Desktop) still works, and the scanner
+image `agent-trust-scanners:phase1` is present.
+
+## Other containers on the native engine
+
+Three containers from a separate project (`deeptempo-bifrost`, `deeptempo-postgres`,
+`deeptempo-redis`; compose project in `/home/linux/hackathon/vigil-workshop/infra/docker`,
+restart `unless-stopped`) were running on the native engine. They were stopped by the two
+engine restarts and came back healthy both times (checked with `docker --host
+unix:///run/docker-native.sock ps`, `pg_isready`, `redis-cli ping`, HTTP 200 on :8080).
+To manage them now: `docker --host unix:///run/docker-native.sock ...`.
+
+## Rollback
+
+```sh
+rm /etc/systemd/system/docker.socket.d/10-native-socket.conf /etc/docker/daemon.json
+apt-mark unhold runsc; apt-get remove -y runsc
+rm /etc/apt/sources.list.d/gvisor.list /etc/apt/preferences.d/gvisor-runsc /usr/share/keyrings/gvisor-archive-keyring.gpg
+systemctl daemon-reload; systemctl restart docker.socket docker.service
+```
