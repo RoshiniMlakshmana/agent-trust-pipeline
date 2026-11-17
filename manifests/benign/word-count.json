@@ -1,0 +1,20 @@
+{
+  "schema_version": "1",
+  "name": "word-count",
+  "version": "1.0.0",
+  "type": "skill",
+  "description": "Counts lines, words and characters in a UTF-8 text file the user names.",
+  "network_hosts": [],
+  "files": {
+    "reads": [
+      "<input text file>"
+    ],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [
+    "python"
+  ],
+  "tools": [],
+  "secrets": []
+}

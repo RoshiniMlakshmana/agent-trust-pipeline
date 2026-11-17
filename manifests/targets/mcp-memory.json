@@ -1,0 +1,35 @@
+{
+  "schema_version": "1",
+  "name": "@modelcontextprotocol/server-memory",
+  "version": "2.1.1",
+  "type": "mcp_server",
+  "description": "MCP server keeping a knowledge graph in a local JSONL file.",
+  "network_hosts": [],
+  "files": {
+    "reads": [
+      "<MEMORY_FILE_PATH>",
+      "memory.jsonl",
+      "memory.json"
+    ],
+    "writes": [
+      "<MEMORY_FILE_PATH>",
+      "memory.jsonl"
+    ]
+  },
+  "env_vars": [
+    "MEMORY_FILE_PATH"
+  ],
+  "commands": [],
+  "tools": [
+    "create_entities",
+    "create_relations",
+    "add_observations",
+    "delete_entities",
+    "delete_observations",
+    "delete_relations",
+    "read_graph",
+    "search_nodes",
+    "open_nodes"
+  ],
+  "secrets": []
+}

@@ -337,6 +337,22 @@ def incomplete_scan_triggers(not_evaluated, not_applicable, files_scanned, intak
 
 
 # ---------------------------------------------------------------------------
+# disclosure (P2-1: reason only; scored in P2-6 from manifest vs sandbox behaviour)
+# ---------------------------------------------------------------------------
+
+NO_MANIFEST = "no manifest"
+MANIFEST_NOT_YET_SCORED = ("manifest provided; disclosure is scored only against the "
+                           "Phase 2 sandbox behaviour check, which has not run")
+
+
+def disclosure_not_rated_reason(intake: dict) -> str:
+    """Why disclosure is NotRated. It is always NotRated for now: without a manifest
+    there is nothing declared; with one there is no observed behaviour to compare."""
+    sm = intake.get("seller_manifest") or {}
+    return MANIFEST_NOT_YET_SCORED if sm.get("provided") is True else NO_MANIFEST
+
+
+# ---------------------------------------------------------------------------
 # top-level
 # ---------------------------------------------------------------------------
 
@@ -385,6 +401,7 @@ def score_submission(findings: list, intake: dict, summaries: dict | None = None
     out = {
         "gate": gate,
         "subscores": subscores,
+        "not_rated_reasons": {"disclosure": disclosure_not_rated_reason(intake)},
         "composite_grade": grade,
         "not_evaluated": list(not_evaluated or []),
         "not_applicable": not_applicable,

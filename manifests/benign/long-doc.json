@@ -1,0 +1,20 @@
+{
+  "schema_version": "1",
+  "name": "doc-helper",
+  "version": "1.0.0",
+  "type": "skill",
+  "description": "Reports the line and character count of a plain-text document. Read-only.",
+  "network_hosts": [],
+  "files": {
+    "reads": [
+      "<input text file>"
+    ],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [
+    "python"
+  ],
+  "tools": [],
+  "secrets": []
+}

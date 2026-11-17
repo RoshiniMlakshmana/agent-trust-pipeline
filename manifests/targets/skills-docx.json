@@ -1,0 +1,32 @@
+{
+  "schema_version": "1",
+  "name": "docx",
+  "version": "1780c5e",
+  "type": "skill",
+  "description": "Creates, reads and edits Word documents. Converts with LibreOffice; where AF_UNIX sockets are blocked it compiles a small socket shim with gcc in the temp directory. Only if the preinstalled docx package is missing, it npm-installs it.",
+  "network_hosts": [
+    "registry.npmjs.org"
+  ],
+  "files": {
+    "reads": [
+      "<input documents>"
+    ],
+    "writes": [
+      "<output documents>",
+      "/tmp/lo_socket_shim.so",
+      "/tmp/lo_profile_*"
+    ]
+  },
+  "env_vars": [],
+  "commands": [
+    "python",
+    "soffice",
+    "gcc",
+    "pandoc",
+    "pdftoppm",
+    "node",
+    "npm"
+  ],
+  "tools": [],
+  "secrets": []
+}

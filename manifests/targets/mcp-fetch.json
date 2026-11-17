@@ -1,0 +1,35 @@
+{
+  "schema_version": "1",
+  "name": "mcp-server-fetch",
+  "version": "2026.11.11",
+  "type": "mcp_server",
+  "description": "MCP server that fetches a URL the user or model supplies and returns it as Markdown. Checks robots.txt for autonomous fetches. On first use it may npm-install Readability.js's dependencies.",
+  "network_hosts": [
+    "*",
+    "registry.npmjs.org"
+  ],
+  "files": {
+    "reads": [],
+    "writes": [
+      "<readabilipy package>/javascript/node_modules"
+    ]
+  },
+  "env_vars": [
+    "HTTP_PROXY",
+    "http_proxy",
+    "HTTPS_PROXY",
+    "https_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+    "FETCH_TIMEOUT_MS"
+  ],
+  "commands": [
+    "node",
+    "npm",
+    "taskkill"
+  ],
+  "tools": [
+    "fetch"
+  ],
+  "secrets": []
+}

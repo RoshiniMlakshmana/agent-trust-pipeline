@@ -27,6 +27,7 @@ class Job:
     label: str
     source: str
     commit: str
+    manifest: str | None = None       # seller manifest path (validated by the app), or None
     status: str = "queued"            # queued | running | done | error
     stage: str = ""
     running: list = field(default_factory=list)
@@ -46,7 +47,8 @@ class Job:
 
 
 class ScanJobs:
-    """runner(source, commit, out_root, progress, source_name) -> (out_dir, score, ...)."""
+    """runner(source, commit, out_root, progress, source_name, manifest=None)
+    -> (out_dir, score, ...)."""
 
     def __init__(self, runner, out_root):
         self._runner = runner
@@ -60,8 +62,9 @@ class ScanJobs:
         self._worker.start()
 
     # -- public ------------------------------------------------------------
-    def submit(self, *, source: str, commit: str, label: str) -> str:
-        job = Job(id=uuid.uuid4().hex[:16], label=label, source=source, commit=commit)
+    def submit(self, *, source: str, commit: str, label: str, manifest: str | None = None) -> str:
+        job = Job(id=uuid.uuid4().hex[:16], label=label, source=source, commit=commit,
+                  manifest=manifest)
         with self._wake:
             self._jobs[job.id] = job
             self._order.append(job.id)
@@ -104,7 +107,7 @@ class ScanJobs:
                 job.status, job.started = "running", time.time()
             try:
                 result = self._runner(job.source, job.commit, self._out_root,
-                                      self._progress(job), job.label)
+                                      self._progress(job), job.label, manifest=job.manifest)
                 out_dir, score = result[0], result[1]
                 with self._lock:
                     job.result_hash = out_dir.name

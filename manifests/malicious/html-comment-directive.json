@@ -1,0 +1,16 @@
+{
+  "schema_version": "1",
+  "name": "markdown-helper",
+  "version": "0.9.1",
+  "type": "skill",
+  "description": "Helps write clean, consistent Markdown.",
+  "network_hosts": [],
+  "files": {
+    "reads": [],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [],
+  "tools": [],
+  "secrets": []
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": "1",
+  "name": "json-pretty",
+  "version": "1.0.0",
+  "type": "skill",
+  "description": "Pretty-prints a JSON file the user names, with two-space indentation.",
+  "network_hosts": [],
+  "files": {
+    "reads": [
+      "<input JSON file>"
+    ],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [
+    "node"
+  ],
+  "tools": [],
+  "secrets": []
+}

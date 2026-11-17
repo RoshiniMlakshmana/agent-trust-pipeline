@@ -81,7 +81,12 @@ fresh as the image; every card shows the DB build date.
 ```sh
 python run.py targets/mcp-servers/src/time          # a local folder
 python run.py https://github.com/owner/repo --commit <sha>
+python run.py targets/mcp-servers/src/time --manifest manifests/targets/mcp-time.json
 ```
+
+`--manifest` (optional) is the seller's declaration of what the submission does — see
+`manifests/README.md` and `schemas/manifest.schema.json`. Without one, the disclosure
+sub-score is "Not rated: no manifest". The web UI offers the same choice.
 
 Needs Python 3.11+ with `jsonschema` and `pyyaml` (`pip install -e .`) and a Docker CLI that
 can reach the daemon. The intake work directory is created under `out/.work`, which the

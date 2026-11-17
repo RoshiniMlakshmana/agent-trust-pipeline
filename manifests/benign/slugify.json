@@ -1,0 +1,21 @@
+{
+  "schema_version": "1",
+  "name": "slugify",
+  "version": "1.0.0",
+  "type": "skill",
+  "description": "Turns a title into a lowercase, hyphen-separated URL slug.",
+  "network_hosts": [],
+  "files": {
+    "reads": [],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [
+    "sh",
+    "tr",
+    "sed",
+    "printf"
+  ],
+  "tools": [],
+  "secrets": []
+}

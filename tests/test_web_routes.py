@@ -23,10 +23,10 @@ BASE = "http://127.0.0.1:8000"
 BANNED = ("safe", "secure", "approved")
 
 
-def _scan_runner(source, commit, out_root, progress, source_name):
+def _scan_runner(source, commit, out_root, progress, source_name, manifest=None):
     return pipeline.run_pipeline(source, commit=commit or None, out_root=out_root,
                                  scan_fn=_scan_fn_for(CACHE["benign.greeter"]),
-                                 source_name=source_name, progress=progress)
+                                 source_name=source_name, progress=progress, manifest=manifest)
 
 
 @pytest.fixture
@@ -35,12 +35,15 @@ def env(tmp_path):
     shutil.copytree(REPO / "fixtures" / "benign" / "greeter", targets / "demo" / "greeter")
     out = tmp_path / "out"
     out.mkdir()
-    return {"targets": targets, "out": out}
+    manifests = tmp_path / "manifests"
+    (manifests / "benign").mkdir(parents=True)
+    shutil.copy(REPO / "manifests" / "benign" / "greeter.json", manifests / "benign" / "greeter.json")
+    return {"targets": targets, "out": out, "manifests": manifests}
 
 
 def _client(env, runner=_scan_runner):
     app = create_app(repo_root=REPO, targets_root=env["targets"], out_root=env["out"],
-                     runner=runner)
+                     manifests_root=env["manifests"], runner=runner)
     return TestClient(app, base_url=BASE), app
 
 
@@ -141,8 +144,8 @@ def test_rejection_message_is_escaped(env):
 def test_git_url_is_passed_normalised_with_commit(env):
     seen = {}
 
-    def fake(source, commit, out_root, progress, source_name):
-        seen.update(source=source, commit=commit, name=source_name)
+    def fake(source, commit, out_root, progress, source_name, manifest=None):
+        seen.update(source=source, commit=commit, name=source_name, manifest=manifest)
         raise RuntimeError("stop")
     c, app = _client(env, runner=fake)
     r = _post_scan(c, {"kind": "git", "url": "https://github.com/anthropics/skills",
@@ -151,7 +154,70 @@ def test_git_url_is_passed_normalised_with_commit(env):
     _wait(app, r.headers["location"].rsplit("/", 1)[1])
     assert seen == {"source": "https://github.com/anthropics/skills.git",
                     "commit": "1780c5e5a552fd4d1c9d6a7b0cab26b0c2bef064",
-                    "name": "anthropics/skills"}
+                    "name": "anthropics/skills", "manifest": None}
+
+
+# ---------------------------------------------------------------------------
+# seller manifest (P2-1)
+# ---------------------------------------------------------------------------
+
+def test_home_offers_manifests_and_none(env):
+    c, _ = _client(env)
+    t = c.get("/").text
+    assert 'name="manifest"' in t
+    assert '<option value="">(none)</option>' in t
+    assert '<option value="benign/greeter.json">benign/greeter.json</option>' in t
+
+
+def test_listed_manifest_is_passed_to_the_runner(env):
+    seen = {}
+
+    def fake(source, commit, out_root, progress, source_name, manifest=None):
+        seen["manifest"] = manifest
+        raise RuntimeError("stop")
+    c, app = _client(env, runner=fake)
+    r = _post_scan(c, {"kind": "folder", "folder": "demo/greeter", "manifest": "benign/greeter.json"})
+    assert r.status_code == 303
+    _wait(app, r.headers["location"].rsplit("/", 1)[1])
+    assert seen["manifest"] == str((env["manifests"] / "benign" / "greeter.json").resolve())
+
+
+def test_no_manifest_chosen_passes_none(env):
+    seen = {}
+
+    def fake(source, commit, out_root, progress, source_name, manifest=None):
+        seen["manifest"] = manifest
+        raise RuntimeError("stop")
+    c, app = _client(env, runner=fake)
+    r = _post_scan(c, {"kind": "folder", "folder": "demo/greeter", "manifest": ""})
+    _wait(app, r.headers["location"].rsplit("/", 1)[1])
+    assert seen["manifest"] is None
+
+
+@pytest.mark.parametrize("bad", ["nope.json", "../manifests/benign/greeter.json",
+                                 "benign/../benign/greeter.json", "/etc/passwd", "benign"])
+def test_unlisted_manifest_rejected_no_job(env, bad):
+    c, app = _client(env)
+    r = _post_scan(c, {"kind": "folder", "folder": "demo/greeter", "manifest": bad})
+    assert r.status_code == 400
+    assert app.state.jobs.all() == []
+
+
+def test_result_page_shows_manifest_and_disclosure_reason(env):
+    c, app = _client(env)
+    j = _post_scan(c, {"kind": "folder", "folder": "demo/greeter", "manifest": "benign/greeter.json"})
+    job = _wait(app, j.headers["location"].rsplit("/", 1)[1])
+    assert job.status == "done", job.error
+    t = c.get(f"/result/{job.result_hash}").text
+    assert "Seller manifest" in t and "greeter 1.0.0 (skill)" in t
+    assert "disclosure" in t and "behaviour" in t
+    _no_banned_words(t)
+
+
+def test_result_page_without_manifest_says_no_manifest(env):
+    out_dir, _ = _scan_greeter(env)
+    t = _client(env)[0].get(f"/result/{out_dir.name}").text
+    assert "no manifest" in t
 
 
 def test_folder_scan_runs_and_links_to_result(env):
@@ -184,7 +250,7 @@ def test_progress_shows_running_engine_and_one_at_a_time(env):
     release = threading.Event()
     entered = threading.Event()
 
-    def slow(source, commit, out_root, progress, source_name):
+    def slow(source, commit, out_root, progress, source_name, manifest=None):
         progress("stage", "scanning")
         progress("engine_start", "aguara")
         entered.set()

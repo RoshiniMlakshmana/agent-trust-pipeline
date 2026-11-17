@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Phase 1 CLI: scan a submission and write its evidence card.
 
-    python run.py <folder-or-git-url> [--commit SHA] [--out DIR] [--image IMG]
+    python run.py <folder-or-git-url> [--commit SHA] [--manifest FILE] [--out DIR] [--image IMG]
 
 Runs intake, every scanner adapter and scoring, then writes
 out/<overall-sha256>/: intake.json, findings.json, score.json, sbom.syft.json, report.md,
@@ -102,8 +102,12 @@ def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
 
 def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
                  scan_fn=docker_scan, scanned_at=None, source_name=None,
-                 cache_dir=None, max_workers=3, progress=None):
+                 cache_dir=None, max_workers=3, progress=None, manifest=None):
     """Run the whole pipeline; write outputs; return (out_dir, score, report_md).
+
+    manifest: optional path to the seller manifest (schemas/manifest.schema.json),
+    recorded by intake as `seller_manifest`. Without one, disclosure is NotRated
+    "no manifest". An invalid manifest raises intake.ManifestError before any scan.
 
     progress(event, value), optional: ("stage", intake|staging|scanning|scoring|report|
     done), ("engine_start", group), ("engine_done", group) -- group is an _ADAPTERS name.
@@ -129,7 +133,7 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
         return _run_pipeline(source, commit=commit, out_root=out_root, image=image,
                              scan_fn=scan_fn, scanned_at=scanned_at, source_name=source_name,
                              cache_dir=cache_dir, max_workers=max_workers, work_dir=work_dir,
-                             progress=notify)
+                             progress=notify, manifest=manifest)
     finally:
         if work_dir is not None:
             shutil.rmtree(work_dir, ignore_errors=True)
@@ -147,9 +151,9 @@ def _safe_progress(progress):
 
 
 def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, source_name,
-                  cache_dir, max_workers, work_dir, progress):
+                  cache_dir, max_workers, work_dir, progress, manifest=None):
     progress("stage", "intake")
-    result = run_intake(source, commit=commit, work_dir=work_dir)
+    result = run_intake(source, commit=commit, work_dir=work_dir, manifest=manifest)
     workdir, intake = result.work_dir, result.data
     file_texts = _collect_file_texts(workdir)
     semgrep_ruleset = (_REPO / "scanners" / "semgrep" / "rules" / "VERSION").read_text(encoding="utf-8").strip()
@@ -264,10 +268,11 @@ def main(argv=None):
     parser.add_argument("--commit", help="git commit SHA (git sources only)")
     parser.add_argument("--out", default="out", help="output root (default: out)")
     parser.add_argument("--image", default=DEFAULT_IMAGE, help="scanner image")
+    parser.add_argument("--manifest", help="seller manifest JSON (schemas/manifest.schema.json); optional")
     args = parser.parse_args(argv)
 
     out_dir, score, _ = run_pipeline(args.source, commit=args.commit, out_root=args.out,
-                                     image=args.image)
+                                     image=args.image, manifest=args.manifest)
     print(f"{score['gate']}  (grade {score['composite_grade']})")
     print(f"wrote {out_dir}")
     return 0

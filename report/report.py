@@ -175,6 +175,23 @@ def footer_engines(score):
     return [eng for eng in TOOL_ENGINES if eng not in na and eng not in failed]
 
 
+def manifest_summary(intake):
+    """One line describing the seller manifest: 'none', or name/version/type + its hash."""
+    sm = intake.get("seller_manifest") or {}
+    if sm.get("provided") is not True:
+        return "none"
+    d = sm.get("declared") or {}
+    return (f"{d.get('name', '?')} {d.get('version', '?')} ({d.get('type', '?')}), "
+            f"sha256 {sm.get('sha256', '?')}")
+
+
+def not_rated_reason_lines(score):
+    """['disclosure: no manifest', ...] for sub-scores that are NotRated with a reason."""
+    reasons = score.get("not_rated_reasons") or {}
+    return [f"{k}: {reasons[k]}" for k in SUBSCORE_ORDER
+            if k in reasons and score.get("subscores", {}).get(k, "NotRated") == "NotRated"]
+
+
 def passed_footer(score, sha, scanned_at):
     """The exact CLAUDE.md sentence for a Passed result, naming only the engines that ran
     and applied (footer_engines), else None."""
@@ -201,7 +218,8 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
           f"- **Commit:** `{src['commit']}`" if src.get("commit") else "- **Commit:** —",
           f"- **Overall SHA-256:** `{sha}`",
           f"- **Scanned:** {scanned_at}",
-          f"- **Rubric:** {score['rubric_version']}", ""]
+          f"- **Rubric:** {score['rubric_version']}",
+          f"- **Seller manifest:** {manifest_summary(intake)}", ""]
 
     # 2. Outcome ----------------------------------------------------------------
     gr = score.get("gate_reason", {"rules": [], "triggers": []})
@@ -229,6 +247,9 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
     L += ["## Sub-scores", "", "| sub-score | weight | value |", "|---|---|---|"]
     for k in SUBSCORE_ORDER:
         L.append(f"| {k} | {rubric['weights'][k]} | {fmt_value(score['subscores'].get(k, 'NotRated'))} |")
+    reasons = not_rated_reason_lines(score)
+    if reasons:
+        L += ["", "Not rated because:", ""] + [f"- {r}" for r in reasons]
     L.append("")
 
     # 5. Findings table ---------------------------------------------------------

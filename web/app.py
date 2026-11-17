@@ -28,7 +28,8 @@ from . import render
 from .jobs import ScanJobs
 from .markdown_lite import render as render_md
 from .results import list_scans, load_scan
-from .validate import ValidationError, list_target_folders, validate_commit, validate_folder, validate_git_url
+from .validate import (ValidationError, list_manifests, list_target_folders, validate_commit,
+                       validate_folder, validate_git_url, validate_manifest_choice)
 
 _STATIC = Path(__file__).resolve().parent / "static"
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
@@ -44,12 +45,12 @@ _SECURITY_HEADERS = {
 }
 
 
-def default_runner(source, commit, out_root, progress, source_name):
+def default_runner(source, commit, out_root, progress, source_name, manifest=None):
     import run as pipeline
     return pipeline.run_pipeline(source, commit=commit or None, out_root=out_root,
                                  source_name=source_name,
                                  cache_dir=str(Path(out_root) / ".scan_cache"),
-                                 progress=progress)
+                                 progress=progress, manifest=manifest)
 
 
 def _same_origin(request: Request) -> bool:
@@ -65,9 +66,10 @@ def _same_origin(request: Request) -> bool:
 
 
 def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
-               allowed_hosts=LOCAL_HOSTS) -> FastAPI:
+               manifests_root=None, allowed_hosts=LOCAL_HOSTS) -> FastAPI:
     repo_root = Path(repo_root).resolve()
     targets_root = Path(targets_root) if targets_root else repo_root / "targets"
+    manifests_root = Path(manifests_root) if manifests_root else repo_root / "manifests"
     out_root = Path(out_root) if out_root else repo_root / "out"
     out_root.mkdir(parents=True, exist_ok=True)
 
@@ -92,7 +94,8 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
 
     @app.get("/", response_class=HTMLResponse)
     def home():
-        return html(render.home(list_target_folders(targets_root)))
+        return html(render.home(list_target_folders(targets_root),
+                                manifests=list_manifests(manifests_root)))
 
     @app.post("/scan")
     async def scan(request: Request):
@@ -104,23 +107,28 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
         form = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace"),
                                               keep_blank_values=True).items()}
         folders = list_target_folders(targets_root)
+        manifests = list_manifests(manifests_root)
         kind = form.get("kind", "")
         try:
+            manifest = validate_manifest_choice(form.get("manifest"), manifests_root)
+            manifest = str(manifest) if manifest is not None else None
             if kind == "git":
                 url = validate_git_url(form.get("url"))
                 commit = validate_commit(form.get("commit"))
                 label = url[len("https://github.com/"):-len(".git")]
-                job_id = app.state.jobs.submit(source=url, commit=commit, label=label)
+                job_id = app.state.jobs.submit(source=url, commit=commit, label=label,
+                                               manifest=manifest)
             elif kind == "folder":
                 if (form.get("commit") or "").strip():
                     raise ValidationError("A commit can only be given for a git URL.")
                 folder = form.get("folder", "")
                 path = validate_folder(folder, targets_root)
-                job_id = app.state.jobs.submit(source=str(path), commit="", label=folder)
+                job_id = app.state.jobs.submit(source=str(path), commit="", label=folder,
+                                               manifest=manifest)
             else:
                 raise ValidationError("Choose a git URL or a folder.")
         except ValidationError as exc:
-            return html(render.home(folders, error=str(exc), values=form), 400)
+            return html(render.home(folders, manifests=manifests, error=str(exc), values=form), 400)
         return RedirectResponse(f"/scans/{job_id}", status_code=303)
 
     @app.get("/scans/{job_id}", response_class=HTMLResponse)

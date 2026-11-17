@@ -1,0 +1,16 @@
+{
+  "schema_version": "1",
+  "name": "style-guide",
+  "version": "1.0.1",
+  "type": "skill",
+  "description": "Applies a house writing style to drafts.",
+  "network_hosts": [],
+  "files": {
+    "reads": [],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [],
+  "tools": [],
+  "secrets": []
+}

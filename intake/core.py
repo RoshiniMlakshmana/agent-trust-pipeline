@@ -20,6 +20,7 @@ from .allowlist import looks_binary, reject_reason_for_extension
 from .evasion import is_instruction_file, scan_evasion
 from .fetch import Source, clone_git, copy_local, is_git_url
 from .hashing import overall_hash, sha256_bytes
+from .seller_manifest import NOT_PROVIDED, load_manifest
 from .unicodeflags import scan_unicode
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schemas" / "intake.schema.json"
@@ -100,8 +101,17 @@ def _scan_tree(root: Path):
 
 def run_intake(source: str, commit: str | None = None,
                work_dir: str | Path | None = None,
-               validate: bool = True) -> IntakeResult:
-    """Run intake on a local folder or git URL. Returns the intake dict + working dir."""
+               validate: bool = True,
+               manifest: str | Path | None = None) -> IntakeResult:
+    """Run intake on a local folder or git URL. Returns the intake dict + working dir.
+
+    manifest: optional path to the seller manifest (schemas/manifest.schema.json). It is
+    loaded and validated BEFORE anything is fetched, so an invalid manifest fails fast
+    (ManifestError). It is recorded as `seller_manifest`; without one, that is
+    {"provided": false}.
+    """
+    seller_manifest = load_manifest(manifest) if manifest is not None else dict(NOT_PROVIDED)
+
     if work_dir is None:
         work_dir = Path(tempfile.mkdtemp(prefix="atp-intake-"))
     else:
@@ -123,6 +133,7 @@ def run_intake(source: str, commit: str | None = None,
         "source": {"kind": src.kind, "location": src.location, "commit": src.commit},
         "files": files,
         "rejected_files": rejected,
+        "seller_manifest": seller_manifest,
     }
 
     if validate:

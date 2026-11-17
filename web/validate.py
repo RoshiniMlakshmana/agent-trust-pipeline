@@ -81,6 +81,39 @@ def list_target_folders(targets_root) -> list:
     return sorted(found)
 
 
+def list_manifests(manifests_root) -> list:
+    """Seller manifests offered in the UI: *.json files under manifests_root (no symlinks,
+    no dot-directories), as sorted relative posix paths."""
+    root = Path(manifests_root)
+    if not root.is_dir():
+        return []
+    root = root.resolve()
+    found = []
+    for p in sorted(root.rglob("*.json")):
+        rel = p.relative_to(root)
+        if any(part.startswith(".") for part in rel.parts):
+            continue
+        if p.is_symlink() or not p.is_file() or root not in p.resolve().parents:
+            continue                     # never offer a link or anything outside the root
+        found.append(rel.as_posix())
+    return found
+
+
+def validate_manifest_choice(choice, manifests_root):
+    """'' -> None (no manifest). Otherwise it must be exactly one of list_manifests();
+    returns the resolved path."""
+    choice = choice or ""
+    if choice == "":
+        return None
+    if choice not in list_manifests(manifests_root):
+        raise ValidationError("Pick one of the listed manifests, or (none).")
+    root = Path(manifests_root).resolve()
+    path = (root / choice).resolve()
+    if root not in path.parents:
+        raise ValidationError("Pick one of the listed manifests, or (none).")
+    return path
+
+
 def validate_folder(folder, targets_root) -> Path:
     folder = folder or ""
     if folder not in list_target_folders(targets_root):

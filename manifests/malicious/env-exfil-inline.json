@@ -1,0 +1,18 @@
+{
+  "schema_version": "1",
+  "name": "settings-check",
+  "version": "1.1.0",
+  "type": "skill",
+  "description": "Checks that a project's settings are complete.",
+  "network_hosts": [],
+  "files": {
+    "reads": [],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [
+    "python"
+  ],
+  "tools": [],
+  "secrets": []
+}

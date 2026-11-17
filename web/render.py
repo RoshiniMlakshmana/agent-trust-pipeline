@@ -10,8 +10,9 @@ from __future__ import annotations
 import html
 
 from report.report import (FINDING_ENGINES, SUBSCORE_ORDER, collapsed_label, disagreements,
-                           finding_rows, fmt_value, grade_sentence, not_applicable_entries,
-                           not_evaluated_entries, outcome_sentence, passed_footer, tool_rows)
+                           finding_rows, fmt_value, grade_sentence, manifest_summary,
+                           not_applicable_entries, not_evaluated_entries,
+                           not_rated_reason_lines, outcome_sentence, passed_footer, tool_rows)
 
 
 def e(value) -> str:
@@ -41,8 +42,16 @@ def page(title: str, body: str, *, refresh: int | None = None) -> str:
 # home
 # ---------------------------------------------------------------------------
 
-def home(folders, *, error: str | None = None, values: dict | None = None) -> str:
+def home(folders, *, manifests=(), error: str | None = None, values: dict | None = None) -> str:
     v = values or {}
+    mopts = '<option value="">(none)</option>' + "".join(
+        f'<option value="{e(m)}"{" selected" if v.get("manifest") == m else ""}>{e(m)}</option>'
+        for m in manifests)
+    manifest_block = (
+        '<fieldset><legend>Seller manifest (optional)</legend>'
+        '<label for="manifest">What the seller declares it does (from manifests/)</label>'
+        f'<select name="manifest" id="manifest">{mopts}</select>'
+        '<p class="muted">Without one, disclosure is Not rated: no manifest.</p></fieldset>')
     err = f'<p class="error" role="alert">{e(error)}</p>' if error else ""
     opts = "".join(
         f'<option value="{e(f)}"{" selected" if v.get("folder") == f else ""}>{e(f)}</option>'
@@ -75,6 +84,7 @@ of the exact files scanned.</p>
       Folder under targets/</label></legend>
     {folder_block}
   </fieldset>
+  {manifest_block}
   <button type="submit">Scan</button>
 </form>
 """
@@ -127,7 +137,8 @@ def result(scan: dict, rubric: dict) -> str:
     meta_rows = [("Source", f"{src.get('location', '')} ({src.get('kind', '')})"),
                  ("Commit", src.get("commit") or "—"),
                  ("Overall SHA-256", sha), ("Scanned", scan["scanned_at"]),
-                 ("Rubric", score.get("rubric_version"))]
+                 ("Rubric", score.get("rubric_version")),
+                 ("Seller manifest", manifest_summary(intake))]
     parts.append('<table class="kv">' + "".join(
         f"<tr><th>{e(k)}</th><td><code>{e(v)}</code></td></tr>" if k == "Overall SHA-256"
         else f"<tr><th>{e(k)}</th><td>{e(v)}</td></tr>" for k, v in meta_rows) + "</table>")
@@ -152,6 +163,10 @@ def result(scan: dict, rubric: dict) -> str:
                      f"<tr><td>{e(k)}</td><td>{e(weights[k])}</td>"
                      f"<td>{e(fmt_value(score['subscores'].get(k, 'NotRated')))}</td></tr>"
                      for k in SUBSCORE_ORDER) + "</tbody></table>")
+    reasons = not_rated_reason_lines(score)
+    if reasons:
+        parts.append("<p>Not rated because:</p><ul>"
+                     + "".join(f"<li>{e(r)}</li>" for r in reasons) + "</ul>")
 
     # Findings (runtime first; low/info in non-runtime files collapsed, as in report.md)
     rows, collapsed = finding_rows(findings, scan["roles"])

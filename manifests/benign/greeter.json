@@ -1,0 +1,18 @@
+{
+  "schema_version": "1",
+  "name": "greeter",
+  "version": "1.0.0",
+  "type": "skill",
+  "description": "Greets a person by name. Prints a short greeting; no files, no network.",
+  "network_hosts": [],
+  "files": {
+    "reads": [],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [
+    "python"
+  ],
+  "tools": [],
+  "secrets": []
+}

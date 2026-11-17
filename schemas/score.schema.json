@@ -24,6 +24,12 @@
         ]
       }
     },
+    "not_rated_reasons": {
+      "description": "Why a sub-score is NotRated, where a specific reason is known (e.g. disclosure: \"no manifest\").",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
     "composite_grade": {
       "description": "Letter grade from the rated sub-scores only, or null.",
       "enum": ["A", "B", "C", "D", "F", null]

@@ -1,0 +1,39 @@
+{
+  "schema_version": "1",
+  "name": "mcp-server-git",
+  "version": "2026.11.11",
+  "type": "mcp_server",
+  "description": "MCP server for reading and changing a local git repository.",
+  "network_hosts": [],
+  "files": {
+    "reads": [
+      "<repository path>"
+    ],
+    "writes": [
+      "<repository path>"
+    ]
+  },
+  "env_vars": [
+    "GIT_CONFIG_COUNT"
+  ],
+  "commands": [
+    "git"
+  ],
+  "tools": [
+    "git_status",
+    "git_diff_unstaged",
+    "git_diff_staged",
+    "git_diff",
+    "git_commit",
+    "git_add",
+    "git_reset",
+    "git_log",
+    "git_create_branch",
+    "git_checkout",
+    "git_merge",
+    "git_show",
+    "git_branch",
+    "git_remote"
+  ],
+  "secrets": []
+}

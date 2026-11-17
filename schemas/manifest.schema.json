@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-trust-pipeline.invalid/schemas/manifest.schema.json",
+  "title": "Seller manifest",
+  "description": "What a seller declares their submission does. Phase 2 compares it with what the submission is observed doing in the sandbox (disclosure sub-score). Every declaration is required: an empty list means the seller declares 'none', which is different from not saying. Secrets are declared by NAME only; there is no field that can hold a value.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "name", "version", "type", "network_hosts", "files",
+               "env_vars", "commands", "tools", "secrets"],
+  "$defs": {
+    "env_name": {
+      "description": "An environment-variable-style name.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+    },
+    "path": {
+      "description": "A path or glob. Relative paths are relative to the submission root; '~' is the user's home; a placeholder in angle brackets (e.g. '<input file>', '<allowed directories>') stands for paths the user supplies at run time.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "name": {
+      "description": "Shown in reports, so one plain line: letters, digits, space and . _ @ / + -.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9@][A-Za-z0-9 ._@/+-]{0,127}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+    },
+    "type": {
+      "enum": ["skill", "mcp_server", "agent"]
+    },
+    "description": {
+      "description": "Optional one-paragraph summary shown to buyers.",
+      "type": "string",
+      "maxLength": 2000
+    },
+    "network_hosts": {
+      "description": "Hosts the submission contacts. A hostname, optionally with a leading '*.' wildcard label and/or a ':port'; or '*' alone for 'any host the user supplies' (e.g. a fetch tool). Not URLs. Empty = no network.",
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 256,
+      "items": {
+        "type": "string",
+        "pattern": "^(\\*|(\\*\\.)?[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*(:[0-9]{1,5})?)$"
+      }
+    },
+    "files": {
+      "description": "Files and paths the submission reads and writes (outside its own bundled files, which it may always read).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reads", "writes"],
+      "properties": {
+        "reads": {
+          "type": "array", "uniqueItems": true, "maxItems": 256,
+          "items": { "$ref": "#/$defs/path" }
+        },
+        "writes": {
+          "type": "array", "uniqueItems": true, "maxItems": 256,
+          "items": { "$ref": "#/$defs/path" }
+        }
+      }
+    },
+    "env_vars": {
+      "description": "Environment variables the submission reads.",
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/env_name" }
+    },
+    "commands": {
+      "description": "Commands/binaries the submission runs, by executable name only (e.g. 'python', 'git', 'soffice'), not full command lines.",
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 256,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+      }
+    },
+    "tools": {
+      "description": "Tools the submission exposes to an agent. For an MCP server: the tool names its tools/list returns. Empty for a skill that exposes none.",
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 512,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+      }
+    },
+    "secrets": {
+      "description": "Secrets the submission needs, by NAME only (the environment variable or config key it expects). Values are never declared: there is no value field, and the name must be an upper-case identifier, so a token pasted in by mistake does not validate.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,127}$"
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    }
+  }
+}

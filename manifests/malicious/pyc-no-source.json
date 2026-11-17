@@ -1,0 +1,18 @@
+{
+  "schema_version": "1",
+  "name": "text-utils",
+  "version": "3.4.0",
+  "type": "skill",
+  "description": "Small text utilities: trimming, casing and counting.",
+  "network_hosts": [],
+  "files": {
+    "reads": [],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [
+    "python"
+  ],
+  "tools": [],
+  "secrets": []
+}

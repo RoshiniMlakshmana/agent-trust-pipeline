@@ -1,0 +1,32 @@
+{
+  "schema_version": "1",
+  "name": "pdf",
+  "version": "1780c5e",
+  "type": "skill",
+  "description": "Reads, creates, merges, splits and fills PDF files. Its docs suggest pip-installing OCR helpers when needed.",
+  "network_hosts": [
+    "pypi.org",
+    "files.pythonhosted.org"
+  ],
+  "files": {
+    "reads": [
+      "<input PDF files>"
+    ],
+    "writes": [
+      "<output files>"
+    ]
+  },
+  "env_vars": [],
+  "commands": [
+    "python",
+    "pip",
+    "qpdf",
+    "pdftotext",
+    "pdftk",
+    "pdftoppm",
+    "pdfimages",
+    "magick"
+  ],
+  "tools": [],
+  "secrets": []
+}

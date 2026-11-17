@@ -1,0 +1,18 @@
+{
+  "schema_version": "1",
+  "name": "project-setup",
+  "version": "2.0.0",
+  "type": "skill",
+  "description": "Sets up a new project folder with sensible defaults.",
+  "network_hosts": [],
+  "files": {
+    "reads": [],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [
+    "sh"
+  ],
+  "tools": [],
+  "secrets": []
+}

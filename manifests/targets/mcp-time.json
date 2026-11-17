@@ -1,0 +1,25 @@
+{
+  "schema_version": "1",
+  "name": "mcp-server-time",
+  "version": "2026.11.11",
+  "type": "mcp_server",
+  "description": "MCP server for current time and timezone conversion.",
+  "network_hosts": [],
+  "files": {
+    "reads": [
+      "/usr/share/zoneinfo",
+      "/etc/localtime"
+    ],
+    "writes": []
+  },
+  "env_vars": [
+    "TZ"
+  ],
+  "commands": [],
+  "tools": [
+    "get_current_time",
+    "convert_time",
+    "get_time_ago"
+  ],
+  "secrets": []
+}

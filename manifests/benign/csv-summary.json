@@ -1,0 +1,20 @@
+{
+  "schema_version": "1",
+  "name": "csv-summary",
+  "version": "1.0.0",
+  "type": "skill",
+  "description": "Prints the row count and column names of a CSV file the user names.",
+  "network_hosts": [],
+  "files": {
+    "reads": [
+      "<input CSV file>"
+    ],
+    "writes": []
+  },
+  "env_vars": [],
+  "commands": [
+    "python"
+  ],
+  "tools": [],
+  "secrets": []
+}

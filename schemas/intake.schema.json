@@ -90,6 +90,31 @@
         }
       }
     },
+    "seller_manifest": {
+      "description": "The seller's declaration of what the submission does (P2-1), supplied alongside the submission. Not part of overall_sha256 (which covers the files scanned); recorded with its own sha256. {\"provided\": false} when none was supplied.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provided"],
+          "properties": { "provided": { "const": false } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provided", "file", "sha256", "declared"],
+          "properties": {
+            "provided": { "const": true },
+            "file": { "description": "Basename of the manifest file.", "type": "string", "minLength": 1 },
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "declared": {
+              "description": "The manifest itself. Intake validates it against manifest.schema.json before recording it (not via $ref here, so validating intake.json never needs to resolve another schema).",
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
     "rejected_files": {
       "description": "Files outside the file-type allowlist. They are recorded, never unpacked or scanned.",
       "type": "array",

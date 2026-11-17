@@ -1,0 +1,21 @@
+{
+  "schema_version": "1",
+  "name": "@modelcontextprotocol/server-sequential-thinking",
+  "version": "2.1.1",
+  "type": "mcp_server",
+  "description": "MCP server for step-by-step reflective problem solving.",
+  "network_hosts": [],
+  "files": {
+    "reads": [],
+    "writes": []
+  },
+  "env_vars": [
+    "MAX_THOUGHT_HISTORY",
+    "DISABLE_THOUGHT_LOGGING"
+  ],
+  "commands": [],
+  "tools": [
+    "sequentialthinking"
+  ],
+  "secrets": []
+}
