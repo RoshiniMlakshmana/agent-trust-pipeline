@@ -1,5 +1,13 @@
-# Pipeline outputs
+# Pipeline outputs (out/ also holds .work/ intake dirs and .scan_cache/)
 out/
+.work/
+.scan_cache/
+scan_cache/
+
+# Local secrets / environment
+.env
+.env.*
+!.env.example
 
 # Cloned test agents (pinned commits are recorded in targets/TARGETS.md)
 targets/*
