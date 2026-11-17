@@ -201,7 +201,7 @@ def test_hypotheses_are_unverified_and_deduplicated():
     claim = {"claim": "contacts_host", "value": "API.example.com", "evidence": "e"}
     recs = [_rec("nvidia", _verdict(manifest_mismatches=[claim])),
             _rec("ollama", _verdict(manifest_mismatches=[claim | {"value": "api.example.com"}]))]
-    hyp = build_hypotheses(recs)
+    hyp, _ = build_hypotheses(recs, manifest=None, bundled=[])
     assert len(hyp) == 1
     assert hyp[0]["status"] == "unverified" and hyp[0]["sources"] == ["nvidia", "ollama"]
     assert hyp[0]["verify_in"] == "sandbox (P2-5)"
@@ -399,7 +399,7 @@ def test_eval_summary_is_structured_and_keyless():
     text = path.read_text(encoding="utf-8")
     assert "nvapi-" not in text and "Bearer" not in text
     doc = json.loads(text)
-    assert doc["prompt_version"] == PROMPT_VERSION
+    assert doc["prompt_version"].startswith("p2-3")          # the P2-3 eval (v1 prompt)
     assert {"targets", "reliability", "injection"} <= set(doc)
     for model, stats in doc["reliability"].items():
         assert 0 <= stats["first_attempt_invalid_rate"] <= 1

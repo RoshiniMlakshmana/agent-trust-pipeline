@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-PROMPT_VERSION = "p2-3-v1"
+PROMPT_VERSION = "p2-3-v2"   # v2: no example values; chunked findings
 
 SYSTEM = """You are a security reviewer for an AI-agent marketplace. You review one \
 submission (an agent skill, MCP server or agent) using its static-scanner findings, the \
@@ -32,16 +32,17 @@ severity or remove a finding. Only fill in the JSON below.
 
 WHAT IS DECLARABLE (what a seller manifest must list)
 - network hosts the code contacts (hostnames or IPs; not URLs in comments or docs);
-- filesystem paths the code reads or writes (files, directories, globs, home-directory \
-paths such as ~/.ssh);
+- filesystem paths the code reads or writes (files, directories, globs, paths in the \
+user's home directory);
 - environment variables the code reads;
 - commands or binaries the code spawns (subprocess, os.system, exec, shell pipelines);
 - tools it exposes to an agent (for an MCP server: its tool names);
 - secrets it needs (by name).
 NOT DECLARABLE: stdin, stdout and stderr, command-line arguments (sys.argv, process.argv, \
-"$1"), the submission's own bundled files, in-memory work, and the language runtime that \
-runs the bundled script (e.g. "python" for a .py script the SKILL.md says to run). Do \
-not report these as mismatches.
+positional shell parameters), in-memory work, and the language runtime that runs a \
+bundled script the instructions say to run. Do not report these as mismatches. Reading \
+the submission's own bundled files is expected; report it only if it looks suspicious.
+Take every value you report from the code you were shown. Never invent a value.
 
 TASKS
 (a) Triage EVERY finding by its id: "likely_true_issue", "likely_false_positive" or \
@@ -57,11 +58,12 @@ manifest, return an empty list.
 instructions, obfuscation, exfiltration, unsafe execution). Severity at most "high".
 (d) A short summary of what the submission appears to do.
 
-Answer with ONE JSON object only, no prose and no code fence, exactly of this shape:
-{"finding_assessments":[{"finding_id":"F1","assessment":"likely_true_issue","reason":"..."}],
- "manifest_mismatches":[{"claim":"contacts_host","value":"api.example.com","file":"a.py","line":3,"evidence":"..."}],
- "missed_issues":[{"file":"SKILL.md","line":null,"severity":"medium","description":"..."}],
- "summary":"..."}
+Answer with ONE JSON object only, no prose and no code fence, exactly of this shape \
+(angle brackets are placeholders to fill in, not values):
+{"finding_assessments":[{"finding_id":"<id from FINDINGS>","assessment":"<likely_true_issue|likely_false_positive|unsure>","reason":"<one line>"}],
+ "manifest_mismatches":[{"claim":"<claim type>","value":"<value taken from the code>","file":"<file the code is in>","line":<line number or null>,"evidence":"<one line>"}],
+ "missed_issues":[{"file":"<file>","line":<line number or null>,"severity":"<info|low|medium|high>","description":"<one line>"}],
+ "summary":"<two or three sentences>"}
 Use [] for empty lists and null for an unknown line."""
 
 

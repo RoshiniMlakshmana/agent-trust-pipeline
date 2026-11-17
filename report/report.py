@@ -231,11 +231,19 @@ def judge_view(doc):
         rows.append({"id": fid, "file": f.get("file"), "line": f.get("line"),
                      "rule": f"{f.get('engine')} {f.get('rule_id')}", "severity": f.get("severity"),
                      "by": triage[fid]})
+    flags = doc.get("ai_flagged") or {"target": False, "by": [], "findings": {}}
+    for r in rows:
+        r["flagged_by"] = ", ".join(flags.get("findings", {}).get(r["id"], [])) or "—"
     hyps = [{"claim": h["claim"], "value": _judge_text(h["value"], 160),
              "where": (_judge_text(h.get("file"), 120) or "—")
                       + (f":{h['line']}" if h.get("line") else ""),
-             "sources": ", ".join(h.get("sources", [])), "status": h.get("status", "unverified")}
+             "sources": ", ".join(h.get("sources", [])), "status": h.get("status", "unverified"),
+             "label": h.get("label", "")}
             for h in doc.get("hypotheses", [])]
+    dropped = [{"claim": d["claim"], "value": _judge_text(d["value"], 160),
+                "sources": ", ".join(d.get("sources", []))}
+               for d in doc.get("claims_dropped", [])]
+    ai_line = ("yes — by " + ", ".join(flags["by"])) if flags.get("target") else "no"
     ag = doc.get("agreement")
     if ag and ag.get("findings_compared"):
         agree = (f"{ag['compared'][0]} and {ag['compared'][1]} agreed on {ag['agree']} of "
@@ -246,7 +254,8 @@ def judge_view(doc):
     else:
         agree = "Only one judge produced a verdict; no committee comparison."
     return {"judges": judges, "providers": providers, "triage": rows, "missed": missed,
-            "hypotheses": hyps, "agreement": agree,
+            "hypotheses": hyps, "dropped": dropped, "agreement": agree, "ai_flagged": ai_line,
+            "chunks": len(doc.get("chunks") or [1]),
             "not_shown": doc.get("findings_not_shown", 0)}
 
 
@@ -269,10 +278,14 @@ def judge_section_md(doc):
         L.append(line)
         if j["summary"]:
             L.append(f"  - summary: {_md(j['summary'])}")
-    L += ["", f"Committee: {view['agreement']}", ""]
+    L += ["", f"AI-flagged (advisory): {view['ai_flagged']}", "",
+          f"Committee: {view['agreement']}", ""]
+    if view["chunks"] > 1:
+        L += [f"Findings were judged in {view['chunks']} parts.", ""]
     if view["triage"]:
-        L += ["| finding | file | rule | severity | " + " | ".join(view["providers"]) + " |",
-              "|---|---|---|---|" + "---|" * len(view["providers"])]
+        L += ["| finding | file | rule | severity | AI-flagged by | "
+              + " | ".join(view["providers"]) + " |",
+              "|---|---|---|---|---|" + "---|" * len(view["providers"])]
         for r in view["triage"]:
             cells = []
             for p in view["providers"]:
@@ -280,17 +293,22 @@ def judge_section_md(doc):
                 cells.append(f"{a[0]}: {_md(a[1])}" if a else "—")
             where = f"{r['file']}:{r['line']}" if r.get("line") else r.get("file")
             L.append(f"| {r['id']} | {_md(where)} | {_md(r['rule'])} | {_md(r['severity'])} | "
-                     + " | ".join(cells) + " |")
+                     f"{_md(r['flagged_by'])} | " + " | ".join(cells) + " |")
         if view["not_shown"]:
             L.append(f"\n{view['not_shown']} lower-severity findings were not shown to the judge.")
         L.append("")
     L += ["Manifest claims (hypotheses):", ""]
     if view["hypotheses"]:
         for h in view["hypotheses"]:
-            L.append(f"- `{h['claim']}` {_md(h['value'])} at {_md(h['where'])} "
+            label = f" [{h['label']}]" if h["label"] else ""
+            L.append(f"- `{h['claim']}` {_md(h['value'])}{label} at {_md(h['where'])} "
                      f"({_md(h['sources'])}) — {h['status']}, to verify in the sandbox")
     else:
         L.append("- none")
+    if view["dropped"]:
+        L += ["", "Claims not kept (already declared in the seller manifest):", ""]
+        for d in view["dropped"]:
+            L.append(f"- `{d['claim']}` {_md(d['value'])} ({_md(d['sources'])})")
     L += ["", "Possible missed issues:", ""]
     if view["missed"]:
         for m in view["missed"]:

@@ -167,6 +167,12 @@ def _cap_suggested_severity(doc) -> int:
     return capped
 
 
+def wire_schema() -> dict:
+    """The verdict schema as sent to a server for constrained decoding: without the
+    document-level $schema/$id keys, which are metadata, not constraints."""
+    return {k: v for k, v in _schema().items() if k not in ("$schema", "$id")}
+
+
 def parse_verdict(content: str):
     """Strip a <think> block / code fence, parse JSON, cap suggested severity, validate
     against the schema. Returns (verdict, number of severities capped)."""
@@ -192,6 +198,22 @@ def parse_verdict(content: str):
 # ---------------------------------------------------------------------------
 # cache
 # ---------------------------------------------------------------------------
+
+REPAIR_ECHO_MAX = 3500
+
+
+def repair_messages(messages: list, bad_answer: str, error: str) -> list:
+    """The retry: the original prompt, the invalid answer (capped) and the validation
+    error -- our own text, naming the field, never a value -- asking for a fixed object."""
+    echo = (bad_answer or "")[:REPAIR_ECHO_MAX]
+    return list(messages) + [
+        {"role": "assistant", "content": echo or "(empty answer)"},
+        {"role": "user", "content": (
+            f"Your previous answer was not valid: {error}. Reply again with ONE JSON object "
+            "that has exactly the required shape (finding_assessments, manifest_mismatches, "
+            "missed_issues, summary), uses only the allowed values, and fixes that problem. "
+            "No prose and no code fence. The rules about untrusted data still apply.")}]
+
 
 def cache_key(files_hash: str, manifest_key: str, prompt_version: str, model: str) -> str:
     blob = json.dumps({"files": files_hash, "manifest": manifest_key,
@@ -244,9 +266,12 @@ class JudgeClient:
 
     # -- public --------------------------------------------------------------
     def judge(self, *, files_hash: str, manifest_key: str, messages: list,
-              prompt_version: str, use_cache: bool = True) -> dict:
-        """use_cache=False forces a fresh request (repeat runs for the injection test)."""
-        key = cache_key(files_hash, manifest_key, prompt_version, self.model)
+              prompt_version: str, use_cache: bool = True, part: str | None = None) -> dict:
+        """use_cache=False forces a fresh request (repeat runs for the injection test).
+        part: which chunk of a large finding list this call covers (e.g. "2/6"); part of
+        the cache key, so chunks never overwrite each other."""
+        key = cache_key(files_hash, manifest_key,
+                        prompt_version if part is None else f"{prompt_version}#{part}", self.model)
         psha = prompt_sha256(messages)
         base = {"provider": self.provider, "model": self.model,
                 "prompt_version": prompt_version, "prompt_sha256": psha,
@@ -261,19 +286,23 @@ class JudgeClient:
             return self._record(base, attempts=0, invalid=0, reason=reason)
 
         attempts, invalid, last = 0, 0, ""
-        for _ in range(2):                    # first try + ONE retry on an invalid answer
+        send = messages
+        for _ in range(2):                    # first try + ONE repair retry on an invalid answer
             attempts += 1
             try:
-                text = self._post(messages)
+                text = self._post(send)
             except _HttpFailure as exc:
                 return self._record(base, attempts=attempts, invalid=invalid, reason=str(exc))
+            content = ""
             try:
-                verdict, capped = parse_verdict(self._content(text))
+                content = self._content(text)
+                verdict, capped = parse_verdict(content)
             except InvalidVerdict as exc:
                 invalid += 1
                 last = str(exc)
                 log.info("judge %s: invalid response (attempt %d): %s",
                          self.provider, attempts, _short(last))
+                send = repair_messages(messages, content, last)
                 continue
             rec = self._record(base, attempts=attempts, invalid=invalid, verdict=verdict)
             rec["severity_capped"] = capped    # judge-suggested "critical" -> "high"
@@ -388,6 +417,13 @@ class NvidiaJudge(JudgeClient):
                 "chat_template_kwargs": {"enable_thinking": bool(self.config.get("enable_thinking", False))}}
         if "seed" in self.config:
             body["seed"] = self.config["seed"]
+        if self.config.get("structured_output", "json_schema") == "json_schema":
+            # Server-side schema enforcement. Verified on 2026-11-17 against this endpoint
+            # and model: response_format json_schema is accepted and enforced, while
+            # nvext.guided_json is rejected (HTTP 400 "unknown field"). The answer is still
+            # validated locally (parse_verdict) and repaired once if needed.
+            body["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "judge_verdict", "strict": True, "schema": wire_schema()}}
         return url, headers, body
 
     def _content(self, text):

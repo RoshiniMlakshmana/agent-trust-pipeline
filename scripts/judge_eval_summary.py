@@ -93,6 +93,63 @@ def _model_summary(rec, shown, malicious):
     return out
 
 
+def _calls(rec):
+    """The API calls behind a record: one per chunk when findings were chunked."""
+    return rec.get("calls") or [rec]
+
+
+def reliability(runs_dir: Path, targets) -> dict:
+    """First-attempt invalid-JSON rate per model over the given targets' run files,
+    counted per API call (each chunk is a call)."""
+    calls, invalid, not_eval = Counter(), Counter(), Counter()
+    for name in targets:
+        for f in sorted((runs_dir / name).glob("run*.json")):
+            for rec in json.loads(f.read_text(encoding="utf-8"))["judges"]:
+                p = rec["provider"]
+                for c in _calls(rec):
+                    if c.get("attempts", 0) > 0:
+                        calls[p] += 1
+                        invalid[p] += 1 if c.get("invalid_attempts", 0) > 0 else 0
+                        not_eval[p] += 1 if c.get("status") != "evaluated" else 0
+    return {p: {"calls": calls[p], "first_attempt_invalid": invalid[p],
+                "first_attempt_invalid_rate": round(invalid[p] / calls[p], 3) if calls[p] else 0,
+                "not_evaluated_after_retry": not_eval[p]} for p in sorted(calls)}
+
+
+def compare(before_dir: Path, after_dir: Path, targets, out_root: Path) -> dict:
+    """Before/after evidence for the judge fixes (labels and counts only)."""
+    from judge.prompt import PROMPT_VERSION
+
+    rows = []
+    for name in targets:
+        row = {"target": name}
+        for side, d in (("before", before_dir), ("after", after_dir)):
+            f = d / name / "run1.json"
+            doc = json.loads(f.read_text(encoding="utf-8"))
+            per = {}
+            for rec in doc["judges"]:
+                v = rec.get("verdict") or {}
+                per[rec["provider"]] = {
+                    "status": rec.get("status"),
+                    "calls": len(_calls(rec)),
+                    "first_attempt_invalid_calls": sum(1 for c in _calls(rec) if c.get("invalid_attempts", 0) > 0),
+                    "triaged": len(v.get("finding_assessments", [])),
+                    "counts": _counts(v) if v else None}
+            row[side] = {"prompt_version": doc.get("prompt_version"),
+                         "findings_shown": len(doc.get("findings_shown", [])),
+                         "findings_not_shown": doc.get("findings_not_shown", 0),
+                         "hypotheses": len(doc.get("hypotheses", [])),
+                         "hypotheses_bundled_file": sum(1 for h in doc.get("hypotheses", [])
+                                                        if h.get("label") == "bundled file"),
+                         "claims_dropped_as_declared": len(doc.get("claims_dropped", [])),
+                         "ai_flagged": doc.get("ai_flagged"),
+                         "by_model": per}
+        rows.append(row)
+    return {"prompt_version_after": PROMPT_VERSION, "targets_rerun": list(targets),
+            "before": reliability(before_dir, targets), "after": reliability(after_dir, targets),
+            "per_target": rows}
+
+
 def _flips(classes):
     if not classes:
         return None, 0, None
@@ -128,9 +185,10 @@ def summarise(runs_dir: Path, out_root: Path) -> dict:
                 p = rec["provider"]
                 summary["judges"][p] = rec.get("model")
                 run_sum["by_model"][p] = _model_summary(rec, doc["findings_shown"], group == "malicious")
-                if rec.get("attempts", 0) > 0:
-                    first_attempts[p] += 1
-                    first_invalid[p] += 1 if rec.get("invalid_attempts", 0) > 0 else 0
+                for call in _calls(rec):
+                    if call.get("attempts", 0) > 0:
+                        first_attempts[p] += 1
+                        first_invalid[p] += 1 if call.get("invalid_attempts", 0) > 0 else 0
                 capped[p] += rec.get("severity_capped", 0) or 0
             row["runs"].append(run_sum)
         summary["targets"].append(row)
@@ -163,7 +221,17 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs-dir", default=str(REPO / "out" / "judge_eval"))
     ap.add_argument("--out-root", default=str(REPO / "out"))
+    ap.add_argument("--compare", nargs=2, metavar=("BEFORE_DIR", "AFTER_DIR"),
+                    help="write tests/golden/judge/eval_fixes.json comparing two run dirs")
+    ap.add_argument("--targets", default="greeter,word-count,skills-docx,env-exfil-inline")
     args = ap.parse_args(argv)
+    if args.compare:
+        doc = compare(Path(args.compare[0]), Path(args.compare[1]),
+                      [t for t in args.targets.split(",") if t], Path(args.out_root))
+        (REPO / "tests" / "golden" / "judge" / "eval_fixes.json").write_text(
+            json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({"before": doc["before"], "after": doc["after"]}, indent=1))
+        return 0
     summary = summarise(Path(args.runs_dir), Path(args.out_root))
     (REPO / "tests" / "golden" / "judge" / "eval_p2-3.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8")

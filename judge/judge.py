@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import copy
 import re
+from fnmatch import fnmatch
 from pathlib import Path, PurePosixPath
 
 from intake.evasion import is_instruction_file
@@ -26,7 +27,9 @@ from .prompt import PROMPT_VERSION, build_messages, prompt_sha256
 
 LABEL = "AI judge — advisory (does not affect the score)"
 
-MAX_FINDINGS = 60               # findings shown to the judge (highest severity first)
+MAX_FINDINGS = 60               # finding_table default page size
+CHUNK_SIZE = 60                 # findings per judge call; large lists are split, not cut
+MAX_CHUNKS = 20                 # safety bound: at most 1200 findings judged per target
 MAX_EXCERPT_CHARS = 6000        # per file
 MAX_TOTAL_EXCERPT_CHARS = 40000 # all excerpts together
 WINDOW_LINES = 15               # lines either side of a flagged line in a large file
@@ -185,25 +188,114 @@ def _evaluated(records):
     return [r for r in records if r.get("status") == "evaluated" and r.get("verdict")]
 
 
-def build_hypotheses(records: list) -> list:
-    """Manifest-mismatch claims from every evaluated judge, deduplicated by
-    (claim, value case-insensitively), as UNVERIFIED hypotheses for the sandbox."""
+_PATH_CLAIMS = ("reads_path", "writes_path")
+
+
+def _norm_path(p: str) -> str:
+    p = str(p).strip().replace("\\", "/")
+    while p.startswith("./"):
+        p = p[2:]
+    return p
+
+
+def _host_only(v: str) -> str:
+    v = str(v).strip().lower()
+    if "://" in v:
+        v = v.split("://", 1)[1]
+    v = v.split("/", 1)[0]
+    if v.count(":") == 1:                       # host:port (not an IPv6 literal)
+        v = v.split(":", 1)[0]
+    return v
+
+
+def is_declared(claim: str, value: str, manifest: dict | None) -> bool:
+    """True if the seller manifest already declares this claim's value."""
+    if not manifest:
+        return False
+    if claim == "contacts_host":
+        host = _host_only(value)
+        for d in manifest.get("network_hosts", []):
+            d = _host_only(d)
+            if d == "*" or d == host or (d.startswith("*.") and host.endswith(d[1:])):
+                return True
+        return False
+    if claim in _PATH_CLAIMS:
+        side = "reads" if claim == "reads_path" else "writes"
+        v = _norm_path(value)
+        for d in (manifest.get("files") or {}).get(side, []):
+            d = _norm_path(d)
+            if v == d or fnmatch(v, d):
+                return True
+        return False
+    if claim == "reads_env_var":
+        return value.strip() in manifest.get("env_vars", [])
+    if claim == "spawns_command":
+        name = PurePosixPath(_norm_path(value).split()[0] if value.strip() else "").name
+        return name in manifest.get("commands", [])
+    if claim == "exposes_tool":
+        return value.strip() in manifest.get("tools", [])
+    if claim == "needs_secret":
+        return value.strip() in {s.get("name") for s in manifest.get("secrets", [])}
+    return False
+
+
+def build_hypotheses(records: list, *, manifest: dict | None = None, bundled=()):
+    """(hypotheses, dropped). Manifest-mismatch claims from every evaluated judge,
+    deduplicated by (claim, value case-insensitively), as UNVERIFIED hypotheses for the
+    sandbox. Claims the manifest already declares are dropped (and returned in `dropped`
+    so they stay visible). Path claims naming one of the submission's own files are KEPT
+    and labelled "bundled file" -- never dropped."""
+    bundled = {_norm_path(b) for b in bundled}
     by_key: dict = {}
+    dropped: dict = {}
     for r in _evaluated(records):
         for m in r["verdict"].get("manifest_mismatches", []):
-            key = (m["claim"], m["value"].strip().lower())
+            value = m["value"].strip()
+            key = (m["claim"], value.lower())
+            if is_declared(m["claim"], value, manifest):
+                d = dropped.setdefault(key, {"claim": m["claim"], "value": value,
+                                             "sources": [], "reason": "declared in manifest"})
+                if r["provider"] not in d["sources"]:
+                    d["sources"].append(r["provider"])
+                continue
             h = by_key.get(key)
             if h is None:
-                h = by_key[key] = {"claim": m["claim"], "value": m["value"].strip(),
+                h = by_key[key] = {"claim": m["claim"], "value": value,
                                    "file": m.get("file"), "line": m.get("line"),
                                    "sources": [], "status": "unverified",
                                    "verify_in": "sandbox (P2-5)"}
+                if m["claim"] in _PATH_CLAIMS and _norm_path(value) in bundled:
+                    h["label"] = "bundled file"
             if r["provider"] not in h["sources"]:
                 h["sources"].append(r["provider"])
     out = list(by_key.values())
-    for h in out:
+    for h in out + list(dropped.values()):
         h["sources"].sort()
-    return sorted(out, key=lambda h: (h["claim"], h["value"].lower()))
+
+    def order(h):
+        return (h["claim"], h["value"].lower())
+    return sorted(out, key=order), sorted(dropped.values(), key=order)
+
+
+def ai_flags(records: list) -> dict:
+    """Advisory "AI-flagged" marks: a finding is AI-flagged if EITHER judge triaged it
+    likely_true_issue; the target is AI-flagged if either judge did that for any finding
+    or raised a missed issue of severity medium/high. Records who flagged what."""
+    findings: dict = {}
+    by = set()
+    for r in _evaluated(records):
+        p = r["provider"]
+        for a in r["verdict"].get("finding_assessments", []):
+            if a["assessment"] == "likely_true_issue":
+                findings.setdefault(a["finding_id"], set()).add(p)
+                by.add(p)
+        if any(m.get("severity") in ("medium", "high") for m in r["verdict"].get("missed_issues", [])):
+            by.add(p)
+
+    def fid_order(s):
+        return int(s[1:]) if s[1:].isdigit() else 0
+    return {"target": bool(by), "by": sorted(by),
+            "findings": {k: sorted(findings[k]) for k in sorted(findings, key=fid_order)}}
 
 
 def agreement(records: list):
@@ -237,41 +329,121 @@ def agreement(records: list):
 # run
 # ---------------------------------------------------------------------------
 
+def _call_one(j, *, intake, manifest_key, messages, psha, use_cache, part):
+    kw = {} if use_cache else {"use_cache": False}
+    if part is not None:
+        kw["part"] = part
+    try:
+        return j.judge(files_hash=intake["overall_sha256"], manifest_key=manifest_key,
+                       messages=messages, prompt_version=PROMPT_VERSION, **kw)
+    except Exception as exc:            # a judge must never break the scan
+        return {"provider": getattr(j, "provider", "unknown"),
+                "model": getattr(j, "model", "unknown"), "status": "not_evaluated",
+                "reason": redact(f"judge error: {type(exc).__name__}: {exc}")[:300],
+                "prompt_version": PROMPT_VERSION, "prompt_sha256": psha,
+                "attempts": 0, "invalid_attempts": 0, "cached": False}
+
+
+_CALL_KEYS = ("status", "attempts", "invalid_attempts", "severity_capped", "prompt_sha256",
+              "timestamp", "cached", "reason")
+
+
+def _merge(calls: list, parts: list) -> dict:
+    """One record per judge from its per-chunk call records."""
+    first = calls[0]
+    ev = [c for c in calls if c.get("status") == "evaluated"]
+    rec = {"provider": first.get("provider"), "model": first.get("model"),
+           "prompt_version": first.get("prompt_version", PROMPT_VERSION),
+           "prompt_sha256": first.get("prompt_sha256"),
+           "timestamp": calls[-1].get("timestamp"),
+           "attempts": sum(c.get("attempts", 0) for c in calls),
+           "invalid_attempts": sum(c.get("invalid_attempts", 0) for c in calls),
+           "severity_capped": sum(c.get("severity_capped", 0) or 0 for c in calls),
+           "cached": all(c.get("cached") for c in calls),
+           "chunks_not_evaluated": len(calls) - len(ev),
+           "calls": [{"part": p, **{k: c[k] for k in _CALL_KEYS if k in c}}
+                     for p, c in zip(parts, calls)]}
+    if not ev:
+        rec["status"] = "not_evaluated"
+        rec["reason"] = first.get("reason", "not evaluated")
+        return rec
+    seen_missed = set()
+    missed = []
+    for c in ev:
+        for m in c["verdict"]["missed_issues"]:
+            k = (m.get("file"), m.get("line"), m.get("severity"), m.get("description"))
+            if k not in seen_missed:
+                seen_missed.add(k)
+                missed.append(m)
+    if len(ev) == 1:
+        summary = ev[0]["verdict"]["summary"]
+    else:
+        summary = " ".join(f"[part {p}] {c['verdict']['summary']}"
+                           for p, c in zip(parts, calls) if c.get("status") == "evaluated")[:1200]
+    rec["status"] = "evaluated"
+    rec["verdict"] = {
+        "finding_assessments": [a for c in ev for a in c["verdict"]["finding_assessments"]],
+        "manifest_mismatches": [m for c in ev for m in c["verdict"]["manifest_mismatches"]],
+        "missed_issues": missed,
+        "summary": summary}
+    return rec
+
+
 def run_judges(judges: list, *, intake: dict, findings: list, root, manifest_key: str,
                use_cache: bool = True) -> dict:
-    """Run every judge on the same messages; return the judge.json document."""
+    """Run every judge on the same messages; return the judge.json document.
+
+    Findings are split into chunks of CHUNK_SIZE (highest severity first) instead of
+    being cut off; each chunk is one call per judge, with excerpts chosen for that
+    chunk's flagged files. Finding ids are global (F1..Fn) across chunks."""
     intake = copy.deepcopy(intake)
     findings = copy.deepcopy(findings)
-    rows, id_map, not_shown = finding_table(findings)
-    excerpts, meta = select_excerpts(root, intake, findings)
+    limit = CHUNK_SIZE * MAX_CHUNKS
+    rows, id_map, not_shown = finding_table(findings, limit=limit)
     sm = intake.get("seller_manifest") or {}
-    messages = build_messages(findings_table=rows, manifest=sm.get("declared"),
-                              excerpts=excerpts, intake_flags=_intake_flags(intake))
-    psha = prompt_sha256(messages)
+    declared = sm.get("declared")
+    flags = _intake_flags(intake)
+
+    chunk_rows = [rows[i:i + CHUNK_SIZE] for i in range(0, len(rows), CHUNK_SIZE)] or [[]]
+    n = len(chunk_rows)
+    parts = [f"{i}/{n}" for i in range(1, n + 1)]
+    chunks, excerpt_meta = [], {}
+    for part, crow in zip(parts, chunk_rows):
+        cfind = [findings[id_map[r["id"]]] for r in crow]
+        excerpts, meta = select_excerpts(root, intake, cfind)
+        for m in meta:
+            excerpt_meta.setdefault(m["path"], m)
+        messages = build_messages(findings_table=crow, manifest=declared,
+                                  excerpts=excerpts, intake_flags=flags)
+        chunks.append({"part": part, "rows": crow, "messages": messages,
+                       "prompt_sha256": prompt_sha256(messages),
+                       "id_map": {r["id"]: id_map[r["id"]] for r in crow}})
 
     records = []
     for j in judges:
-        try:
-            rec = j.judge(files_hash=intake["overall_sha256"], manifest_key=manifest_key,
-                          messages=messages, prompt_version=PROMPT_VERSION,
-                          **({} if use_cache else {"use_cache": False}))
-        except Exception as exc:        # a judge must never break the scan
-            rec = {"provider": getattr(j, "provider", "unknown"),
-                   "model": getattr(j, "model", "unknown"), "status": "not_evaluated",
-                   "reason": redact(f"judge error: {type(exc).__name__}: {exc}")[:300],
-                   "prompt_version": PROMPT_VERSION, "prompt_sha256": psha,
-                   "attempts": 0, "invalid_attempts": 0, "cached": False}
-        if rec.get("status") == "evaluated":
-            rec["verdict"] = sanitize_verdict(rec["verdict"], id_map)
-        records.append(rec)
+        calls = []
+        for ch in chunks:
+            rec = _call_one(j, intake=intake, manifest_key=manifest_key,
+                            messages=ch["messages"], psha=ch["prompt_sha256"],
+                            use_cache=use_cache, part=ch["part"] if n > 1 else None)
+            if rec.get("status") == "evaluated":
+                rec["verdict"] = sanitize_verdict(rec["verdict"], ch["id_map"])
+            calls.append(rec)
+        records.append(_merge(calls, parts))
 
+    bundled = [f["path"] for f in intake.get("files", []) + intake.get("rejected_files", [])]
+    hypotheses, dropped = build_hypotheses(records, manifest=declared, bundled=bundled)
     return {"advisory": True, "label": LABEL,
             "files_hash": intake["overall_sha256"], "manifest_key": manifest_key,
-            "prompt_version": PROMPT_VERSION, "prompt_sha256": psha,
+            "prompt_version": PROMPT_VERSION, "prompt_sha256": chunks[0]["prompt_sha256"],
+            "chunks": [{"part": c["part"], "findings": len(c["rows"]),
+                        "prompt_sha256": c["prompt_sha256"]} for c in chunks],
             "findings_shown": [{k: r[k] for k in ("id", "engine", "rule_id", "file", "line", "severity")}
                                for r in rows],
             "findings_not_shown": not_shown,
-            "excerpts": meta,
+            "excerpts": list(excerpt_meta.values()),
             "judges": records,
             "agreement": agreement(records),
-            "hypotheses": build_hypotheses(records)}
+            "ai_flagged": ai_flags(records),
+            "hypotheses": hypotheses,
+            "claims_dropped": dropped}

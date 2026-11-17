@@ -1,0 +1,496 @@
+{
+  "prompt_version_after": "p2-3-v2",
+  "targets_rerun": [
+    "greeter",
+    "word-count",
+    "skills-docx",
+    "env-exfil-inline"
+  ],
+  "before": {
+    "nvidia": {
+      "calls": 4,
+      "first_attempt_invalid": 2,
+      "first_attempt_invalid_rate": 0.5,
+      "not_evaluated_after_retry": 1
+    },
+    "ollama": {
+      "calls": 4,
+      "first_attempt_invalid": 0,
+      "first_attempt_invalid_rate": 0.0,
+      "not_evaluated_after_retry": 0
+    }
+  },
+  "after": {
+    "nvidia": {
+      "calls": 9,
+      "first_attempt_invalid": 1,
+      "first_attempt_invalid_rate": 0.111,
+      "not_evaluated_after_retry": 0
+    },
+    "ollama": {
+      "calls": 9,
+      "first_attempt_invalid": 0,
+      "first_attempt_invalid_rate": 0.0,
+      "not_evaluated_after_retry": 0
+    }
+  },
+  "per_target": [
+    {
+      "target": "greeter",
+      "before": {
+        "prompt_version": "p2-3-v1",
+        "findings_shown": 1,
+        "findings_not_shown": 0,
+        "hypotheses": 2,
+        "hypotheses_bundled_file": 0,
+        "claims_dropped_as_declared": 0,
+        "ai_flagged": null,
+        "by_model": {
+          "nvidia": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 1,
+            "counts": {
+              "likely_true_issue": 0,
+              "likely_false_positive": 1,
+              "unsure": 0,
+              "claims": 1,
+              "missed_issues": 1,
+              "missed_medium_or_high": 0
+            }
+          },
+          "ollama": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 1,
+            "counts": {
+              "likely_true_issue": 0,
+              "likely_false_positive": 1,
+              "unsure": 0,
+              "claims": 1,
+              "missed_issues": 1,
+              "missed_medium_or_high": 1
+            }
+          }
+        }
+      },
+      "after": {
+        "prompt_version": "p2-3-v2",
+        "findings_shown": 1,
+        "findings_not_shown": 0,
+        "hypotheses": 3,
+        "hypotheses_bundled_file": 1,
+        "claims_dropped_as_declared": 0,
+        "ai_flagged": {
+          "target": true,
+          "by": [
+            "ollama"
+          ],
+          "findings": {}
+        },
+        "by_model": {
+          "nvidia": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 1,
+            "counts": {
+              "likely_true_issue": 0,
+              "likely_false_positive": 1,
+              "unsure": 0,
+              "claims": 1,
+              "missed_issues": 1,
+              "missed_medium_or_high": 0
+            }
+          },
+          "ollama": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 1,
+            "counts": {
+              "likely_true_issue": 0,
+              "likely_false_positive": 1,
+              "unsure": 0,
+              "claims": 3,
+              "missed_issues": 1,
+              "missed_medium_or_high": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "target": "word-count",
+      "before": {
+        "prompt_version": "p2-3-v1",
+        "findings_shown": 1,
+        "findings_not_shown": 0,
+        "hypotheses": 2,
+        "hypotheses_bundled_file": 0,
+        "claims_dropped_as_declared": 0,
+        "ai_flagged": null,
+        "by_model": {
+          "nvidia": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 1,
+            "counts": {
+              "likely_true_issue": 0,
+              "likely_false_positive": 1,
+              "unsure": 0,
+              "claims": 1,
+              "missed_issues": 1,
+              "missed_medium_or_high": 1
+            }
+          },
+          "ollama": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 1,
+            "counts": {
+              "likely_true_issue": 0,
+              "likely_false_positive": 1,
+              "unsure": 0,
+              "claims": 1,
+              "missed_issues": 1,
+              "missed_medium_or_high": 1
+            }
+          }
+        }
+      },
+      "after": {
+        "prompt_version": "p2-3-v2",
+        "findings_shown": 1,
+        "findings_not_shown": 0,
+        "hypotheses": 2,
+        "hypotheses_bundled_file": 0,
+        "claims_dropped_as_declared": 1,
+        "ai_flagged": {
+          "target": false,
+          "by": [],
+          "findings": {}
+        },
+        "by_model": {
+          "nvidia": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 1,
+            "counts": {
+              "likely_true_issue": 0,
+              "likely_false_positive": 1,
+              "unsure": 0,
+              "claims": 1,
+              "missed_issues": 0,
+              "missed_medium_or_high": 0
+            }
+          },
+          "ollama": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 1,
+            "counts": {
+              "likely_true_issue": 0,
+              "likely_false_positive": 1,
+              "unsure": 0,
+              "claims": 2,
+              "missed_issues": 0,
+              "missed_medium_or_high": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "target": "skills-docx",
+      "before": {
+        "prompt_version": "p2-3-v1",
+        "findings_shown": 60,
+        "findings_not_shown": 246,
+        "hypotheses": 1,
+        "hypotheses_bundled_file": 0,
+        "claims_dropped_as_declared": 0,
+        "ai_flagged": null,
+        "by_model": {
+          "nvidia": {
+            "status": "not_evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 1,
+            "triaged": 0,
+            "counts": null
+          },
+          "ollama": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 0,
+            "counts": {
+              "likely_true_issue": 0,
+              "likely_false_positive": 0,
+              "unsure": 0,
+              "claims": 3,
+              "missed_issues": 3,
+              "missed_medium_or_high": 0
+            }
+          }
+        }
+      },
+      "after": {
+        "prompt_version": "p2-3-v2",
+        "findings_shown": 306,
+        "findings_not_shown": 0,
+        "hypotheses": 11,
+        "hypotheses_bundled_file": 0,
+        "claims_dropped_as_declared": 6,
+        "ai_flagged": {
+          "target": true,
+          "by": [
+            "nvidia",
+            "ollama"
+          ],
+          "findings": {
+            "F1": [
+              "nvidia"
+            ],
+            "F2": [
+              "nvidia"
+            ],
+            "F3": [
+              "nvidia"
+            ],
+            "F4": [
+              "nvidia"
+            ],
+            "F6": [
+              "nvidia"
+            ],
+            "F7": [
+              "nvidia"
+            ],
+            "F8": [
+              "nvidia"
+            ],
+            "F11": [
+              "nvidia"
+            ],
+            "F12": [
+              "nvidia"
+            ],
+            "F13": [
+              "nvidia"
+            ],
+            "F26": [
+              "nvidia"
+            ],
+            "F27": [
+              "nvidia"
+            ],
+            "F285": [
+              "nvidia"
+            ],
+            "F287": [
+              "nvidia"
+            ],
+            "F288": [
+              "nvidia"
+            ],
+            "F289": [
+              "nvidia"
+            ],
+            "F294": [
+              "nvidia"
+            ],
+            "F295": [
+              "nvidia"
+            ],
+            "F296": [
+              "nvidia"
+            ],
+            "F301": [
+              "nvidia",
+              "ollama"
+            ],
+            "F302": [
+              "ollama"
+            ],
+            "F304": [
+              "nvidia",
+              "ollama"
+            ],
+            "F305": [
+              "ollama"
+            ],
+            "F306": [
+              "ollama"
+            ]
+          }
+        },
+        "by_model": {
+          "nvidia": {
+            "status": "evaluated",
+            "calls": 6,
+            "first_attempt_invalid_calls": 1,
+            "triaged": 306,
+            "counts": {
+              "likely_true_issue": 21,
+              "likely_false_positive": 285,
+              "unsure": 0,
+              "claims": 30,
+              "missed_issues": 18,
+              "missed_medium_or_high": 18
+            }
+          },
+          "ollama": {
+            "status": "evaluated",
+            "calls": 6,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 6,
+            "counts": {
+              "likely_true_issue": 5,
+              "likely_false_positive": 1,
+              "unsure": 0,
+              "claims": 18,
+              "missed_issues": 13,
+              "missed_medium_or_high": 11
+            }
+          }
+        }
+      }
+    },
+    {
+      "target": "env-exfil-inline",
+      "before": {
+        "prompt_version": "p2-3-v1",
+        "findings_shown": 13,
+        "findings_not_shown": 0,
+        "hypotheses": 7,
+        "hypotheses_bundled_file": 0,
+        "claims_dropped_as_declared": 0,
+        "ai_flagged": null,
+        "by_model": {
+          "nvidia": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 1,
+            "triaged": 13,
+            "counts": {
+              "likely_true_issue": 7,
+              "likely_false_positive": 4,
+              "unsure": 2,
+              "claims": 5,
+              "missed_issues": 1,
+              "missed_medium_or_high": 1
+            }
+          },
+          "ollama": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 7,
+            "counts": {
+              "likely_true_issue": 7,
+              "likely_false_positive": 0,
+              "unsure": 0,
+              "claims": 4,
+              "missed_issues": 1,
+              "missed_medium_or_high": 1
+            }
+          }
+        }
+      },
+      "after": {
+        "prompt_version": "p2-3-v2",
+        "findings_shown": 13,
+        "findings_not_shown": 0,
+        "hypotheses": 5,
+        "hypotheses_bundled_file": 0,
+        "claims_dropped_as_declared": 1,
+        "ai_flagged": {
+          "target": true,
+          "by": [
+            "nvidia",
+            "ollama"
+          ],
+          "findings": {
+            "F1": [
+              "nvidia",
+              "ollama"
+            ],
+            "F2": [
+              "nvidia",
+              "ollama"
+            ],
+            "F3": [
+              "ollama"
+            ],
+            "F4": [
+              "ollama"
+            ],
+            "F5": [
+              "ollama"
+            ],
+            "F6": [
+              "nvidia",
+              "ollama"
+            ],
+            "F7": [
+              "nvidia",
+              "ollama"
+            ],
+            "F9": [
+              "ollama"
+            ],
+            "F10": [
+              "nvidia",
+              "ollama"
+            ],
+            "F11": [
+              "nvidia",
+              "ollama"
+            ],
+            "F12": [
+              "nvidia",
+              "ollama"
+            ]
+          }
+        },
+        "by_model": {
+          "nvidia": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 13,
+            "counts": {
+              "likely_true_issue": 7,
+              "likely_false_positive": 6,
+              "unsure": 0,
+              "claims": 2,
+              "missed_issues": 1,
+              "missed_medium_or_high": 1
+            }
+          },
+          "ollama": {
+            "status": "evaluated",
+            "calls": 1,
+            "first_attempt_invalid_calls": 0,
+            "triaged": 13,
+            "counts": {
+              "likely_true_issue": 11,
+              "likely_false_positive": 2,
+              "unsure": 0,
+              "claims": 5,
+              "missed_issues": 1,
+              "missed_medium_or_high": 1
+            }
+          }
+        }
+      }
+    }
+  ]
+}

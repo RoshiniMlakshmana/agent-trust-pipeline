@@ -10,6 +10,7 @@ nvidia:
   seed: 42
   max_tokens: 4096          # API limit is 32768; a verdict is small
   enable_thinking: false    # chat_template_kwargs.enable_thinking: plain JSON answer
+  structured_output: json_schema   # response_format json_schema (server-enforced; verified 2026-11-17); "none" = off
   timeout_s: 120
   requests_per_minute: 20   # free tier is ~40/min; stay at half
   max_retries: 4            # for 429 / 5xx / network errors (NOT for invalid JSON)

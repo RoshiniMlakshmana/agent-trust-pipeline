@@ -262,7 +262,10 @@ def _judge_html(doc) -> str:
         + (f" — {e(j['reason'])}" if j["reason"] else "")
         + (f"<br>summary: {e(j['summary'])}" if j["summary"] else "") + "</li>"
         for j in view["judges"]) + "</ul>")
+    parts.append(f"<p><strong>AI-flagged (advisory):</strong> {e(view['ai_flagged'])}</p>")
     parts.append(f"<p>Committee: {e(view['agreement'])}</p>")
+    if view["chunks"] > 1:
+        parts.append(f"<p class=\"muted\">Findings were judged in {e(view['chunks'])} parts.</p>")
     if view["triage"]:
         head = "".join(f"<th>{e(p)}</th>" for p in view["providers"])
         body = ""
@@ -272,13 +275,20 @@ def _judge_html(doc) -> str:
                 f"<td>{e(r['by'][p][0])}: {e(r['by'][p][1])}</td>" if p in r["by"] else "<td>—</td>"
                 for p in view["providers"])
             body += (f"<tr><td>{e(r['id'])}</td><td>{e(where)}</td><td>{e(r['rule'])}</td>"
-                     f"<td>{e(r['severity'])}</td>{cells}</tr>")
+                     f"<td>{e(r['severity'])}</td><td>{e(r['flagged_by'])}</td>{cells}</tr>")
         parts.append("<table><thead><tr><th>finding</th><th>file</th><th>rule</th>"
-                     f"<th>severity</th>{head}</tr></thead><tbody>{body}</tbody></table>")
+                     f"<th>severity</th><th>AI-flagged by</th>{head}</tr></thead>"
+                     f"<tbody>{body}</tbody></table>")
     parts.append("<p>Manifest claims (hypotheses):</p><ul>" + ("".join(
-        f"<li><code>{e(h['claim'])}</code> {e(h['value'])} at {e(h['where'])} ({e(h['sources'])}) "
+        f"<li><code>{e(h['claim'])}</code> {e(h['value'])}"
+        + (f" [{e(h['label'])}]" if h["label"] else "")
+        + f" at {e(h['where'])} ({e(h['sources'])}) "
         f"— {e(h['status'])}, to verify in the sandbox</li>" for h in view["hypotheses"])
         or "<li>none</li>") + "</ul>")
+    if view["dropped"]:
+        parts.append("<p>Claims not kept (already declared in the seller manifest):</p><ul>" + "".join(
+            f"<li><code>{e(d['claim'])}</code> {e(d['value'])} ({e(d['sources'])})</li>"
+            for d in view["dropped"]) + "</ul>")
     parts.append("<p>Possible missed issues:</p><ul>" + ("".join(
         f"<li>{e(m['provider'])}: {e(m['severity'])} at {e(m['file'])}"
         f"{':' + e(m['line']) if m.get('line') else ''} — {e(m['description'])}</li>"

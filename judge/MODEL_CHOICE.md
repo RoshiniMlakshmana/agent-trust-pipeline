@@ -21,7 +21,11 @@ on 2026-11-17 returned 32 models. The Nemotron chat models in it:
 
 - **Long context:** NVIDIA's model card gives up to 1M tokens. The judge sends findings, the
   manifest and size-limited file excerpts, which fit easily.
-- **JSON output:** the model card lists structured outputs among its fine-tuning and RL
+- **JSON output (updated):** on 2026-11-17 the hosted endpoint was probed: `response_format`
+  with `type: json_schema` is accepted and enforced for this model; `nvext.guided_json` is
+  rejected (HTTP 400 "unknown field"). The client now sends `response_format` (config
+  `structured_output: json_schema`), still validates locally and repairs once.
+- **JSON output (original note):** the model card lists structured outputs among its fine-tuning and RL
   targets. NVIDIA's API reference for this model documents no `response_format` /
   `guided_json` parameter, so we do **not** rely on server-side enforcement. Instead
   every response is validated against `schemas/judge_verdict.schema.json`, retried once,

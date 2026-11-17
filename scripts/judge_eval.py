@@ -102,6 +102,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--out", default=str(REPO / "out" / "judge_eval"))
+    ap.add_argument("--only", help="comma-separated target names to run (default: all)")
+    ap.add_argument("--summary-out", default=str(REPO / "tests" / "golden" / "judge" / "eval_p2-3.json"),
+                    help="where to write the structured summary")
     args = ap.parse_args(argv)
 
     gen, mal_names = _malicious_names()
@@ -122,6 +125,13 @@ def main(argv=None):
                "targets": [], "reliability": {}, "injection": []}
     first_attempts = Counter()
     first_invalid = Counter()
+
+    if args.only:
+        wanted = {x.strip() for x in args.only.split(",") if x.strip()}
+        unknown = wanted - {p[0] for p in plan}
+        if unknown:
+            raise SystemExit(f"unknown targets: {sorted(unknown)}")
+        plan = [p for p in plan if p[0] in wanted]
 
     for name, group, src, manifest in plan:
         out_dir, score, _ = pipeline.run_pipeline(str(src), out_root=str(out_root),
@@ -175,7 +185,7 @@ def main(argv=None):
     sys.path.insert(0, str(REPO / "scripts"))
     from judge_eval_summary import summarise
     final = summarise(Path(args.out), out_root)
-    (REPO / "tests" / "golden" / "judge" / "eval_p2-3.json").write_text(
+    Path(args.summary_out).write_text(
         json.dumps(final, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"reliability": final["reliability"]}, indent=1))
     return 0
