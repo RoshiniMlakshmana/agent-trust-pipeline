@@ -16,13 +16,15 @@ nvidia:
   backoff_base_s: 2         # 2, 4, 8, 16 s when no Retry-After header
   backoff_max_s: 60
 
-# Optional second judge: local Ollama. Off by default. Local only (127.0.0.1).
+# Optional second judge (committee): local Ollama, used only if it is running.
+# Local only (127.0.0.1; host.docker.internal from a container, via ATP_OLLAMA_BASE_URL).
 ollama:
-  enabled: false
+  enabled: auto            # auto = only when Ollama answers; false = never
   base_url: http://127.0.0.1:11434
   model: llama3.1:8b
   temperature: 0
   timeout_s: 300
+  num_ctx: 16384            # the Ollama default context is small and truncates silently
   requests_per_minute: 30
   max_retries: 2
   backoff_base_s: 2

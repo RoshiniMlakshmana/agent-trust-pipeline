@@ -46,12 +46,12 @@ _SECURITY_HEADERS = {
 }
 
 
-def default_runner(source, commit, out_root, progress, source_name, manifest=None):
+def default_runner(source, commit, out_root, progress, source_name, manifest=None, judge=False):
     import run as pipeline
     return pipeline.run_pipeline(source, commit=commit or None, out_root=out_root,
                                  source_name=source_name,
                                  cache_dir=str(Path(out_root) / ".scan_cache"),
-                                 progress=progress, manifest=manifest)
+                                 progress=progress, manifest=manifest, judge=judge)
 
 
 def _same_origin(request: Request) -> bool:
@@ -113,19 +113,20 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
         try:
             manifest = validate_manifest_choice(form.get("manifest"), manifests_root)
             manifest = str(manifest) if manifest is not None else None
+            judge = form.get("judge") == "1"
             if kind == "git":
                 url = validate_git_url(form.get("url"))
                 commit = validate_commit(form.get("commit"))
                 label = url[len("https://github.com/"):-len(".git")]
                 job_id = app.state.jobs.submit(source=url, commit=commit, label=label,
-                                               manifest=manifest)
+                                               manifest=manifest, judge=judge)
             elif kind == "folder":
                 if (form.get("commit") or "").strip():
                     raise ValidationError("A commit can only be given for a git URL.")
                 folder = form.get("folder", "")
                 path = validate_folder(folder, targets_root)
                 job_id = app.state.jobs.submit(source=str(path), commit="", label=folder,
-                                               manifest=manifest)
+                                               manifest=manifest, judge=judge)
             else:
                 raise ValidationError("Choose a git URL or a folder.")
         except ValidationError as exc:

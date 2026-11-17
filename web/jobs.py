@@ -28,6 +28,7 @@ class Job:
     source: str
     commit: str
     manifest: str | None = None       # seller manifest path (validated by the app), or None
+    judge: bool = False               # run the advisory AI judge
     status: str = "queued"            # queued | running | done | error
     stage: str = ""
     running: list = field(default_factory=list)
@@ -55,7 +56,7 @@ class Job:
 
 
 class ScanJobs:
-    """runner(source, commit, out_root, progress, source_name, manifest=None)
+    """runner(source, commit, out_root, progress, source_name, manifest=None, judge=False)
     -> (out_dir, score, ...)."""
 
     def __init__(self, runner, out_root):
@@ -70,9 +71,10 @@ class ScanJobs:
         self._worker.start()
 
     # -- public ------------------------------------------------------------
-    def submit(self, *, source: str, commit: str, label: str, manifest: str | None = None) -> str:
+    def submit(self, *, source: str, commit: str, label: str, manifest: str | None = None,
+               judge: bool = False) -> str:
         job = Job(id=uuid.uuid4().hex[:16], label=label, source=source, commit=commit,
-                  manifest=manifest)
+                  manifest=manifest, judge=judge)
         with self._wake:
             self._jobs[job.id] = job
             self._order.append(job.id)
@@ -115,7 +117,8 @@ class ScanJobs:
                 job.status, job.started = "running", time.time()
             try:
                 result = self._runner(job.source, job.commit, self._out_root,
-                                      self._progress(job), job.label, manifest=job.manifest)
+                                      self._progress(job), job.label, manifest=job.manifest,
+                                      judge=job.judge)
                 out_dir, score = result[0], result[1]
                 with self._lock:
                     job.result_hash = out_dir.parent.name

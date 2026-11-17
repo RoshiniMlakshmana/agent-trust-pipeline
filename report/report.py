@@ -192,6 +192,117 @@ def not_rated_reason_lines(score):
             if k in reasons and score.get("subscores", {}).get(k, "NotRated") == "NotRated"]
 
 
+JUDGE_LABEL = "AI judge — advisory (does not affect the score)"
+_JUDGE_TEXT_MAX = 300
+
+
+def _judge_text(text, limit=_JUDGE_TEXT_MAX):
+    """Judge free text for display: banned wording masked, one line, length-capped."""
+    from judge.judge import mask_wording
+    t = mask_wording(" ".join(str(text or "").split()))
+    return t if len(t) <= limit else t[:limit] + "…"
+
+
+def judge_view(doc):
+    """Display-ready view of judge.json (or None when the judge was not run), shared by
+    report.md and the web UI. All judge-originated text is masked and capped."""
+    if not doc:
+        return None
+    shown = {f["id"]: f for f in doc.get("findings_shown", [])}
+    judges, triage, missed = [], {}, []
+    providers = []
+    for r in doc.get("judges", []):
+        p = r.get("provider", "?")
+        providers.append(p)
+        v = r.get("verdict") or {}
+        judges.append({"provider": p, "model": r.get("model", "?"), "status": r.get("status"),
+                       "timestamp": r.get("timestamp", "?"),
+                       "prompt_sha256": r.get("prompt_sha256", "?"),
+                       "reason": _judge_text(r.get("reason")) if r.get("reason") else "",
+                       "summary": _judge_text(v.get("summary")) if v else ""})
+        for a in v.get("finding_assessments", []):
+            triage.setdefault(a["finding_id"], {})[p] = (a["assessment"], _judge_text(a.get("reason"), 160))
+        for m in v.get("missed_issues", []):
+            missed.append({"provider": p, "file": _judge_text(m.get("file"), 120), "line": m.get("line"),
+                           "severity": m.get("severity"), "description": _judge_text(m.get("description"))})
+    rows = []
+    for fid in sorted(triage, key=lambda s: int(s[1:]) if s[1:].isdigit() else 0):
+        f = shown.get(fid, {})
+        rows.append({"id": fid, "file": f.get("file"), "line": f.get("line"),
+                     "rule": f"{f.get('engine')} {f.get('rule_id')}", "severity": f.get("severity"),
+                     "by": triage[fid]})
+    hyps = [{"claim": h["claim"], "value": _judge_text(h["value"], 160),
+             "where": (_judge_text(h.get("file"), 120) or "—")
+                      + (f":{h['line']}" if h.get("line") else ""),
+             "sources": ", ".join(h.get("sources", [])), "status": h.get("status", "unverified")}
+            for h in doc.get("hypotheses", [])]
+    ag = doc.get("agreement")
+    if ag and ag.get("findings_compared"):
+        agree = (f"{ag['compared'][0]} and {ag['compared'][1]} agreed on {ag['agree']} of "
+                 f"{ag['findings_compared']} finding triages; both raised "
+                 f"{len(ag.get('claims_both', []))} of the same manifest claims.")
+    elif ag:
+        agree = f"{ag['compared'][0]} and {ag['compared'][1]} had no findings in common to compare."
+    else:
+        agree = "Only one judge produced a verdict; no committee comparison."
+    return {"judges": judges, "providers": providers, "triage": rows, "missed": missed,
+            "hypotheses": hyps, "agreement": agree,
+            "not_shown": doc.get("findings_not_shown", 0)}
+
+
+def _md(text):
+    return str("—" if text in (None, "") else text).replace("|", "\\|").replace("`", "'")
+
+
+def judge_section_md(doc):
+    L = [f"## {JUDGE_LABEL}", ""]
+    view = judge_view(doc)
+    if view is None:
+        return L + ["The AI judge was not run for this scan.", ""]
+    L += ["The judge's output never changes the gate, sub-scores, severities or findings above. "
+          "Manifest claims are unverified hypotheses for the Phase 2 sandbox check.", ""]
+    for j in view["judges"]:
+        line = (f"- **{_md(j['provider'])}** `{_md(j['model'])}` — {_md(j['status'])} at "
+                f"{_md(j['timestamp'])}, prompt `{_md(j['prompt_sha256'])[:12]}`")
+        if j["reason"]:
+            line += f" — {_md(j['reason'])}"
+        L.append(line)
+        if j["summary"]:
+            L.append(f"  - summary: {_md(j['summary'])}")
+    L += ["", f"Committee: {view['agreement']}", ""]
+    if view["triage"]:
+        L += ["| finding | file | rule | severity | " + " | ".join(view["providers"]) + " |",
+              "|---|---|---|---|" + "---|" * len(view["providers"])]
+        for r in view["triage"]:
+            cells = []
+            for p in view["providers"]:
+                a = r["by"].get(p)
+                cells.append(f"{a[0]}: {_md(a[1])}" if a else "—")
+            where = f"{r['file']}:{r['line']}" if r.get("line") else r.get("file")
+            L.append(f"| {r['id']} | {_md(where)} | {_md(r['rule'])} | {_md(r['severity'])} | "
+                     + " | ".join(cells) + " |")
+        if view["not_shown"]:
+            L.append(f"\n{view['not_shown']} lower-severity findings were not shown to the judge.")
+        L.append("")
+    L += ["Manifest claims (hypotheses):", ""]
+    if view["hypotheses"]:
+        for h in view["hypotheses"]:
+            L.append(f"- `{h['claim']}` {_md(h['value'])} at {_md(h['where'])} "
+                     f"({_md(h['sources'])}) — {h['status']}, to verify in the sandbox")
+    else:
+        L.append("- none")
+    L += ["", "Possible missed issues:", ""]
+    if view["missed"]:
+        for m in view["missed"]:
+            where = f"{m['file']}:{m['line']}" if m.get("line") else m["file"]
+            L.append(f"- {_md(m['provider'])}: {_md(m['severity'])} at {_md(where)} — "
+                     f"{_md(m['description'])}")
+    else:
+        L.append("- none")
+    L.append("")
+    return L
+
+
 def passed_footer(score, sha, scanned_at):
     """The exact CLAUDE.md sentence for a Passed result, naming only the engines that ran
     and applied (footer_engines), else None."""
@@ -206,7 +317,7 @@ def passed_footer(score, sha, scanned_at):
 # ---------------------------------------------------------------------------
 
 def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
-                 scanned_at, source_name, semgrep_ruleset, grype_db):
+                 scanned_at, source_name, semgrep_ruleset, grype_db, judge=None):
     sha = intake["overall_sha256"]
     src = intake["source"]
     gate = score["gate"]
@@ -315,7 +426,10 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
         L.append(f"| {tool} | {ver} |")
     L.append("")
 
-    # 9. Footer -----------------------------------------------------------------
+    # 9. AI judge (advisory; never affects anything above) ----------------------
+    L += judge_section_md(judge)
+
+    # 10. Footer ----------------------------------------------------------------
     footer = passed_footer(score, sha, scanned_at)
     if footer:
         L += ["---", footer]

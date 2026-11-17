@@ -88,6 +88,14 @@ python run.py targets/mcp-servers/src/time --manifest manifests/targets/mcp-time
 `manifests/README.md` and `schemas/manifest.schema.json`. Without one, the disclosure
 sub-score is "Not rated: no manifest". The web UI offers the same choice.
 
+`--judge` (optional, Phase 2) also runs the **AI judge** — Nemotron via build.nvidia.com
+(key from the `NVIDIA_API_KEY` environment variable only), plus local `llama3.1:8b` when
+Ollama is running. It is advisory: it runs after scoring, writes `judge.json` and a report
+section "AI judge — advisory (does not affect the score)", and never changes the gate,
+sub-scores, severities or findings. Its manifest-mismatch claims are saved as unverified
+hypotheses for the sandbox. Model choice: `judge/MODEL_CHOICE.md`; evaluation:
+`scripts/judge_eval.py`.
+
 Needs Python 3.11+ with `jsonschema` and `pyyaml` (`pip install -e .`) and a Docker CLI that
 can reach the daemon. The intake work directory is created under `out/.work`, which the
 Docker daemon must be able to see; if it cannot, the staging integrity check makes the scan

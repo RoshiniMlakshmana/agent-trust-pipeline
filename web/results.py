@@ -46,6 +46,7 @@ def load_scan(out_root, sha: str, mkey: str):
         "intake": intake,
         "findings": findings if isinstance(findings, list) else [],
         "meta": meta,
+        "judge": _read_json(d / "judge.json"),     # advisory; None when not run
         "roles": roles,
         "source_name": meta.get("source_name") or _source_label(intake),
         "scanned_at": meta.get("scanned_at") or _mtime(d / "score.json"),

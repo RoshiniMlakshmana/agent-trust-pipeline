@@ -8,7 +8,8 @@ A record is always returned (no exception escapes for API problems):
     {"provider", "model", "status": "evaluated" | "not_evaluated",
      "verdict": {...}            # only when evaluated; valid against judge_verdict.schema.json
      "reason": "..."             # only when not_evaluated
-     "prompt_version", "prompt_sha256", "timestamp", "attempts", "cache_key", "cached"}
+     "prompt_version", "prompt_sha256", "timestamp", "attempts", "invalid_attempts",
+     "cache_key", "cached"}
 
 Rules:
   - A response that is not JSON valid against schemas/judge_verdict.schema.json is retried
@@ -41,7 +42,10 @@ log = logging.getLogger("judge")
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schemas" / "judge_verdict.schema.json"
 KEY_ENV = "NVIDIA_API_KEY"
-_LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+# host.docker.internal is this machine as seen from a Docker Desktop container (the
+# pipeline itself may run in one); it is still the local Ollama, never a remote host.
+_LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1", "host.docker.internal")
+OLLAMA_URL_ENV = "ATP_OLLAMA_BASE_URL"
 
 
 # ---------------------------------------------------------------------------
@@ -150,8 +154,22 @@ def _schema() -> dict:
     return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 
 
-def parse_verdict(content: str) -> dict:
-    """Strip a <think> block / code fence, parse JSON, validate against the schema."""
+def _cap_suggested_severity(doc) -> int:
+    """The judge may suggest at most "high" for a missed issue. A "critical" suggestion
+    is clamped to "high" (and counted) instead of discarding the whole verdict. This only
+    touches the judge's OWN suggestions, never a scanner finding."""
+    capped = 0
+    if isinstance(doc, dict) and isinstance(doc.get("missed_issues"), list):
+        for m in doc["missed_issues"]:
+            if isinstance(m, dict) and str(m.get("severity", "")).lower() == "critical":
+                m["severity"] = "high"
+                capped += 1
+    return capped
+
+
+def parse_verdict(content: str):
+    """Strip a <think> block / code fence, parse JSON, cap suggested severity, validate
+    against the schema. Returns (verdict, number of severities capped)."""
     from jsonschema import Draft202012Validator
 
     text = _THINK.sub("", content or "").strip()
@@ -162,12 +180,13 @@ def parse_verdict(content: str) -> dict:
         doc = json.loads(text)
     except json.JSONDecodeError as exc:
         raise InvalidVerdict(f"not JSON (at char {exc.pos})") from None
+    capped = _cap_suggested_severity(doc)
     errors = sorted(Draft202012Validator(_schema()).iter_errors(doc),
                     key=lambda e: list(e.absolute_path))
     if errors:
         where = "/".join(str(p) for p in errors[0].absolute_path) or "(top level)"
         raise InvalidVerdict(f"fails schema at {where}: '{errors[0].validator}'")
-    return doc
+    return doc, capped
 
 
 # ---------------------------------------------------------------------------
@@ -225,45 +244,51 @@ class JudgeClient:
 
     # -- public --------------------------------------------------------------
     def judge(self, *, files_hash: str, manifest_key: str, messages: list,
-              prompt_version: str) -> dict:
+              prompt_version: str, use_cache: bool = True) -> dict:
+        """use_cache=False forces a fresh request (repeat runs for the injection test)."""
         key = cache_key(files_hash, manifest_key, prompt_version, self.model)
+        psha = prompt_sha256(messages)
         base = {"provider": self.provider, "model": self.model,
-                "prompt_version": prompt_version, "prompt_sha256": prompt_sha256(messages),
+                "prompt_version": prompt_version, "prompt_sha256": psha,
                 "cache_key": key}
 
-        hit = self._cache_load(key)
+        hit = self._cache_load(key, psha) if use_cache else None
         if hit is not None:
             return hit | {"cached": True}
 
         reason = self._precheck()
         if reason:
-            return self._record(base, attempts=0, reason=reason)
+            return self._record(base, attempts=0, invalid=0, reason=reason)
 
-        attempts, last = 0, ""
+        attempts, invalid, last = 0, 0, ""
         for _ in range(2):                    # first try + ONE retry on an invalid answer
             attempts += 1
             try:
                 text = self._post(messages)
             except _HttpFailure as exc:
-                return self._record(base, attempts=attempts, reason=str(exc))
+                return self._record(base, attempts=attempts, invalid=invalid, reason=str(exc))
             try:
-                verdict = parse_verdict(self._content(text))
+                verdict, capped = parse_verdict(self._content(text))
             except InvalidVerdict as exc:
+                invalid += 1
                 last = str(exc)
                 log.info("judge %s: invalid response (attempt %d): %s",
                          self.provider, attempts, _short(last))
                 continue
-            rec = self._record(base, attempts=attempts, verdict=verdict)
-            self._cache_store(key, rec)
+            rec = self._record(base, attempts=attempts, invalid=invalid, verdict=verdict)
+            rec["severity_capped"] = capped    # judge-suggested "critical" -> "high"
+            if use_cache:
+                self._cache_store(key, rec)
             return rec
-        return self._record(base, attempts=attempts,
+        return self._record(base, attempts=attempts, invalid=invalid,
                             reason=f"invalid response after retry: {_short(last)}")
 
     # -- internals -------------------------------------------------------------
-    def _record(self, base, *, attempts, verdict=None, reason=None) -> dict:
+    def _record(self, base, *, attempts, invalid, verdict=None, reason=None) -> dict:
         rec = dict(base)
         rec["timestamp"] = self._timestamp()
         rec["attempts"] = attempts
+        rec["invalid_attempts"] = invalid      # responses that failed JSON/schema checks
         rec["cached"] = False
         if verdict is not None:
             rec["status"] = "evaluated"
@@ -310,7 +335,7 @@ class JudgeClient:
     def _cache_path(self, key):
         return self.cache_dir / f"{key}.json" if self.cache_dir else None
 
-    def _cache_load(self, key):
+    def _cache_load(self, key, psha):
         p = self._cache_path(key)
         if p is None or not p.is_file():
             return None
@@ -318,7 +343,10 @@ class JudgeClient:
             rec = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return None
-        return rec if rec.get("status") == "evaluated" else None
+        # Same key but different prompt text (e.g. new scanner findings) is a miss.
+        if rec.get("status") != "evaluated" or rec.get("prompt_sha256") != psha:
+            return None
+        return rec
 
     def _cache_store(self, key, rec):
         p = self._cache_path(key)
@@ -374,7 +402,9 @@ class OllamaJudge(JudgeClient):
     provider = "ollama"
 
     def __init__(self, config: dict, **kw):
-        host = urlsplit(config.get("base_url", "")).hostname
+        config = dict(config)
+        config["base_url"] = os.environ.get(OLLAMA_URL_ENV) or config.get("base_url", "")
+        host = urlsplit(config["base_url"]).hostname
         if host not in _LOCAL_HOSTS:
             raise ValueError("the Ollama judge only talks to a local server (127.0.0.1)")
         super().__init__(config, **kw)
@@ -383,7 +413,9 @@ class OllamaJudge(JudgeClient):
         url = self.config["base_url"].rstrip("/") + "/api/chat"
         body = {"model": self.model, "messages": messages, "stream": False,
                 "format": _schema(),
-                "options": {"temperature": self.config.get("temperature", 0)}}
+                "options": {"temperature": self.config.get("temperature", 0),
+                            # the Ollama default context is small and truncates silently
+                            "num_ctx": int(self.config.get("num_ctx", 16384))}}
         return url, {"Content-Type": "application/json"}, body
 
     def _content(self, text):
@@ -393,9 +425,25 @@ class OllamaJudge(JudgeClient):
             raise InvalidVerdict("response is not an Ollama chat message") from None
 
 
-def make_judges(config: dict, **kw) -> list:
-    """The configured judges: Nemotron always; Ollama only when enabled."""
+def ollama_running(base_url: str, timeout: float = 2.0) -> bool:
+    """True if a local Ollama answers GET /api/tags."""
+    import urllib.request
+    if urlsplit(base_url).hostname not in _LOCAL_HOSTS:
+        return False
+    try:
+        with urllib.request.urlopen(base_url.rstrip("/") + "/api/tags", timeout=timeout) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def make_judges(config: dict, *, ollama_probe=ollama_running, **kw) -> list:
+    """The committee: Nemotron always; the local Ollama judge when ollama.enabled is
+    true, or "auto" and Ollama is running (never by surprise)."""
     judges = [NvidiaJudge(config["nvidia"], **kw)]
-    if (config.get("ollama") or {}).get("enabled"):
-        judges.append(OllamaJudge(config["ollama"], **kw))
+    oc = config.get("ollama") or {}
+    enabled = oc.get("enabled", False)
+    url = os.environ.get(OLLAMA_URL_ENV) or oc.get("base_url", "")
+    if enabled is True or (enabled == "auto" and ollama_probe(url)):
+        judges.append(OllamaJudge(oc, **kw))
     return judges

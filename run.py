@@ -47,6 +47,19 @@ def manifest_key(intake: dict) -> str:
     return sm["sha256"] if sm.get("provided") is True else NO_MANIFEST_KEY
 
 
+def _run_judge(judge, *, intake, findings, workdir, out_root):
+    """judge.json document (advisory). Never raises: a failure becomes not_evaluated."""
+    from judge.judge import run_judges
+    if judge is True:
+        from judge.client import make_judges
+        from judge.config import load_config
+        judges = make_judges(load_config(), cache_dir=Path(out_root) / ".judge_cache")
+    else:
+        judges = list(judge)
+    return run_judges(judges, intake=intake, findings=findings, root=workdir,
+                      manifest_key=manifest_key(intake))
+
+
 def _run_parallel(callables, max_workers=3):
     """Call each 0-arg callable, preserving order; at most max_workers at once."""
     callables = list(callables)
@@ -113,8 +126,14 @@ def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
 
 def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
                  scan_fn=docker_scan, scanned_at=None, source_name=None,
-                 cache_dir=None, max_workers=3, progress=None, manifest=None):
+                 cache_dir=None, max_workers=3, progress=None, manifest=None, judge=False):
     """Run the whole pipeline; write outputs; return (out_dir, score, report_md).
+
+    judge: False (default) = no AI judge. True = the configured committee (judge/config.yaml:
+    Nemotron, plus local llama when Ollama is running), cached in <out_root>/.judge_cache.
+    Or a list of judge clients. The judge is ADVISORY: it runs after scoring, its output
+    goes only to judge.json and a labelled report section, and score.json/findings.json
+    are serialised before it runs (CLAUDE.md Phase 2 rule 5).
 
     manifest: optional path to the seller manifest (schemas/manifest.schema.json),
     recorded by intake as `seller_manifest`. Without one, disclosure is NotRated
@@ -144,7 +163,7 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
         return _run_pipeline(source, commit=commit, out_root=out_root, image=image,
                              scan_fn=scan_fn, scanned_at=scanned_at, source_name=source_name,
                              cache_dir=cache_dir, max_workers=max_workers, work_dir=work_dir,
-                             progress=notify, manifest=manifest)
+                             progress=notify, manifest=manifest, judge=judge)
     finally:
         if work_dir is not None:
             shutil.rmtree(work_dir, ignore_errors=True)
@@ -162,7 +181,7 @@ def _safe_progress(progress):
 
 
 def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, source_name,
-                  cache_dir, max_workers, work_dir, progress, manifest=None):
+                  cache_dir, max_workers, work_dir, progress, manifest=None, judge=False):
     progress("stage", "intake")
     result = run_intake(source, commit=commit, work_dir=work_dir, manifest=manifest)
     workdir, intake = result.work_dir, result.data
@@ -249,17 +268,34 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     scanned_at = scanned_at or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     source_name = source_name or Path(str(source).rstrip("/")).name or str(source)
 
+    # Freeze the rated outputs BEFORE any AI judge runs: nothing the judge returns can
+    # reach score.json, findings.json or intake.json.
+    intake_text = json.dumps(intake, indent=2) + "\n"
+    findings_text = json.dumps(findings, indent=2) + "\n"
+    score_text = json.dumps(score, indent=2) + "\n"
+
+    judge_doc = None
+    if judge:
+        progress("stage", "judge")
+        judge_doc = _run_judge(judge, intake=intake, findings=findings, workdir=workdir,
+                               out_root=out_root)
+
     progress("stage", "report")
     report_md = build_report(
         intake=intake, findings=findings, score=score, summaries=summaries,
         versions=versions, roles=roles, rubric=rubric, scanned_at=scanned_at,
-        source_name=source_name, semgrep_ruleset=semgrep_ruleset, grype_db=grype_db)
+        source_name=source_name, semgrep_ruleset=semgrep_ruleset, grype_db=grype_db,
+        judge=judge_doc)
 
     out_dir = Path(out_root) / intake["overall_sha256"] / manifest_key(intake)
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "intake.json").write_text(json.dumps(intake, indent=2) + "\n", encoding="utf-8")
-    (out_dir / "findings.json").write_text(json.dumps(findings, indent=2) + "\n", encoding="utf-8")
-    (out_dir / "score.json").write_text(json.dumps(score, indent=2) + "\n", encoding="utf-8")
+    (out_dir / "intake.json").write_text(intake_text, encoding="utf-8")
+    (out_dir / "findings.json").write_text(findings_text, encoding="utf-8")
+    (out_dir / "score.json").write_text(score_text, encoding="utf-8")
+    if judge_doc is not None:
+        (out_dir / "judge.json").write_text(json.dumps(judge_doc, indent=2) + "\n", encoding="utf-8")
+    else:
+        (out_dir / "judge.json").unlink(missing_ok=True)   # never show a stale verdict
     sbom = (summaries.get("deps") or {}).get("sbom")
     if sbom is not None:
         (out_dir / "sbom.syft.json").write_text(json.dumps(sbom) + "\n", encoding="utf-8")
@@ -280,10 +316,13 @@ def main(argv=None):
     parser.add_argument("--out", default="out", help="output root (default: out)")
     parser.add_argument("--image", default=DEFAULT_IMAGE, help="scanner image")
     parser.add_argument("--manifest", help="seller manifest JSON (schemas/manifest.schema.json); optional")
+    parser.add_argument("--judge", action="store_true",
+                        help="also run the AI judge (advisory; needs NVIDIA_API_KEY; does not affect the score)")
     args = parser.parse_args(argv)
 
     out_dir, score, _ = run_pipeline(args.source, commit=args.commit, out_root=args.out,
-                                     image=args.image, manifest=args.manifest)
+                                     image=args.image, manifest=args.manifest,
+                                     judge=args.judge)
     print(f"{score['gate']}  (grade {score['composite_grade']})")
     print(f"wrote {out_dir}")
     return 0

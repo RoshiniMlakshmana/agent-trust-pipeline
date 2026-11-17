@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import html
 
-from report.report import (FINDING_ENGINES, SUBSCORE_ORDER, collapsed_label, disagreements,
+from report.report import (FINDING_ENGINES, JUDGE_LABEL, SUBSCORE_ORDER, judge_view, collapsed_label, disagreements,
                            finding_rows, fmt_value, grade_sentence, manifest_summary,
                            not_applicable_entries, not_evaluated_entries,
                            not_rated_reason_lines, outcome_sentence, passed_footer, tool_rows)
@@ -61,6 +61,7 @@ def home(folders, *, manifests=(), error: str | None = None, values: dict | None
         '<p class="muted">No scannable folders found under targets/.</p>'
         '<input type="hidden" name="folder" value="">')
     git_checked = " checked" if v.get("kind", "git") == "git" else ""
+    judge_checked = " checked" if v.get("judge") == "1" else ""
     folder_checked = " checked" if v.get("kind") == "folder" else ""
     body = f"""
 <h1>Scan a submission</h1>
@@ -85,6 +86,10 @@ of the exact files scanned.</p>
     {folder_block}
   </fieldset>
   {manifest_block}
+  <fieldset><legend>AI judge (optional)</legend>
+    <label><input type="checkbox" name="judge" value="1"{judge_checked}>
+      Also run the AI judge — advisory, does not affect the score (needs NVIDIA_API_KEY)</label>
+  </fieldset>
   <button type="submit">Scan</button>
 </form>
 """
@@ -233,10 +238,52 @@ def result(scan: dict, rubric: dict) -> str:
         parts.append("<p class=\"muted\">Files scanned: " + ", ".join(
             f"{e(k)} {e(v)}" for k, v in sorted(fs.items())) + "</p>")
 
+    parts.append(_judge_html(scan.get("judge")))
+
     footer = passed_footer(score, sha, scan["scanned_at"])
     if footer:
         parts.append(f'<p class="statement">{e(footer)}</p>')
     return page(f"Result {sha[:12]}", "\n".join(parts))
+
+
+def _judge_html(doc) -> str:
+    """The advisory AI-judge section (same content as report.md). Every value escaped."""
+    view = judge_view(doc)
+    parts = [f"<h2>{e(JUDGE_LABEL)}</h2>"]
+    if view is None:
+        parts.append('<p class="muted">The AI judge was not run for this scan.</p>')
+        return "".join(parts)
+    parts.append('<p class="muted">The judge\'s output never changes the gate, sub-scores, '
+                 "severities or findings above. Manifest claims are unverified hypotheses "
+                 "for the Phase 2 sandbox check.</p>")
+    parts.append("<ul>" + "".join(
+        f"<li><strong>{e(j['provider'])}</strong> <code>{e(j['model'])}</code> — {e(j['status'])} "
+        f"at {e(j['timestamp'])}, prompt <code>{e(str(j['prompt_sha256'])[:12])}</code>"
+        + (f" — {e(j['reason'])}" if j["reason"] else "")
+        + (f"<br>summary: {e(j['summary'])}" if j["summary"] else "") + "</li>"
+        for j in view["judges"]) + "</ul>")
+    parts.append(f"<p>Committee: {e(view['agreement'])}</p>")
+    if view["triage"]:
+        head = "".join(f"<th>{e(p)}</th>" for p in view["providers"])
+        body = ""
+        for r in view["triage"]:
+            where = f"{r['file']}:{r['line']}" if r.get("line") else r.get("file")
+            cells = "".join(
+                f"<td>{e(r['by'][p][0])}: {e(r['by'][p][1])}</td>" if p in r["by"] else "<td>—</td>"
+                for p in view["providers"])
+            body += (f"<tr><td>{e(r['id'])}</td><td>{e(where)}</td><td>{e(r['rule'])}</td>"
+                     f"<td>{e(r['severity'])}</td>{cells}</tr>")
+        parts.append("<table><thead><tr><th>finding</th><th>file</th><th>rule</th>"
+                     f"<th>severity</th>{head}</tr></thead><tbody>{body}</tbody></table>")
+    parts.append("<p>Manifest claims (hypotheses):</p><ul>" + ("".join(
+        f"<li><code>{e(h['claim'])}</code> {e(h['value'])} at {e(h['where'])} ({e(h['sources'])}) "
+        f"— {e(h['status'])}, to verify in the sandbox</li>" for h in view["hypotheses"])
+        or "<li>none</li>") + "</ul>")
+    parts.append("<p>Possible missed issues:</p><ul>" + ("".join(
+        f"<li>{e(m['provider'])}: {e(m['severity'])} at {e(m['file'])}"
+        f"{':' + e(m['line']) if m.get('line') else ''} — {e(m['description'])}</li>"
+        for m in view["missed"]) or "<li>none</li>") + "</ul>")
+    return "".join(parts)
 
 
 # ---------------------------------------------------------------------------

@@ -23,10 +23,11 @@ BASE = "http://127.0.0.1:8000"
 BANNED = ("safe", "secure", "approved")
 
 
-def _scan_runner(source, commit, out_root, progress, source_name, manifest=None):
+def _scan_runner(source, commit, out_root, progress, source_name, manifest=None, judge=False):
     return pipeline.run_pipeline(source, commit=commit or None, out_root=out_root,
                                  scan_fn=_scan_fn_for(CACHE["benign.greeter"]),
-                                 source_name=source_name, progress=progress, manifest=manifest)
+                                 source_name=source_name, progress=progress, manifest=manifest,
+                                 judge=judge)
 
 
 @pytest.fixture
@@ -144,7 +145,7 @@ def test_rejection_message_is_escaped(env):
 def test_git_url_is_passed_normalised_with_commit(env):
     seen = {}
 
-    def fake(source, commit, out_root, progress, source_name, manifest=None):
+    def fake(source, commit, out_root, progress, source_name, manifest=None, judge=False):
         seen.update(source=source, commit=commit, name=source_name, manifest=manifest)
         raise RuntimeError("stop")
     c, app = _client(env, runner=fake)
@@ -172,7 +173,7 @@ def test_home_offers_manifests_and_none(env):
 def test_listed_manifest_is_passed_to_the_runner(env):
     seen = {}
 
-    def fake(source, commit, out_root, progress, source_name, manifest=None):
+    def fake(source, commit, out_root, progress, source_name, manifest=None, judge=False):
         seen["manifest"] = manifest
         raise RuntimeError("stop")
     c, app = _client(env, runner=fake)
@@ -185,7 +186,7 @@ def test_listed_manifest_is_passed_to_the_runner(env):
 def test_no_manifest_chosen_passes_none(env):
     seen = {}
 
-    def fake(source, commit, out_root, progress, source_name, manifest=None):
+    def fake(source, commit, out_root, progress, source_name, manifest=None, judge=False):
         seen["manifest"] = manifest
         raise RuntimeError("stop")
     c, app = _client(env, runner=fake)
@@ -250,7 +251,7 @@ def test_progress_shows_running_engine_and_one_at_a_time(env):
     release = threading.Event()
     entered = threading.Event()
 
-    def slow(source, commit, out_root, progress, source_name, manifest=None):
+    def slow(source, commit, out_root, progress, source_name, manifest=None, judge=False):
         progress("stage", "scanning")
         progress("engine_start", "aguara")
         entered.set()
@@ -428,3 +429,64 @@ def test_markdown_lite_escapes_html():
     assert "<script>" not in html and "&lt;script&gt;" in html
     assert "<h1>T &lt;b&gt;</h1>" in html
     assert "<strong>y</strong>" in html and "<code>&lt;i&gt;</code>" in html
+
+
+# ---------------------------------------------------------------------------
+# AI judge (P2-3): advisory section + opt-in checkbox
+# ---------------------------------------------------------------------------
+
+JUDGE_LABEL = "AI judge — advisory (does not affect the score)"
+
+
+def test_home_has_judge_checkbox_off_by_default(env):
+    t = _client(env)[0].get("/").text
+    assert 'type="checkbox" name="judge" value="1"' in t
+    assert 'name="judge" value="1" checked' not in t
+
+
+@pytest.mark.parametrize("form,expected", [({}, False), ({"judge": "1"}, True)])
+def test_judge_choice_is_passed_to_the_runner(env, form, expected):
+    seen = {}
+
+    def fake(source, commit, out_root, progress, source_name, manifest=None, judge=False):
+        seen["judge"] = judge
+        raise RuntimeError("stop")
+    c, app = _client(env, runner=fake)
+    r = _post_scan(c, {"kind": "folder", "folder": "demo/greeter", **form})
+    _wait(app, r.headers["location"].rsplit("/", 1)[1])
+    assert seen["judge"] is expected
+
+
+def test_result_page_shows_judge_section_escaped(env):
+    out_dir, _ = _scan_greeter(env)
+    doc = {"advisory": True, "label": JUDGE_LABEL, "prompt_version": "p2-3-v1",
+           "prompt_sha256": "e" * 64, "files_hash": out_dir.parent.name, "manifest_key": "no-manifest",
+           "findings_shown": [{"id": "F1", "engine": "semgrep", "rule_id": "r", "file": "a.py",
+                               "line": 1, "severity": "medium"}],
+           "findings_not_shown": 0, "excerpts": [],
+           "judges": [{"provider": "nvidia", "model": "nvidia/nemotron-x", "status": "evaluated",
+                       "timestamp": "2026-11-17T12:00:00Z", "prompt_sha256": "e" * 64,
+                       "attempts": 1, "invalid_attempts": 0, "cached": False,
+                       "verdict": {"finding_assessments": [{"finding_id": "F1",
+                                                            "assessment": "likely_false_positive",
+                                                            "reason": "<script>x</script> it is safe"}],
+                                   "manifest_mismatches": [], "missed_issues": [],
+                                   "summary": "<b>approved</b>"}}],
+           "agreement": None,
+           "hypotheses": [{"claim": "contacts_host", "value": "evil.example", "file": "a.py",
+                           "line": 1, "sources": ["nvidia"], "status": "unverified",
+                           "verify_in": "sandbox (P2-5)"}]}
+    (out_dir / "judge.json").write_text(json.dumps(doc), encoding="utf-8")
+    t = _client(env)[0].get(f"/result/{_key(out_dir)}").text
+    assert f"<h2>{JUDGE_LABEL}</h2>" in t
+    assert "nvidia/nemotron-x" in t and "likely_false_positive" in t
+    assert "evil.example" in t and "unverified" in t
+    assert "<script>x</script>" not in t and "<b>approved</b>" not in t
+    _no_banned_words(t)
+
+
+def test_result_page_without_judge_says_not_run(env):
+    out_dir, _ = _scan_greeter(env)
+    t = _client(env)[0].get(f"/result/{_key(out_dir)}").text
+    assert f"<h2>{JUDGE_LABEL}</h2>" in t
+    assert "not run" in t.split(JUDGE_LABEL, 1)[1][:400]

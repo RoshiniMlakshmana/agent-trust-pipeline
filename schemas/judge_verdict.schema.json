@@ -23,17 +23,22 @@
       }
     },
     "manifest_mismatches": {
-      "description": "Behaviour the code appears to have that the seller manifest does not declare (or declares but the code does not need).",
+      "description": "Concrete, checkable claims about behaviour the code appears to have that the seller manifest does not declare. Each is a HYPOTHESIS for the sandbox (P2-5) to verify, e.g. {claim: contacts_host, value: api.example.com}.",
       "type": "array",
       "maxItems": 200,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "detail"],
+        "required": ["claim", "value", "evidence"],
         "properties": {
-          "kind": { "enum": ["network_host", "file", "env_var", "command", "tool", "secret", "other"] },
-          "detail": { "type": "string", "minLength": 1, "maxLength": 400 },
-          "file": { "type": "string", "minLength": 1, "maxLength": 512 }
+          "claim": { "enum": ["contacts_host", "reads_path", "writes_path", "reads_env_var",
+                              "spawns_command", "exposes_tool", "needs_secret"] },
+          "value": { "description": "The host, path, variable, command, tool or secret name.",
+                     "type": "string", "minLength": 1, "maxLength": 300 },
+          "file": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "line": { "type": ["integer", "null"], "minimum": 1 },
+          "evidence": { "description": "One line: what in the code supports the claim.",
+                        "type": "string", "minLength": 1, "maxLength": 300 }
         }
       }
     },
