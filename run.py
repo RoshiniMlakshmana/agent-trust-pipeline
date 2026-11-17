@@ -4,7 +4,7 @@
     python run.py <folder-or-git-url> [--commit SHA] [--manifest FILE] [--out DIR] [--image IMG]
 
 Runs intake, every scanner adapter and scoring, then writes
-out/<overall-sha256>/: intake.json, findings.json, score.json, sbom.syft.json, report.md,
+out/<overall-sha256>/<manifest-sha256 or no-manifest>/: intake.json, findings.json, score.json, sbom.syft.json, report.md,
 meta.json (versions, scan date, file roles -- for the web UI).
 """
 from __future__ import annotations
@@ -34,6 +34,17 @@ _REPO = Path(__file__).resolve().parent
 _ENGINES = ("gitleaks", "semgrep", "bandit", "skillspector", "aguara",
             "cisco-skill-scanner", "osv-scanner", "syft", "grype")
 _INSTRUCTION_OR_MANIFEST = ("skill.md", "readme", "pyproject.toml", "package.json", "dockerfile")
+
+
+NO_MANIFEST_KEY = "no-manifest"
+
+
+def manifest_key(intake: dict) -> str:
+    """Second part of the result key out/<files-hash>/<manifest-key>/: the seller
+    manifest's sha256, or "no-manifest". A different manifest is a different result and
+    never overwrites another; the scanner cache stays keyed by the files only."""
+    sm = intake.get("seller_manifest") or {}
+    return sm["sha256"] if sm.get("provided") is True else NO_MANIFEST_KEY
 
 
 def _run_parallel(callables, max_workers=3):
@@ -244,7 +255,7 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
         versions=versions, roles=roles, rubric=rubric, scanned_at=scanned_at,
         source_name=source_name, semgrep_ruleset=semgrep_ruleset, grype_db=grype_db)
 
-    out_dir = Path(out_root) / intake["overall_sha256"]
+    out_dir = Path(out_root) / intake["overall_sha256"] / manifest_key(intake)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "intake.json").write_text(json.dumps(intake, indent=2) + "\n", encoding="utf-8")
     (out_dir / "findings.json").write_text(json.dumps(findings, indent=2) + "\n", encoding="utf-8")

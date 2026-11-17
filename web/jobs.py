@@ -1,6 +1,6 @@
 """Background scan jobs for the web UI: a queue served by ONE worker thread, so at most
 one scan runs at a time. Job state lives in memory (it is a local, single-user tool);
-finished scans are durable in out/<hash>/ and listed by the History page.
+finished scans are durable in out/<files-hash>/<manifest-key>/ and listed by the History page.
 """
 from __future__ import annotations
 
@@ -35,10 +35,18 @@ class Job:
     submitted: float = field(default_factory=time.time)
     started: float | None = None
     finished: float | None = None
-    result_hash: str | None = None
+    result_hash: str | None = None    # files hash (out/<files-hash>/...)
+    result_manifest: str | None = None  # manifest sha256 or "no-manifest"
     gate: str | None = None
     grade: str | None = None
     error: str | None = None
+
+    @property
+    def result_key(self) -> str | None:
+        """'<files-hash>/<manifest-key>' -- the /result/ URL path -- once done."""
+        if self.result_hash is None or self.result_manifest is None:
+            return None
+        return f"{self.result_hash}/{self.result_manifest}"
 
     def elapsed(self) -> float:
         if self.started is None:
@@ -110,7 +118,8 @@ class ScanJobs:
                                       self._progress(job), job.label, manifest=job.manifest)
                 out_dir, score = result[0], result[1]
                 with self._lock:
-                    job.result_hash = out_dir.name
+                    job.result_hash = out_dir.parent.name
+                    job.result_manifest = out_dir.name
                     job.gate = score.get("gate")
                     job.grade = score.get("composite_grade")
                     job.status = "done"

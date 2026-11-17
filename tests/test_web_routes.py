@@ -208,7 +208,7 @@ def test_result_page_shows_manifest_and_disclosure_reason(env):
     j = _post_scan(c, {"kind": "folder", "folder": "demo/greeter", "manifest": "benign/greeter.json"})
     job = _wait(app, j.headers["location"].rsplit("/", 1)[1])
     assert job.status == "done", job.error
-    t = c.get(f"/result/{job.result_hash}").text
+    t = c.get(f"/result/{job.result_key}").text
     assert "Seller manifest" in t and "greeter 1.0.0 (skill)" in t
     assert "disclosure" in t and "behaviour" in t
     _no_banned_words(t)
@@ -216,7 +216,7 @@ def test_result_page_shows_manifest_and_disclosure_reason(env):
 
 def test_result_page_without_manifest_says_no_manifest(env):
     out_dir, _ = _scan_greeter(env)
-    t = _client(env)[0].get(f"/result/{out_dir.name}").text
+    t = _client(env)[0].get(f"/result/{_key(out_dir)}").text
     assert "no manifest" in t
 
 
@@ -226,9 +226,9 @@ def test_folder_scan_runs_and_links_to_result(env):
     assert r.status_code == 303
     job_id = r.headers["location"].rsplit("/", 1)[1]
     j = _wait(app, job_id)
-    assert j.status == "done" and re.fullmatch(r"[0-9a-f]{64}", j.result_hash)
+    assert j.status == "done" and re.fullmatch(r"[0-9a-f]{64}/no-manifest", j.result_key)
     page = c.get(f"/scans/{job_id}").text
-    assert f'href="/result/{j.result_hash}"' in page
+    assert f'href="/result/{j.result_key}"' in page
     assert "Passed" in page
 
 
@@ -283,6 +283,11 @@ def test_unknown_job_is_404(env):
 # result page
 # ---------------------------------------------------------------------------
 
+def _key(out_dir):
+    """Result URL key: <files-hash>/<manifest-hash | no-manifest>."""
+    return f"{out_dir.parent.name}/{out_dir.name}"
+
+
 def _scan_greeter(env):
     out_dir, score, _ = _scan_runner(str(env["targets"] / "demo" / "greeter"), None,
                                      str(env["out"]), None, "greeter")
@@ -291,9 +296,10 @@ def _scan_greeter(env):
 
 def test_result_page_content(env):
     out_dir, score = _scan_greeter(env)
-    h = out_dir.name
+    h = out_dir.parent.name
+    assert out_dir.name == "no-manifest"
     c, _ = _client(env)
-    r = c.get(f"/result/{h}")
+    r = c.get(f"/result/{_key(out_dir)}")
     assert r.status_code == 200
     t = r.text
     assert '<p class="gate gate-passed">Passed</p>' in t
@@ -314,8 +320,8 @@ def test_result_page_content(env):
 
 def _write_fake_scan(env, gate, findings, triggers=(), rules=()):
     h = ("b" if gate == "Blocked" else "c") * 64
-    d = env["out"] / h
-    d.mkdir()
+    d = env["out"] / h / "no-manifest"
+    d.mkdir(parents=True)
     intake = {"overall_sha256": h, "source": {"kind": "local", "location": "x", "commit": None},
               "files": [{"path": "main.py", "sha256": "d" * 64, "size_bytes": 1}], "rejected_files": []}
     score = {"gate": gate, "composite_grade": None, "rubric_version": "v1.6",
@@ -327,7 +333,7 @@ def _write_fake_scan(env, gate, findings, triggers=(), rules=()):
     (d / "intake.json").write_text(json.dumps(intake), encoding="utf-8")
     (d / "score.json").write_text(json.dumps(score), encoding="utf-8")
     (d / "findings.json").write_text(json.dumps(findings), encoding="utf-8")
-    return h
+    return f"{h}/no-manifest"
 
 
 def test_result_page_escapes_scanner_output(env):
@@ -356,8 +362,11 @@ def test_result_page_notrated_shows_reason(env):
     _no_banned_words(t)
 
 
-@pytest.mark.parametrize("bad", ["nope", "../../etc/passwd", "A" * 64, "a" * 63])
+@pytest.mark.parametrize("bad", ["nope", "../../etc/passwd", "A" * 64, "a" * 63, "a" * 64,
+                                 "a" * 64 + "/no-manifest", "c" * 64 + "/..", "c" * 64 + "/nope",
+                                 "c" * 64 + "/" + "A" * 64, "nope/no-manifest"])
 def test_result_bad_or_unknown_hash_is_404(env, bad):
+    _write_fake_scan(env, "NotRated", [], rules=["incomplete_scan"], triggers=["x"])
     c, _ = _client(env)
     assert c.get(f"/result/{bad}").status_code == 404
 
@@ -372,9 +381,30 @@ def test_history_lists_scans(env):
     (env["out"] / ".work").mkdir()                        # not a scan
     c, _ = _client(env)
     t = c.get("/history").text
-    assert f'href="/result/{out_dir.name}"' in t and f'href="/result/{h2}"' in t
+    assert f'href="/result/{_key(out_dir)}"' in t and f'href="/result/{h2}"' in t
+    assert "<th>files hash</th>" in t and "<th>manifest hash</th>" in t
+    assert out_dir.parent.name[:12] in t and "no-manifest" in t
     assert "greeter" in t and "Passed" in t and "Blocked" in t
     assert ">A<" in t or ">B<" in t or ">C<" in t or ">D<" in t or ">F<" in t   # grade column
+    _no_banned_words(t)
+
+
+def test_history_shows_both_hashes_for_two_manifests(env):
+    c, app = _client(env)
+    keys = []
+    for m in ("", "benign/greeter.json"):
+        j = _post_scan(c, {"kind": "folder", "folder": "demo/greeter", "manifest": m})
+        job = _wait(app, j.headers["location"].rsplit("/", 1)[1])
+        assert job.status == "done", job.error
+        keys.append(job.result_key)
+    files0, man0 = keys[0].split("/")
+    files1, man1 = keys[1].split("/")
+    assert files0 == files1 and man0 == "no-manifest" and re.fullmatch(r"[0-9a-f]{64}", man1)
+    t = c.get("/history").text
+    assert f'href="/result/{keys[0]}"' in t and f'href="/result/{keys[1]}"' in t
+    assert man1[:12] in t
+    assert c.get(f"/result/{keys[0]}").status_code == 200
+    assert c.get(f"/result/{keys[1]}").status_code == 200
     _no_banned_words(t)
 
 

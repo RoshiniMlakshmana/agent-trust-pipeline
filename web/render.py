@@ -113,7 +113,7 @@ def progress(job) -> str:
         grade = job.grade or "no grade"
         extra = (f'<p class="gate {_GATE_CLASS.get(job.gate, "")}">{e(job.gate)}</p>'
                  f"<p>Grade: {e(grade)}</p>"
-                 f'<p><a class="button" href="/result/{e(job.result_hash)}">Open the result</a></p>')
+                 f'<p><a class="button" href="/result/{e(job.result_key)}">Open the result</a></p>')
     elif job.status == "error":
         extra = (f'<p class="error" role="alert">The scan did not complete: {e(job.error)}</p>'
                  '<p class="muted">Nothing was rated. Fix the cause and scan again.</p>')
@@ -246,14 +246,20 @@ def result(scan: dict, rubric: dict) -> str:
 def history(scans) -> str:
     if not scans:
         return page("History", "<h1>History</h1><p>No scans yet.</p>")
+    def short(key):
+        return key if key == "no-manifest" else key[:12]
+
     rows = "".join(
-        f"<tr><td><a href=\"/result/{e(s['sha'])}\">{e(s['target'])}</a></td>"
+        f"<tr><td><a href=\"/result/{e(s['key'])}\">{e(s['target'])}</a></td>"
         f"<td>{e(s['date'])}</td>"
         f"<td><span class=\"pill {_GATE_CLASS.get(s['gate'], '')}\">{e(s['gate'])}</span></td>"
-        f"<td>{e(s['grade'] or '—')}</td><td><code>{e(s['sha'][:12])}</code></td></tr>"
+        f"<td>{e(s['grade'] or '—')}</td>"
+        f"<td><code title=\"{e(s['sha'])}\">{e(s['sha'][:12])}</code></td>"
+        f"<td><code title=\"{e(s['manifest_key'])}\">{e(short(s['manifest_key']))}</code></td></tr>"
         for s in scans)
     body = ("<h1>History</h1><table><thead><tr><th>target</th><th>scanned</th><th>gate</th>"
-            f"<th>grade</th><th>hash</th></tr></thead><tbody>{rows}</tbody></table>")
+            "<th>grade</th><th>files hash</th><th>manifest hash</th></tr></thead>"
+            f"<tbody>{rows}</tbody></table>")
     return page("History", body)
 
 

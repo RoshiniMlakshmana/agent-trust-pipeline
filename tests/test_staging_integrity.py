@@ -149,7 +149,7 @@ def test_pipeline_passes_intake_hashes_to_staging(monkeypatch, tmp_path):
         raise ToolTimeout("stop here")
     monkeypatch.setattr(pipeline, "stage_target_volume", capture)
     pipeline.run_pipeline(str(GREETER), out_root=str(tmp_path / "out"), scanned_at="x")
-    intake_doc = json.loads(next((tmp_path / "out").glob("*/intake.json")).read_text(encoding="utf-8"))
+    intake_doc = json.loads(next((tmp_path / "out").glob("*/no-manifest/intake.json")).read_text(encoding="utf-8"))
     assert seen["expected"] == {e["path"]: e["sha256"]
                                 for e in intake_doc["files"] + intake_doc["rejected_files"]}
 

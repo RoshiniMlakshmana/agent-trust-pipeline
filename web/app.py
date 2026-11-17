@@ -2,7 +2,8 @@
 
     create_app(repo_root=..., targets_root=..., out_root=..., runner=...)
 
-Pages: / (scan form), POST /scan, /scans/<job> (progress), /result/<sha256>, /history,
+Pages: / (scan form), POST /scan, /scans/<job> (progress),
+/result/<files-sha256>/<manifest-sha256 or no-manifest>, /history,
 /evidence, /static/style.css. Scans run in a background queue, one at a time, through the
 existing run.run_pipeline -- scanners and scoring are untouched, and submitted code is
 only read (CLAUDE.md rule 1).
@@ -138,9 +139,9 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
             return html(render.message("Not found", "No such scan job."), 404)
         return html(render.progress(job))
 
-    @app.get("/result/{sha}", response_class=HTMLResponse)
-    def result(sha: str):
-        scan = load_scan(out_root, sha)
+    @app.get("/result/{sha}/{mkey}", response_class=HTMLResponse)
+    def result(sha: str, mkey: str):
+        scan = load_scan(out_root, sha, mkey)
         if scan is None:
             return html(render.message("Not found", "No finished scan with that hash."), 404)
         return html(render.result(scan, rubric()))

@@ -15,7 +15,7 @@ for the Phase 1 task list.
 
 ## What it does
 
-`python run.py <folder-or-git-url>` writes `out/<sha256>/`:
+`python run.py <folder-or-git-url>` writes `out/<sha256>/<manifest-sha256 or no-manifest>/` (a different seller manifest for the same files is a separate result; the scanner cache is keyed by the files only):
 
 1. **Intake** — copies a local folder or clones a git URL at a commit (no hooks, no
    submodules), records the SHA-256 of every file and one overall hash, rejects file types
@@ -207,5 +207,5 @@ fixtures/benign/
 fixtures/malicious/ generated at test time, never read directly
 targets/            cloned test projects (git-ignored; TARGETS.md records the pinned commits)
 tests/golden/       real scanner outputs used by adapter tests
-run.py              CLI: python run.py <path-or-git-url> -> out/<sha256>/
+run.py              CLI: python run.py <path-or-git-url> -> out/<sha256>/<manifest-key>/
 ```

@@ -22,6 +22,8 @@ _URL_RE = re.compile(
     re.IGNORECASE)
 _COMMIT_RE = re.compile(r"[0-9a-f]{7,40}")
 HASH_RE = re.compile(r"[0-9a-f]{64}")
+# Second part of a result key: the seller manifest's sha256, or "no-manifest".
+MANIFEST_KEY_RE = re.compile(r"[0-9a-f]{64}|no-manifest")
 
 # A folder under targets/ is offered for scanning if it directly holds one of these.
 _MARKERS = ("skill.md", "package.json", "pyproject.toml", "readme.md", "requirements.txt")

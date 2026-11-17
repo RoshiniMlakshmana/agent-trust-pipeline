@@ -1,7 +1,8 @@
-"""Read finished scans from out/<overall-sha256>/ for the result and history pages.
+"""Read finished scans from out/<overall-sha256>/<manifest-key>/ for the result and history pages.
 
-Only directories named by a 64-hex hash are considered, so a URL can never name a path
-outside out/. meta.json (written by run.py) supplies tool versions, scan date, source name
+Results live in out/<files-hash>/<manifest-key>/, where manifest-key is the seller
+manifest's sha256 or "no-manifest". Only a 64-hex files hash and a 64-hex or
+"no-manifest" manifest key are considered, so a URL can never name a path outside out/. meta.json (written by run.py) supplies tool versions, scan date, source name
 and file roles; scans written before it existed are shown with "unknown" for those.
 """
 from __future__ import annotations
@@ -10,7 +11,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .validate import HASH_RE
+from .validate import HASH_RE, MANIFEST_KEY_RE
 
 
 def _read_json(path: Path, default=None):
@@ -20,11 +21,13 @@ def _read_json(path: Path, default=None):
         return default
 
 
-def load_scan(out_root, sha: str):
-    """The scan's documents, or None if `sha` is not a finished scan in out_root."""
+def load_scan(out_root, sha: str, mkey: str):
+    """The scan's documents, or None if (sha, mkey) is not a finished scan in out_root."""
     if not isinstance(sha, str) or not HASH_RE.fullmatch(sha):
         return None
-    d = Path(out_root) / sha
+    if not isinstance(mkey, str) or not MANIFEST_KEY_RE.fullmatch(mkey):
+        return None
+    d = Path(out_root) / sha / mkey
     score = _read_json(d / "score.json")
     intake = _read_json(d / "intake.json")
     if not isinstance(score, dict) or not isinstance(intake, dict):
@@ -37,6 +40,8 @@ def load_scan(out_root, sha: str):
                  if isinstance(r, dict) and "path" in r}
     return {
         "sha": sha,
+        "manifest_key": mkey,
+        "key": f"{sha}/{mkey}",
         "score": score,
         "intake": intake,
         "findings": findings if isinstance(findings, list) else [],
@@ -64,24 +69,28 @@ def _mtime(path: Path) -> str:
 
 
 def list_scans(out_root) -> list:
-    """Past scans, newest first: [{sha, target, date, gate, grade}]."""
+    """Past scans, newest first: [{sha, manifest_key, key, target, date, gate, grade}]."""
     root = Path(out_root)
     if not root.is_dir():
         return []
     rows = []
-    for d in root.iterdir():
-        if not d.is_dir() or not HASH_RE.fullmatch(d.name):
+    for fd in root.iterdir():
+        if not fd.is_dir() or not HASH_RE.fullmatch(fd.name):
             continue
-        scan = load_scan(root, d.name)
-        if scan is None:
-            continue
-        try:
-            when = (d / "score.json").stat().st_mtime
-        except OSError:
-            when = 0
-        rows.append({"sha": d.name, "target": scan["source_name"], "date": scan["scanned_at"],
-                     "gate": scan["score"].get("gate"),
-                     "grade": scan["score"].get("composite_grade"), "_when": when})
+        for d in fd.iterdir():
+            if not d.is_dir() or not MANIFEST_KEY_RE.fullmatch(d.name):
+                continue
+            scan = load_scan(root, fd.name, d.name)
+            if scan is None:
+                continue
+            try:
+                when = (d / "score.json").stat().st_mtime
+            except OSError:
+                when = 0
+            rows.append({"sha": fd.name, "manifest_key": d.name, "key": scan["key"],
+                         "target": scan["source_name"], "date": scan["scanned_at"],
+                         "gate": scan["score"].get("gate"),
+                         "grade": scan["score"].get("composite_grade"), "_when": when})
     rows.sort(key=lambda r: r["_when"], reverse=True)
     for r in rows:
         r.pop("_when")

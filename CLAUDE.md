@@ -126,10 +126,10 @@ agent-trust-pipeline/
   targets/            # cloned test agents (pinned commit)
   tests/
     golden/           # real scanner outputs used by adapter tests
-  run.py              # CLI: python run.py <path-or-git-url> -> out/<hash>/
+  run.py              # CLI: python run.py <path-or-git-url> [--manifest F] -> out/<hash>/<manifest-key>/
 ```
 
-## Outputs of one run (in `out/<sha256>/`)
+## Outputs of one run (in `out/<files-sha256>/<manifest-sha256 or no-manifest>/`)
 
 - `intake.json` — per-file hashes, overall hash, rejected file types, source commit
 - `findings.json` — normalised rows: engine, engine_version, rule_id, file, line,
