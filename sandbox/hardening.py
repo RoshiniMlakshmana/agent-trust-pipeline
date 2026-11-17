@@ -29,10 +29,15 @@ def _mount_args(mounts):
 def sandbox_run_args(*, name, image, network, dns_ip, proxy_url, command,
                      user=config.SANDBOX_USER, memory=config.SANDBOX_MEMORY,
                      cpus=config.SANDBOX_CPUS, pids=config.SANDBOX_PIDS, tmpfs=config.TMPFS,
-                     labels=None, extra_env=None, entrypoint=None) -> list:
+                     labels=None, extra_env=None, entrypoint=None, resolv_conf=None) -> list:
     """Args after `docker run` for the hardened, gVisor-isolated sandbox container, with
     egress only via the proxy. entrypoint overrides the image's ENTRYPOINT (B1 reuses the
-    proxy image as a client)."""
+    proxy image as a client).
+
+    resolv_conf: a host file bind-mounted read-only at /etc/resolv.conf so the sandbox
+    sends DNS straight to the logger. On a user-defined network Docker otherwise keeps
+    127.0.0.11 as the nameserver and only forwards --dns to it, and 127.0.0.11 does not
+    work under gVisor, so the logger would never see a query."""
     env = {"HTTP_PROXY": proxy_url, "HTTPS_PROXY": proxy_url,
            "http_proxy": proxy_url, "https_proxy": proxy_url,
            "NO_PROXY": "", "no_proxy": "", "ATP_SANDBOX": "1"}
@@ -47,6 +52,8 @@ def sandbox_run_args(*, name, image, network, dns_ip, proxy_url, command,
             "--user", user,
             "--memory", memory, "--cpus", cpus, "--pids-limit", str(pids),
             "--label", f"{config.LABEL}={name}"]
+    if resolv_conf is not None:
+        args += ["--volume", f"{resolv_conf}:/etc/resolv.conf:ro"]
     args += _label_args(labels)
     if entrypoint is not None:
         args += ["--entrypoint", entrypoint]

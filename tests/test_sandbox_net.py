@@ -259,6 +259,10 @@ def test_run_sandbox_is_runsc_internal_only_dns_to_logger(net):
     assert run[run.index("--runtime") + 1] == "runsc"
     assert run[run.index("--network") + 1] == n.internal_net
     assert run[run.index("--dns") + 1] == "172.30.0.5"       # DNS -> logger
+    # a resolv.conf is bind-mounted pointing straight at the logger (bypass 127.0.0.11)
+    resolv = n.workdir / "resolv-probe.conf"
+    assert f"{resolv}:/etc/resolv.conf:ro" in run
+    assert resolv.read_text() == "nameserver 172.30.0.5\noptions ndots:0\n"
     assert "HTTP_PROXY=http://172.30.0.2:3128" in run         # egress -> proxy
     assert res["removed"] is True
 

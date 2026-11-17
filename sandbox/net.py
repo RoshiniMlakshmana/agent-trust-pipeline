@@ -69,11 +69,14 @@ class SandboxNet:
         """Run one hardened, gVisor-isolated container on the internal network, egress only
         via the proxy. Waits up to `timeout` (hard), captures logs, then force-removes it."""
         name = f"atp-sbx-run-{self.run_id}-{label}"
+        # Point the sandbox straight at the DNS logger (bypass the gVisor-broken 127.0.0.11).
+        resolv = self.workdir / f"resolv-{label}.conf"
+        resolv.write_text(f"nameserver {self.dns_ip}\noptions ndots:0\n", encoding="utf-8")
         args = hardening.sandbox_run_args(
             name=name, image=image or config.SANDBOX_TEST_IMAGE, network=self.internal_net,
             dns_ip=self.dns_ip, proxy_url=f"http://{self.proxy_ip}:{config.PROXY_PORT}",
             command=command, labels={config.LABEL: self.run_id}, extra_env=extra_env,
-            entrypoint=entrypoint)
+            entrypoint=entrypoint, resolv_conf=str(resolv))
         self._containers.append(name)
         try:
             self.docker.run_detached(args)

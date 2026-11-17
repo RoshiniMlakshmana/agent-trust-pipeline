@@ -136,8 +136,7 @@ def main() -> int:
         checks.append(("DNS attempts are logged and default-deny",
                        any(r.get("qname") for r in dns)
                        and any(r.get("decision") == "block" for r in dns),
-                       f"dns={[(r.get('qname'), r.get('decision')) for r in dns][:4]}",
-                       "DNS logger records nothing live — under investigation"))
+                       f"dns={[(r.get('qname'), r.get('decision')) for r in dns][:4]}", None))
     finally:
         net.down()
 
