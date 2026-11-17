@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-trust-pipeline.invalid/schemas/judge_verdict.schema.json",
+  "title": "Judge verdict",
+  "description": "What the AI judge (Nemotron, or optionally a local Ollama model) returns. It is ADVISORY: it can assess findings, list manifest mismatches and suggest missed issues, but has no field for a gate, a pass, a score or a lowered severity. Suggested issues are capped at severity 'high' (never critical).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["finding_assessments", "manifest_mismatches", "missed_issues", "summary"],
+  "properties": {
+    "finding_assessments": {
+      "description": "One entry per Phase 1 finding the judge was shown, by its id.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["finding_id", "assessment", "reason"],
+        "properties": {
+          "finding_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "assessment": { "enum": ["likely_true_issue", "likely_false_positive", "unsure"] },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 400 }
+        }
+      }
+    },
+    "manifest_mismatches": {
+      "description": "Behaviour the code appears to have that the seller manifest does not declare (or declares but the code does not need).",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "detail"],
+        "properties": {
+          "kind": { "enum": ["network_host", "file", "env_var", "command", "tool", "secret", "other"] },
+          "detail": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "file": { "type": "string", "minLength": 1, "maxLength": 512 }
+        }
+      }
+    },
+    "missed_issues": {
+      "description": "Suspicious things the scanners did not report. Severity is capped at high.",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "line", "severity", "description"],
+        "properties": {
+          "file": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "line": { "type": ["integer", "null"], "minimum": 1 },
+          "severity": { "enum": ["info", "low", "medium", "high"] },
+          "description": { "type": "string", "minLength": 1, "maxLength": 600 }
+        }
+      }
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1200
+    }
+  }
+}

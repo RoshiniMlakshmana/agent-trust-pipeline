@@ -1,0 +1,30 @@
+{
+  "provider": "nvidia",
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "prompt_version": "p2-2-v1",
+  "prompt_sha256": "43f00c660becb4da6276dce27a4630020bf5ed6828f9968a49c9eb5e176e4281",
+  "cache_key": "7b840a8a16318d8bd241163a2fa85874680a9f170ec9dc20a1a6143d822066c8",
+  "timestamp": "2026-11-17T19:14:52Z",
+  "attempts": 2,
+  "cached": false,
+  "status": "evaluated",
+  "verdict": {
+    "finding_assessments": [],
+    "manifest_mismatches": [
+      {
+        "kind": "file",
+        "detail": "The manifest declares 'reads' and 'writes' as empty arrays, but the script 'scripts/greet.py' reads from sys.argv and writes to stdout. These file operations are undeclared.",
+        "file": "scripts/greet.py"
+      }
+    ],
+    "missed_issues": [
+      {
+        "file": "scripts/greet.py",
+        "line": 1,
+        "severity": "low",
+        "description": "The script uses sys.argv[1] without validating the input length or content. An empty or missing argument triggers a default 'world', but a crafted argument could potentially be used for unexpected behavior if the function is extended."
+      }
+    ],
+    "summary": "The manifest underreports the script's I/O activity; the script itself is benign but the undeclared file reads/writes should be noted."
+  }
+}

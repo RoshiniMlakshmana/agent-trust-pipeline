@@ -1,0 +1,29 @@
+# Judge configuration (P2-2). No secrets here: the NVIDIA key is read ONLY from the
+# NVIDIA_API_KEY environment variable at request time (CLAUDE.md Phase 2 rule 7).
+# Why this model: judge/MODEL_CHOICE.md.
+
+nvidia:
+  base_url: https://integrate.api.nvidia.com/v1
+  model: nvidia/nemotron-3.5-lightning-30b-a3b
+  temperature: 0.1          # API requires > 0; low for repeatable verdicts
+  top_p: 0.95
+  seed: 42
+  max_tokens: 4096          # API limit is 32768; a verdict is small
+  enable_thinking: false    # chat_template_kwargs.enable_thinking: plain JSON answer
+  timeout_s: 120
+  requests_per_minute: 20   # free tier is ~40/min; stay at half
+  max_retries: 4            # for 429 / 5xx / network errors (NOT for invalid JSON)
+  backoff_base_s: 2         # 2, 4, 8, 16 s when no Retry-After header
+  backoff_max_s: 60
+
+# Optional second judge: local Ollama. Off by default. Local only (127.0.0.1).
+ollama:
+  enabled: false
+  base_url: http://127.0.0.1:11434
+  model: llama3.1:8b
+  temperature: 0
+  timeout_s: 300
+  requests_per_minute: 30
+  max_retries: 2
+  backoff_base_s: 2
+  backoff_max_s: 30
