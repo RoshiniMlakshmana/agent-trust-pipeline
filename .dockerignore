@@ -1,5 +1,9 @@
-# Build context needs only docker/ and scripts/. Never send targets or fixtures.
+# Build context needs docker/, scripts/ and the sandbox package (proxy image sources).
+# Never send targets or fixtures.
 *
 !docker/
 !scripts/
+!sandbox/
+sandbox/__pycache__/
+sandbox/proxy/__pycache__/
 docker/locks/Dockerfile.lockgen

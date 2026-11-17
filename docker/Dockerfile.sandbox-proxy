@@ -1,0 +1,23 @@
+# Sandbox proxy image (P2-4 B1): Squid forward proxy + the DNS logger script.
+# Build context is the repo root:
+#   docker --host unix:///run/docker-native.sock build -f docker/Dockerfile.sandbox-proxy \
+#          -t atp-sandbox-proxy:latest .
+# The proxy and the DNS logger both run from this image (as separate runc containers). It
+# ships python3, so in B1 it also doubles as the benign upstream and sandbox client in the
+# isolation check. squid.conf and allowed_hosts are generated per run and bind-mounted.
+FROM debian:12-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends squid python3 ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /opt/atp /var/log/atp && chmod 0777 /var/log/atp
+
+# The DNS logger imports sandbox.allowlist when available; ship both so either works.
+COPY sandbox/__init__.py /opt/atp/sandbox/__init__.py
+COPY sandbox/allowlist.py /opt/atp/sandbox/allowlist.py
+COPY sandbox/proxy/dns_logger.py /opt/atp/dns_logger.py
+COPY sandbox/proxy/entrypoint.sh /opt/atp/entrypoint.sh
+RUN chmod +x /opt/atp/entrypoint.sh
+ENV PYTHONPATH=/opt/atp
+
+ENTRYPOINT ["/opt/atp/entrypoint.sh"]
