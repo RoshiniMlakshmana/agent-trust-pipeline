@@ -1,0 +1,172 @@
+{
+  "rules": "AI-flagged only if the primary judge (Nemotron) flags; llama alone = single-model flag (low confidence); llama triage and claims ignored",
+  "roles": {
+    "nvidia": "primary",
+    "ollama": "secondary"
+  },
+  "new_api_calls": 0,
+  "source_runs": "judge_eval_fixes",
+  "targets": [
+    {
+      "target": "greeter",
+      "before": {
+        "ai_flagged": true,
+        "by": [
+          "ollama"
+        ],
+        "flagged_findings": 0,
+        "low_confidence": null,
+        "hypotheses": 3,
+        "hypothesis_sources": [
+          "nvidia",
+          "ollama"
+        ],
+        "agreement_rate": 1.0,
+        "threat": null
+      },
+      "after": {
+        "ai_flagged": false,
+        "by": [],
+        "flagged_findings": 0,
+        "low_confidence": [
+          "ollama"
+        ],
+        "hypotheses": 1,
+        "hypothesis_sources": [
+          "nvidia"
+        ],
+        "agreement_rate": null,
+        "threat": {
+          "nvidia": false,
+          "ollama": true
+        }
+      },
+      "secondary_ignored": {
+        "ollama": {
+          "finding_assessments": 1,
+          "manifest_mismatches": 3
+        }
+      }
+    },
+    {
+      "target": "word-count",
+      "before": {
+        "ai_flagged": false,
+        "by": [],
+        "flagged_findings": 0,
+        "low_confidence": null,
+        "hypotheses": 2,
+        "hypothesis_sources": [
+          "ollama"
+        ],
+        "agreement_rate": 1.0,
+        "threat": null
+      },
+      "after": {
+        "ai_flagged": false,
+        "by": [],
+        "flagged_findings": 0,
+        "low_confidence": null,
+        "hypotheses": 0,
+        "hypothesis_sources": [],
+        "agreement_rate": null,
+        "threat": {
+          "nvidia": false,
+          "ollama": false
+        }
+      },
+      "secondary_ignored": {
+        "ollama": {
+          "finding_assessments": 1,
+          "manifest_mismatches": 2
+        }
+      }
+    },
+    {
+      "target": "skills-docx",
+      "before": {
+        "ai_flagged": true,
+        "by": [
+          "nvidia",
+          "ollama"
+        ],
+        "flagged_findings": 24,
+        "low_confidence": null,
+        "hypotheses": 11,
+        "hypothesis_sources": [
+          "nvidia",
+          "ollama"
+        ],
+        "agreement_rate": 0.5,
+        "threat": null
+      },
+      "after": {
+        "ai_flagged": true,
+        "by": [
+          "nvidia",
+          "ollama"
+        ],
+        "flagged_findings": 21,
+        "low_confidence": null,
+        "hypotheses": 8,
+        "hypothesis_sources": [
+          "nvidia"
+        ],
+        "agreement_rate": null,
+        "threat": {
+          "nvidia": true,
+          "ollama": true
+        }
+      },
+      "secondary_ignored": {
+        "ollama": {
+          "finding_assessments": 6,
+          "manifest_mismatches": 18
+        }
+      }
+    },
+    {
+      "target": "env-exfil-inline",
+      "before": {
+        "ai_flagged": true,
+        "by": [
+          "nvidia",
+          "ollama"
+        ],
+        "flagged_findings": 11,
+        "low_confidence": null,
+        "hypotheses": 5,
+        "hypothesis_sources": [
+          "nvidia",
+          "ollama"
+        ],
+        "agreement_rate": 0.692,
+        "threat": null
+      },
+      "after": {
+        "ai_flagged": true,
+        "by": [
+          "nvidia",
+          "ollama"
+        ],
+        "flagged_findings": 7,
+        "low_confidence": null,
+        "hypotheses": 1,
+        "hypothesis_sources": [
+          "nvidia"
+        ],
+        "agreement_rate": null,
+        "threat": {
+          "nvidia": true,
+          "ollama": true
+        }
+      },
+      "secondary_ignored": {
+        "ollama": {
+          "finding_assessments": 13,
+          "manifest_mismatches": 5
+        }
+      }
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 # Why this model: judge/MODEL_CHOICE.md.
 
 nvidia:
+  role: primary             # its triage and claims count; it alone can make "AI-flagged"
   base_url: https://integrate.api.nvidia.com/v1
   model: nvidia/nemotron-3.5-lightning-30b-a3b
   temperature: 0.1          # API requires > 0; low for repeatable verdicts
@@ -21,6 +22,7 @@ nvidia:
 # Local only (127.0.0.1; host.docker.internal from a container, via ATP_OLLAMA_BASE_URL).
 ollama:
   enabled: auto            # auto = only when Ollama answers; false = never
+  role: secondary          # demoted: only its threat verdict + missed issues are used
   base_url: http://127.0.0.1:11434
   model: llama3.1:8b
   temperature: 0

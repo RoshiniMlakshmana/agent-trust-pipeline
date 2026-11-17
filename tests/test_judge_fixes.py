@@ -302,12 +302,13 @@ def _tri(*pairs):
     return [{"finding_id": f, "assessment": a, "reason": "r"} for f, a in pairs]
 
 
-def test_ai_flagged_if_either_judge_flags():
+def test_ai_flagged_if_either_primary_judge_flags():
+    # Records without a role are primary (roles: tests/test_judge_committee.py).
     recs = [_rec("nvidia", _verdict(finding_assessments=_tri(("F1", "likely_false_positive"), ("F2", "likely_true_issue")))),
-            _rec("ollama", _verdict(finding_assessments=_tri(("F1", "likely_true_issue"), ("F2", "likely_true_issue"))))]
+            _rec("other", _verdict(finding_assessments=_tri(("F1", "likely_true_issue"), ("F2", "likely_true_issue"))))]
     f = ai_flags(recs)
-    assert f["target"] is True and f["by"] == ["nvidia", "ollama"]
-    assert f["findings"] == {"F1": ["ollama"], "F2": ["nvidia", "ollama"]}
+    assert f["target"] is True and f["by"] == ["nvidia", "other"]
+    assert f["findings"] == {"F1": ["other"], "F2": ["nvidia", "other"]}
 
 
 def test_missed_issue_medium_or_high_flags_the_target():
@@ -323,7 +324,7 @@ def test_not_flagged_when_neither_flags():
                                     missed_issues=[{"file": "x", "line": None, "severity": "low",
                                                     "description": "d"}]))]
     f = ai_flags(recs)
-    assert f == {"target": False, "by": [], "findings": {}}
+    assert f == {"target": False, "by": [], "findings": {}, "low_confidence": None}
 
 
 def test_ai_flag_shown_in_report_and_changes_nothing(monkeypatch, tmp_path):

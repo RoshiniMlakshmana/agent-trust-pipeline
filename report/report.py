@@ -213,13 +213,18 @@ def judge_view(doc):
     providers = []
     for r in doc.get("judges", []):
         p = r.get("provider", "?")
-        providers.append(p)
+        role = r.get("role") or "primary"
+        if role == "primary":
+            providers.append(p)                 # only primary judges' triage is shown
         v = r.get("verdict") or {}
         judges.append({"provider": p, "model": r.get("model", "?"), "status": r.get("status"),
+                       "role": role,
                        "timestamp": r.get("timestamp", "?"),
                        "prompt_sha256": r.get("prompt_sha256", "?"),
                        "reason": _judge_text(r.get("reason")) if r.get("reason") else "",
                        "summary": _judge_text(v.get("summary")) if v else ""})
+        if role == "secondary":
+            v = dict(v, finding_assessments=[])
         for a in v.get("finding_assessments", []):
             triage.setdefault(a["finding_id"], {})[p] = (a["assessment"], _judge_text(a.get("reason"), 160))
         for m in v.get("missed_issues", []):
@@ -244,8 +249,16 @@ def judge_view(doc):
                 "sources": ", ".join(d.get("sources", []))}
                for d in doc.get("claims_dropped", [])]
     ai_line = ("yes — by " + ", ".join(flags["by"])) if flags.get("target") else "no"
+    low = flags.get("low_confidence")
+    low_line = f"{low['label']}: {', '.join(low['by'])}" if low else ""
     ag = doc.get("agreement")
-    if ag and ag.get("findings_compared"):
+    if ag and ag.get("threat") is not None and not ag.get("findings_compared"):
+        t = ag["threat"]
+        a, b = ag["compared"]
+        agree = (f"threat verdict — {a}: {'flags' if t.get(a) else 'no flag'}, "
+                 f"{b}: {'flags' if t.get(b) else 'no flag'}"
+                 + (" (agree)." if t.get(a) == t.get(b) else " (disagree)."))
+    elif ag and ag.get("findings_compared"):
         agree = (f"{ag['compared'][0]} and {ag['compared'][1]} agreed on {ag['agree']} of "
                  f"{ag['findings_compared']} finding triages; both raised "
                  f"{len(ag.get('claims_both', []))} of the same manifest claims.")
@@ -255,6 +268,7 @@ def judge_view(doc):
         agree = "Only one judge produced a verdict; no committee comparison."
     return {"judges": judges, "providers": providers, "triage": rows, "missed": missed,
             "hypotheses": hyps, "dropped": dropped, "agreement": agree, "ai_flagged": ai_line,
+            "low_confidence": low_line,
             "chunks": len(doc.get("chunks") or [1]),
             "not_shown": doc.get("findings_not_shown", 0)}
 
@@ -275,11 +289,15 @@ def judge_section_md(doc):
                 f"{_md(j['timestamp'])}, prompt `{_md(j['prompt_sha256'])[:12]}`")
         if j["reason"]:
             line += f" — {_md(j['reason'])}"
+        if j["role"] == "secondary":
+            line += " — secondary judge: per-finding triage ignored; only its threat verdict and missed issues are used"
         L.append(line)
         if j["summary"]:
             L.append(f"  - summary: {_md(j['summary'])}")
-    L += ["", f"AI-flagged (advisory): {view['ai_flagged']}", "",
-          f"Committee: {view['agreement']}", ""]
+    L += ["", f"AI-flagged (advisory): {view['ai_flagged']}", ""]
+    if view["low_confidence"]:
+        L += [f"{_md(view['low_confidence'])} — not AI-flagged: only the secondary judge raised it.", ""]
+    L += [f"Committee: {view['agreement']}", ""]
     if view["chunks"] > 1:
         L += [f"Findings were judged in {view['chunks']} parts.", ""]
     if view["triage"]:

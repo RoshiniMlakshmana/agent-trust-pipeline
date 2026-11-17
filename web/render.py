@@ -260,9 +260,14 @@ def _judge_html(doc) -> str:
         f"<li><strong>{e(j['provider'])}</strong> <code>{e(j['model'])}</code> — {e(j['status'])} "
         f"at {e(j['timestamp'])}, prompt <code>{e(str(j['prompt_sha256'])[:12])}</code>"
         + (f" — {e(j['reason'])}" if j["reason"] else "")
+        + (" — secondary judge: per-finding triage ignored; only its threat verdict and "
+           "missed issues are used" if j.get("role") == "secondary" else "")
         + (f"<br>summary: {e(j['summary'])}" if j["summary"] else "") + "</li>"
         for j in view["judges"]) + "</ul>")
     parts.append(f"<p><strong>AI-flagged (advisory):</strong> {e(view['ai_flagged'])}</p>")
+    if view.get("low_confidence"):
+        parts.append(f"<p class=\"muted\">{e(view['low_confidence'])} — not AI-flagged: only the "
+                     "secondary judge raised it.</p>")
     parts.append(f"<p>Committee: {e(view['agreement'])}</p>")
     if view["chunks"] > 1:
         parts.append(f"<p class=\"muted\">Findings were judged in {e(view['chunks'])} parts.</p>")

@@ -277,25 +277,78 @@ def build_hypotheses(records: list, *, manifest: dict | None = None, bundled=())
     return sorted(out, key=order), sorted(dropped.values(), key=order)
 
 
+LOW_CONFIDENCE_LABEL = "single-model flag (low confidence)"
+
+
+def _role(r) -> str:
+    return r.get("role") or "primary"
+
+
+def _threat(r) -> bool:
+    """A judge's threat verdict: a missed issue of severity medium/high."""
+    return any(m.get("severity") in ("medium", "high") for m in r["verdict"].get("missed_issues", []))
+
+
 def ai_flags(records: list) -> dict:
-    """Advisory "AI-flagged" marks: a finding is AI-flagged if EITHER judge triaged it
-    likely_true_issue; the target is AI-flagged if either judge did that for any finding
-    or raised a missed issue of severity medium/high. Records who flagged what."""
+    """Advisory "AI-flagged" marks (committee roles, judge/config.yaml):
+
+      - PRIMARY judges (Nemotron): a finding is AI-flagged if one triaged it
+        likely_true_issue; the target is AI-flagged if one did that for any finding or
+        gave a threat verdict (missed issue of severity medium/high).
+      - SECONDARY judges (llama): per-finding triage is ignored. A threat verdict is
+        added to `by` only when a primary judge flags the target too; on its own it is
+        reported as `low_confidence` ("single-model flag (low confidence)")."""
     findings: dict = {}
-    by = set()
+    by_primary, threat_secondary = set(), set()
     for r in _evaluated(records):
         p = r["provider"]
+        if _role(r) == "secondary":
+            if _threat(r):
+                threat_secondary.add(p)
+            continue
         for a in r["verdict"].get("finding_assessments", []):
             if a["assessment"] == "likely_true_issue":
                 findings.setdefault(a["finding_id"], set()).add(p)
-                by.add(p)
-        if any(m.get("severity") in ("medium", "high") for m in r["verdict"].get("missed_issues", [])):
-            by.add(p)
+                by_primary.add(p)
+        if _threat(r):
+            by_primary.add(p)
 
     def fid_order(s):
         return int(s[1:]) if s[1:].isdigit() else 0
-    return {"target": bool(by), "by": sorted(by),
-            "findings": {k: sorted(findings[k]) for k in sorted(findings, key=fid_order)}}
+    flagged = bool(by_primary)
+    return {"target": flagged,
+            "by": sorted(by_primary | threat_secondary) if flagged else [],
+            "findings": {k: sorted(findings[k]) for k in sorted(findings, key=fid_order)},
+            "low_confidence": (None if flagged or not threat_secondary else
+                               {"label": LOW_CONFIDENCE_LABEL, "by": sorted(threat_secondary)})}
+
+
+def demote(rec: dict) -> dict:
+    """Secondary judge: drop its per-finding triage and manifest claims (counted in
+    `ignored`); keep its missed issues and summary."""
+    rec = dict(rec, role="secondary")
+    if rec.get("status") == "evaluated" and rec.get("verdict"):
+        v = dict(rec["verdict"])
+        rec["ignored"] = {"finding_assessments": len(v.get("finding_assessments", [])),
+                          "manifest_mismatches": len(v.get("manifest_mismatches", []))}
+        v["finding_assessments"] = []
+        v["manifest_mismatches"] = []
+        rec["verdict"] = v
+    return rec
+
+
+def rederive(doc: dict, *, manifest: dict | None, bundled, roles: dict) -> dict:
+    """Re-apply the committee rules to a judge.json document (no new calls): roles,
+    demotion, agreement, AI-flagged marks and hypotheses. roles: {provider: role}."""
+    doc = copy.deepcopy(doc)
+    records = []
+    for r in doc["judges"]:
+        role = roles.get(r.get("provider"), r.get("role") or "primary")
+        records.append(demote(r) if role == "secondary" else dict(r, role=role))
+    hypotheses, dropped = build_hypotheses(records, manifest=manifest, bundled=bundled)
+    doc.update(judges=records, agreement=agreement(records), ai_flagged=ai_flags(records),
+               hypotheses=hypotheses, claims_dropped=dropped)
+    return doc
 
 
 def agreement(records: list):
@@ -322,7 +375,8 @@ def agreement(records: list):
             "claims_only": {pa: sorted([list(c) for c in ca - cb]),
                             pb: sorted([list(c) for c in cb - ca])},
             "missed_issues": {pa: len(a["verdict"]["missed_issues"]),
-                              pb: len(b["verdict"]["missed_issues"])}}
+                              pb: len(b["verdict"]["missed_issues"])},
+            "threat": {pa: _threat(a), pb: _threat(b)}}
 
 
 # ---------------------------------------------------------------------------
@@ -429,7 +483,9 @@ def run_judges(judges: list, *, intake: dict, findings: list, root, manifest_key
             if rec.get("status") == "evaluated":
                 rec["verdict"] = sanitize_verdict(rec["verdict"], ch["id_map"])
             calls.append(rec)
-        records.append(_merge(calls, parts))
+        merged = _merge(calls, parts)
+        role = (getattr(j, "config", None) or {}).get("role", "primary")
+        records.append(demote(merged) if role == "secondary" else dict(merged, role=role))
 
     bundled = [f["path"] for f in intake.get("files", []) + intake.get("rejected_files", [])]
     hypotheses, dropped = build_hypotheses(records, manifest=declared, bundled=bundled)
