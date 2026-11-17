@@ -29,7 +29,8 @@ def _mount_args(mounts):
 def sandbox_run_args(*, name, image, network, dns_ip, proxy_url, command,
                      user=config.SANDBOX_USER, memory=config.SANDBOX_MEMORY,
                      cpus=config.SANDBOX_CPUS, pids=config.SANDBOX_PIDS, tmpfs=config.TMPFS,
-                     labels=None, extra_env=None, entrypoint=None, resolv_conf=None) -> list:
+                     labels=None, extra_env=None, entrypoint=None, resolv_conf=None,
+                     mounts=None) -> list:
     """Args after `docker run` for the hardened, gVisor-isolated sandbox container, with
     egress only via the proxy. entrypoint overrides the image's ENTRYPOINT (B1 reuses the
     proxy image as a client).
@@ -54,6 +55,7 @@ def sandbox_run_args(*, name, image, network, dns_ip, proxy_url, command,
             "--label", f"{config.LABEL}={name}"]
     if resolv_conf is not None:
         args += ["--volume", f"{resolv_conf}:/etc/resolv.conf:ro"]
+    args += _mount_args(mounts)                  # canary secrets, read-only
     args += _label_args(labels)
     if entrypoint is not None:
         args += ["--entrypoint", entrypoint]
