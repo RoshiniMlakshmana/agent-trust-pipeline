@@ -277,7 +277,9 @@ def composite_grade(subscores: dict, rubric: dict, corroborated: bool) -> str:
 
 def not_applicable_engines(intake: dict, rubric: dict) -> list:
     """Engines with nothing to scan in this target (sorted). Cisco needs an agent
-    instruction file (SKILL.md); the dependency engines need a manifest or lockfile."""
+    instruction file (SKILL.md); the dependency engines need a manifest or lockfile;
+    (v1.7) bandit needs a Python file, semgrep a file in a language its vendored rules
+    cover, gitleaks any text file (an accepted intake file)."""
     app = rubric.get("applicability") or {}
     names = [PurePosixPath(f.get("path", "")).name.lower() for f in intake.get("files", [])]
     skill_names = set(rubric["file_roles"]["agent_instruction_basenames"])
@@ -287,6 +289,13 @@ def not_applicable_engines(intake: dict, rubric: dict) -> list:
         na += app.get("skill_engines", [])
     if not any(fnmatch(n, g) for n in names for g in globs):
         na += app.get("dependency_engines", [])
+    suffixes = {PurePosixPath(n).suffix for n in names}
+    if "bandit_extensions" in app and not suffixes & set(app["bandit_extensions"]):
+        na.append("bandit")
+    if "semgrep_extensions" in app and not suffixes & set(app["semgrep_extensions"]):
+        na.append("semgrep")
+    if app.get("gitleaks") == "any_text_file" and not names:
+        na.append("gitleaks")
     return sorted(set(na))
 
 
@@ -318,10 +327,12 @@ def incomplete_scan_triggers(not_evaluated, not_applicable, files_scanned, intak
         incomplete = incomplete_engines(not_evaluated, not_applicable)
         if incomplete:
             out.append("incomplete scan: " + ", ".join(incomplete))
-    if (files_scanned and intake.get("files")
-            and all(n == 0 for n in files_scanned.values())):
+    # Only applicable engines count: bandit reporting 0 files on a TypeScript target is
+    # expected, not a sign that nothing was scanned.
+    counted = {e: n for e, n in (files_scanned or {}).items() if e not in not_applicable}
+    if counted and intake.get("files") and all(n == 0 for n in counted.values()):
         out.append("incomplete scan: engines scanned 0 files ("
-                   + ", ".join(sorted(files_scanned)) + ")")
+                   + ", ".join(sorted(counted)) + ")")
     return out
 
 

@@ -170,7 +170,7 @@ def test_not_applicable_always_recorded_and_sorted():
 
 def test_rubric_v16_lists_applicability():
     r = load_rubric()
-    assert r["rubric_version"] == "v1.6"
+    assert r["rubric_version"] in ("v1.6", "v1.7")   # applicability added in v1.6
     app = r["applicability"]
     assert app["skill_engines"] == ["cisco-skill-scanner"]
     assert set(app["dependency_engines"]) == {"osv-scanner", "syft", "grype"}

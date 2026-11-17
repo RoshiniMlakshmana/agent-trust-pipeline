@@ -1,6 +1,6 @@
 # Trust-scoring rubric. Weights and deductions are a FIRST PROPOSAL, deliberately kept
 # here (not in code) so they can be tuned without touching logic.
-rubric_version: v1.6
+rubric_version: v1.7
 
 # --- File roles -------------------------------------------------------------
 # A file is "non-runtime" (test/config/lockfile) unless it is referenced by an
@@ -131,7 +131,9 @@ notrated:
 # "incomplete scan: <engines>" -- never a pass. A Blocked result from findings still
 # wins. Partial checks inside a scan that ran (not_evaluated entries with `check`, e.g.
 # SkillSpector's offline dependency_check) and per-file entries (`file`) do not count.
-# An engine is NOT applicable (and recorded as such) when the target has nothing for it:
+# An engine is NOT applicable (and recorded as such) when the target has nothing for it
+# (v1.7 adds bandit, semgrep and gitleaks: no files of a kind they scan). A not-applicable
+# engine never makes a scan incomplete and is not named in the "No blocking issues" footer:
 applicability:
   # need an agent instruction file (agent_instruction_basenames, e.g. SKILL.md)
   skill_engines: [cisco-skill-scanner]
@@ -166,3 +168,12 @@ applicability:
     - "gradle.lockfile"
     - "packages.lock.json"
     - "*.csproj"
+  # v1.7: an engine with no files it can scan is not applicable.
+  # bandit scans Python only.
+  bandit_extensions: [".py"]
+  # semgrep scans only files in a language the vendored rules cover
+  # (scanners/semgrep/rules/: python, javascript/typescript, shell via *.sh / *.bash).
+  semgrep_extensions: [".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts",
+                       ".sh", ".bash"]
+  # gitleaks applies to any text file; not applicable only when intake accepted none.
+  gitleaks: any_text_file

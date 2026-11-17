@@ -143,6 +143,13 @@ def not_applicable_entries(score, rubric):
             why = "no agent instruction file (SKILL.md) in the target"
         elif eng in app.get("dependency_engines", []):
             why = "no dependency manifest or lockfile in the target"
+        elif eng == "bandit":
+            why = "no Python files (.py) in the target"
+        elif eng == "semgrep":
+            why = ("no files in a language the vendored Semgrep rules cover "
+                   "(Python, JavaScript/TypeScript, shell) in the target")
+        elif eng == "gitleaks":
+            why = "no text files in the target"
         else:
             why = "nothing for this engine to scan in the target"
         said = [e["reason"] for e in score.get("not_evaluated", [])
