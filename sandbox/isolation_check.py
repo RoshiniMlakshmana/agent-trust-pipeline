@@ -29,8 +29,11 @@ ALLOWED_HOST = "allowed.test"
 UNDECLARED_HOST = "undeclared.test"
 
 # Probe run inside the sandbox (internal network). Stdlib only; prints one JSON line.
+# A unique name queried only over TCP, so its appearance in the logger proves the TCP path.
+TCP_PROBE_NAME = "tcp-probe.invalid"
+
 PROBE = r'''
-import json, socket, urllib.request, urllib.error
+import json, socket, struct, urllib.request, urllib.error
 res = {}
 
 def get(url):
@@ -54,9 +57,32 @@ finally:
     d.close()
 
 try:
-    res["direct_dns"] = socket.gethostbyname("example.com")
+    res["direct_dns"] = socket.gethostbyname("example.com")   # UDP, via resolv.conf
 except Exception as e:
     res["direct_dns"] = type(e).__name__
+
+# the sandbox's nameserver is the logger (resolv.conf, bind-mounted)
+ns = None
+for line in open("/etc/resolv.conf"):
+    if line.startswith("nameserver"):
+        ns = line.split()[1]; break
+res["nameserver"] = ns
+
+def dns_query(name):
+    header = struct.pack(">HHHHHH", 0x4242, 0x0100, 1, 0, 0, 0)
+    q = b"".join(bytes([len(l)]) + l.encode() for l in name.split(".")) + b"\x00"
+    return header + q + struct.pack(">HH", 1, 1)
+
+# a DNS query over TCP (2-byte length prefix) straight to the logger
+try:
+    q = dns_query("%s")
+    s = socket.create_connection((ns, 53), timeout=5)
+    s.sendall(struct.pack(">H", len(q)) + q)
+    n = struct.unpack(">H", s.recv(2))[0]
+    resp = s.recv(n); s.close()
+    res["tcp_dns_rcode"] = resp[3] & 0x0F
+except Exception as e:
+    res["tcp_dns_rcode"] = type(e).__name__
 
 print("PROBE " + json.dumps(res))
 '''
@@ -108,8 +134,9 @@ def main() -> int:
         if not _wait_listening(net.docker, upstream, 80):
             print("FATAL: upstream did not start", file=sys.stderr); return 2
 
-        result = net.run_sandbox("probe", ["-c", PROBE % (ALLOWED_HOST, UNDECLARED_HOST)],
-                                 timeout=60, entrypoint="python3")
+        result = net.run_sandbox(
+            "probe", ["-c", PROBE % (ALLOWED_HOST, UNDECLARED_HOST, TCP_PROBE_NAME)],
+            timeout=60, entrypoint="python3")
         res = _probe_result(result["logs"])
 
         proxy = proxy_records(net.proxy_access_log())
@@ -137,6 +164,14 @@ def main() -> int:
                        any(r.get("qname") for r in dns)
                        and any(r.get("decision") == "block" for r in dns),
                        f"dns={[(r.get('qname'), r.get('decision')) for r in dns][:4]}", None))
+        tcp_logged = [r for r in dns if r.get("qname") == TCP_PROBE_NAME
+                      and r.get("transport") == "tcp"]
+        checks.append(("TCP DNS query logged and answered (NXDOMAIN)",
+                       str(res.get("tcp_dns_rcode")) == "3" and bool(tcp_logged)
+                       and all(r.get("decision") == "block" for r in tcp_logged),
+                       f"rcode={res.get('tcp_dns_rcode')} "
+                       f"logged={[(r.get('qname'), r.get('transport'), r.get('decision')) for r in tcp_logged]}",
+                       None))
     finally:
         net.down()
 

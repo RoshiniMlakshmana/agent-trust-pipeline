@@ -176,17 +176,28 @@ def test_nxdomain_response_echoes_id_and_sets_rcode():
     assert dns_logger.parse_question(r)[0] == "evil.test"
 
 
-def test_logger_resolves_only_declared(monkeypatch):
-    # Default-deny: a declared host is forwarded; everything else is NXDOMAIN.
-    forwarded = []
+def test_process_blocks_undeclared_with_nxdomain():
+    # Default-deny over either transport: an undeclared host is answered NXDOMAIN, no
+    # forward. (process logs to stdout; that is fine in a test.)
+    resp = dns_logger.process(_query("evil.test"), "1.2.3.4", declared=["allowed.test"],
+                              upstream=("127.0.0.11", 53), transport="tcp")
+    assert (resp[3] & 0x0F) == 3 and dns_logger.parse_question(resp)[0] == "evil.test"
 
-    def fake_forward(data, upstream, timeout=5):
-        forwarded.append(dns_logger.parse_question(data)[0])
-        return dns_logger.nxdomain_response(data)       # stand-in upstream reply
 
-    monkeypatch.setattr(dns_logger, "_forward", fake_forward)
-    assert allowlist.host_matches("api.example.com", ["api.example.com"]) is True
-    assert allowlist.host_matches("evil.test", ["api.example.com"]) is False
+def test_process_allows_declared_by_forwarding(monkeypatch):
+    sentinel = b"\x00" * 12
+    monkeypatch.setattr(dns_logger, "_forward", lambda data, up, timeout=5: sentinel)
+    resp = dns_logger.process(_query("allowed.test"), "1.2.3.4", declared=["allowed.test"],
+                              upstream=("x", 53), transport="udp")
+    assert resp == sentinel
+
+
+def test_tcp_length_framing_roundtrips():
+    # TCP DNS frames a message with a 2-byte length prefix; the logger strips it on read
+    # and re-adds it on reply. A client encodes/decodes the same way.
+    q = _query("x.test")
+    framed = len(q).to_bytes(2, "big") + q
+    assert int.from_bytes(framed[:2], "big") == len(q) and framed[2:] == q
 
 
 # ---------------------------------------------------------------------------

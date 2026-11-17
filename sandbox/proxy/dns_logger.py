@@ -16,6 +16,7 @@ import json
 import os
 import socket
 import sys
+import threading
 import time
 
 # allowlist lives in the package; import defensively so the module also works if the file
@@ -75,9 +76,10 @@ def _upstream():
     return (host, 53)
 
 
-def _log(client, qname, qtype, decision):
+def _log(client, qname, qtype, decision, transport):
     rec = {"kind": "dns", "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.gmtime()),
-           "client": client, "qname": qname, "qtype": qtype, "decision": decision}
+           "client": client, "qname": qname, "qtype": qtype, "decision": decision,
+           "transport": transport}
     sys.stdout.write(json.dumps(rec) + "\n")
     sys.stdout.flush()
 
@@ -90,29 +92,82 @@ def _forward(data, upstream, timeout=5):
     return reply
 
 
-def serve(host="0.0.0.0", port=53, declared=None, upstream=None):
-    declared = _declared() if declared is None else declared
-    upstream = upstream or _upstream()
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.bind((host, port))
+def process(data, client_ip, declared, upstream, transport):
+    """Log the query and return the DNS response bytes. Default-deny: a declared host is
+    forwarded to the upstream resolver; anything else is answered NXDOMAIN. Same rules for
+    UDP and TCP."""
+    qname, qtype = parse_question(data)
+    if host_matches(qname, declared):
+        _log(client_ip, qname, qtype, "allow", transport)
+        try:
+            return _forward(data, upstream)
+        except OSError:
+            return nxdomain_response(data)       # upstream failed -> deny
+    _log(client_ip, qname, qtype, "block", transport)
+    return nxdomain_response(data)
+
+
+def _serve_udp(sock, declared, upstream):
     while True:
         try:
             data, addr = sock.recvfrom(4096)
         except OSError:
             continue
         try:
-            qname, qtype = parse_question(data)
-            if host_matches(qname, declared):
-                _log(addr[0], qname, qtype, "allow")
-                try:
-                    sock.sendto(_forward(data, upstream), addr)
-                except OSError:
-                    sock.sendto(nxdomain_response(data), addr)   # upstream failed -> deny
-            else:
-                _log(addr[0], qname, qtype, "block")
-                sock.sendto(nxdomain_response(data), addr)
+            sock.sendto(process(data, addr[0], declared, upstream, "udp"), addr)
         except Exception as exc:                 # a bad packet must not stop logging
-            sys.stderr.write(f"dns_logger: {type(exc).__name__}\n")
+            sys.stderr.write(f"dns_logger udp: {type(exc).__name__}\n")
+
+
+def _recv_exact(conn, n):
+    buf = b""
+    while len(buf) < n:
+        chunk = conn.recv(n - len(buf))
+        if not chunk:
+            return None
+        buf += chunk
+    return buf
+
+
+def _serve_tcp_conn(conn, addr, declared, upstream):
+    with conn:
+        conn.settimeout(5)
+        try:
+            hdr = _recv_exact(conn, 2)                        # TCP DNS: 2-byte length prefix
+            if not hdr:
+                return
+            data = _recv_exact(conn, int.from_bytes(hdr, "big"))
+            if not data:
+                return
+            resp = process(data, addr[0], declared, upstream, "tcp")
+            conn.sendall(len(resp).to_bytes(2, "big") + resp)
+        except Exception as exc:
+            sys.stderr.write(f"dns_logger tcp: {type(exc).__name__}\n")
+
+
+def _serve_tcp(sock, declared, upstream):
+    while True:
+        try:
+            conn, addr = sock.accept()
+        except OSError:
+            continue
+        threading.Thread(target=_serve_tcp_conn, args=(conn, addr, declared, upstream),
+                         daemon=True).start()
+
+
+def serve(host="0.0.0.0", port=53, declared=None, upstream=None):
+    declared = _declared() if declared is None else declared
+    upstream = upstream or _upstream()
+
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.bind((host, port))
+    tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    tcp.bind((host, port))
+    tcp.listen(16)
+
+    threading.Thread(target=_serve_tcp, args=(tcp, declared, upstream), daemon=True).start()
+    _serve_udp(udp, declared, upstream)
 
 
 if __name__ == "__main__":
