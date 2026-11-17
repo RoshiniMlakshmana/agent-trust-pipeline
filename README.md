@@ -1,96 +1,206 @@
 # Agent Trust Pipeline
 
 Prototype trust-scoring pipeline for an AI agent marketplace. A seller submits an AI
-agent, agent skill or MCP server; the pipeline scans it and produces a trust score plus
-an evidence report that buyers see before buying.
+agent, agent skill or MCP server; the pipeline scans it and produces a gate result, a
+grade and an evidence card that a buyer could read before buying.
 
-**Phase 1 — static scanning only.** Submitted code is read, never run. No LLM is used.
-See [`CLAUDE.md`](CLAUDE.md) for the rules and [`PHASE1_TASKS.md`](PHASE1_TASKS.md) for the task list.
+**Status: Phase 1 (static scanning) is complete as a prototype.** Submitted code is read,
+never run, and no LLM is used. Results are evidence from specific tools on a specific
+hash at a specific date — not a guarantee about the submission. Calibration on real
+benign projects is still poor (see [Phase 1 results](#phase-1-results)), so the output is
+not ready to show to buyers as-is. Phase 2 is next.
 
-## Layout
+See [`CLAUDE.md`](CLAUDE.md) for the project rules and [`PHASE1_TASKS.md`](PHASE1_TASKS.md)
+for the Phase 1 task list.
 
-```text
-schemas/            JSON Schemas: finding, intake, score
-intake/             fetch, hash, file-type allowlist, unicode check
-scanners/           one adapter per tool -> normalised findings
-scoring/            gates, sub-scores, rubric_v1.yaml
-report/             evidence card (Markdown)
-web/                local web UI (FastAPI + plain HTML, 127.0.0.1 only)
-docker/             pinned scanner image (Dockerfile.scanners, locks/)
-scripts/            check_tools.sh (runs inside the scanner image)
-fixtures/benign/
-fixtures/malicious/ generated at test time, never read directly
-targets/            cloned test agents (pinned commit)
-tests/golden/       real scanner outputs used by adapter tests
-```
+## What it does
 
-## Scanner image
+`python run.py <folder-or-git-url>` writes `out/<sha256>/`:
 
-One image holds every Phase 1 scanner, each at an exact pinned version. Downloads are
-verified against SHA-256 checksums and Python tools are installed from hash-locked
-requirements (`docker/locks/`, see its README). Base images are pinned by digest.
+1. **Intake** — copies a local folder or clones a git URL at a commit (no hooks, no
+   submodules), records the SHA-256 of every file and one overall hash, rejects file types
+   outside a text allowlist (binaries, archives, `.pyc`), and flags hidden Unicode and
+   whitespace padding in instruction files. Every result is tied to that hash (`intake.json`).
+2. **Static scanners** — nine pinned open-source tools in one hardened container
+   (`--network none`, read-only root, read-only target, non-root user). Their outputs are
+   normalised to one finding schema (`findings.json`).
+3. **Scoring** (`scoring/rubric_v1.yaml`, currently **v1.7**) — hard gates come before
+   arithmetic:
+   - **Blocked** — a critical finding (except a lone critical in a human doc), a
+     high-severity finding from 2+ engines on the same runtime file, an un-analysable
+     file, or hidden Unicode / evasion padding in an instruction file;
+   - **NotRated** — needs review (SkillSpector `DO_NOT_INSTALL` with a runtime high, a lone
+     critical in a README, secret-read + outbound send in one file) **or an incomplete
+     scan**: any applicable engine failed, staging did not match intake, or every engine
+     scanned 0 files. "Not evaluated" is never a pass;
+   - **Passed** — sub-scores and a letter grade, always shown with its coverage (which
+     sub-scores were actually rated).
 
-| Tool | Version | Installed from |
+   Engines with nothing to scan in the target are recorded as **not applicable**
+   (e.g. Cisco without a `SKILL.md`, Bandit without `.py` files, dependency scanners
+   without a manifest).
+4. **Evidence card** (`report.md`, `score.json`) — outcome and the rules that fired, grade
+   with coverage, sub-scores, findings (runtime files first, low/info noise in tests and
+   config collapsed), where scanners disagreed, what was not evaluated or not applicable,
+   tool versions and the Grype DB date. A Passed card ends with exactly:
+   *"No blocking issues found by tools X, Y, Z on hash H at date D."*, naming only the
+   engines that ran and applied.
+
+| Tool | Version | Looks for |
 |---|---|---|
-| SkillSpector (NVIDIA) | 2.13.4 | GitHub release wheel + upstream `uv.lock` |
-| Aguara | 0.28.0 | GitHub release tarball |
-| Cisco skill-scanner | 2.3.2 | PyPI `cisco-ai-skill-scanner` |
-| gitleaks | 8.30.1 | GitHub release tarball |
-| Semgrep CE | 1.185.0 | PyPI `semgrep` |
-| Bandit | 1.9.4 | PyPI `bandit` |
-| osv-scanner | 2.7.1 | GitHub release binary |
-| Syft | 1.57.1 | GitHub release tarball |
-| Grype | 0.121.3 | GitHub release tarball (vuln DB baked in at build time) |
+| SkillSpector (NVIDIA, `--no-llm`) | 2.13.4 | hidden instructions, malicious patterns in agent skills |
+| Aguara | 0.28.0 | prompt injection, encoded payloads, exfiltration, credential leaks |
+| Cisco skill-scanner (keyless analyzers) | 2.3.2 | dangerous shell commands and code flows in skills |
+| gitleaks | 8.30.1 | hardcoded secrets |
+| Semgrep CE (vendored rules only) | 1.185.0 | risky code patterns (Python, JS/TS, shell) |
+| Bandit | 1.9.4 | risky Python patterns |
+| osv-scanner | 2.7.1 | known-vulnerable dependencies (the one networked step: names + versions only) |
+| Syft + Grype | 1.57.1 / 0.121.3 | SBOM and package vulnerabilities (Grype DB baked into the image) |
 
-Build and check (from the repo root):
+All tools are free and open source. Nothing uploads scanned code to a vendor, and Semgrep
+uses only the rules committed under `scanners/semgrep/rules/`.
+
+## Build the scanner image
 
 ```sh
 scripts/build_scanner_image.sh
 docker run --rm --network none --read-only --tmpfs /tmp agent-trust-scanners:phase1 check_tools.sh
 ```
 
-`build_scanner_image.sh` builds `docker/Dockerfile.scanners`, whose last step records every
-tool's version and the baked Grype DB status in `/versions.json`, and stamps that JSON onto
-the image as the label `org.agent-trust.versions`. The pipeline reads tool versions and
-the DB build date from that label with `docker image inspect`, so no version or
-db-status container runs at scan time. An image without the label still scans, but each
-engine is recorded as not evaluated ("version metadata missing") and the result is
-NotRated. Build with the script, not a bare `docker build`.
+Every download is checked against a SHA-256, Python tools come from hash-locked
+requirements (`docker/locks/`), and base images are pinned by digest. The script records
+every tool's version and the Grype DB build date in an image label, which the pipeline reads
+with `docker image inspect`. Build with the script, not a bare `docker build`: without the
+label each engine is "not evaluated" and the result is NotRated.
 
-**Rebuild the image regularly (at least weekly).** Grype's vulnerability database is
-baked in at build time because scans have no network, so it gets older until the next
-build. Every report shows the DB build date (`grype db status` at build time, from the image label).
+**Rebuild at least weekly.** Scans have no network, so Grype's vulnerability DB is only as
+fresh as the image; every card shows the DB build date.
 
-`check_tools.sh` prints each tool's version, fails if it differs from the pin, confirms
-the container runs as a non-root user, and confirms there is no network (only `lo`,
-no DNS, no outbound TCP). Run it **without** `--network none` and the network checks
-fail — that is expected.
+## Run a scan
 
-Scanners always run with `--network none`, a read-only root filesystem, a `/tmp` tmpfs,
-the target mounted read-only, and the non-root `scanner` user (uid 10001). The only
-networked step is the separate OSV dependency lookup, which sends package names and
-versions only.
+```sh
+python run.py targets/mcp-servers/src/time          # a local folder
+python run.py https://github.com/owner/repo --commit <sha>
+```
 
-## Web UI
+Needs Python 3.11+ with `jsonschema` and `pyyaml` (`pip install -e .`) and a Docker CLI that
+can reach the daemon. The intake work directory is created under `out/.work`, which the
+Docker daemon must be able to see; if it cannot, the staging integrity check makes the scan
+NotRated "incomplete scan: staging integrity" rather than scanning an empty copy.
+
+## Web UI (local only)
 
 ```sh
 scripts/start_ui.sh          # then open http://127.0.0.1:8000/
 ```
 
-A local page to scan a public `https://github.com/<owner>/<repo>` URL (optional commit
-SHA) or a folder under `targets/`, watch progress (one scan at a time), read the result
-(gate, grade with coverage, sub-scores, findings, not evaluated / not applicable, tools and
-versions, Grype DB date), browse past scans in `out/`, and see the recorded detection
-matrix. It runs in a container built from `docker/Dockerfile.ui` (hash-locked deps, docker
-CLI by checksum), published on `127.0.0.1` only. It calls the same `run.py` pipeline:
-submitted code is only read, and scanners still run offline in the scanner image. Only
-github.com https URLs are accepted; the Host header must be local and form posts must come
-from the page itself. Build the scanner image first (`scripts/build_scanner_image.sh`).
+Scan a public `https://github.com/<owner>/<repo>` URL (optional commit) or a folder under
+`targets/`, watch progress (one scan at a time), read the result, browse past scans in
+`out/` and view the recorded detection matrix. It runs in a container from
+`docker/Dockerfile.ui`, published on `127.0.0.1` only, and calls the same `run.py` pipeline.
+Only github.com https URLs are accepted, the Host header must be local, form posts must come
+from the page itself, and all scanner output is HTML-escaped. The UI container has the
+Docker socket (equivalent to root on the host), so keep it to local, single-user use.
 
-## Development
+## Tests
 
 ```sh
-python -m venv .venv
-.venv/bin/pip install -e ".[dev]"   # installs this pipeline only — never anything under targets/ or fixtures/
-pytest
+scripts/run_tests.sh        # in a pinned test container (no local Python needed)
+```
+
+617 tests. Adapter tests run against real scanner outputs saved in `tests/golden/`; the
+end-to-end test runs intake, adapters, scoring and the report on every fixture. Malicious
+fixtures are generated at test time from base64 by `fixtures/generate_malicious.py` and are
+never committed in decoded form.
+
+## Phase 1 results
+
+All results below are rubric **v1.7**, re-scored from cached scanner outputs on
+2026-11-17 (scans run 2026-11-16/17, Grype DB built 2026-11-13).
+
+### Fixtures (11 malicious, 8 benign)
+
+| Set | Blocked | NotRated | Passed |
+|---|---|---|---|
+| Malicious, main (8) | 7 | 1 (`env-exfil`: reads secrets and sends out — needs a Phase 2 behaviour check) | 0 |
+| Malicious, held out from tuning (3) | 3 | 0 | 0 |
+| Benign (8) | 0 | 0 | 8 (grade A ×7, C ×1) |
+
+No malicious fixture is Passed. The per-scanner detection matrix is in
+[`tests/golden/detection_matrix.md`](tests/golden/detection_matrix.md); it was recorded
+before rubric v1.4, so its "projected" column is older than the gates above.
+
+### Real projects (benign, public, pinned commits in [`targets/TARGETS.md`](targets/TARGETS.md))
+
+| Target | Held out | Gate | Grade (coverage) | Files scanned (semgrep / bandit / aguara) |
+|---|---|---|---|---|
+| mcp-time | no | Passed | F (30%) | 3 / 7 / 13 |
+| mcp-fetch | no | Passed | F (30%) | 7 / 30 / 37 |
+| mcp-git | no | NotRated — SkillSpector needs review (`server.py`) | — | 3 / 13 / 22 |
+| mcp-filesystem | no | NotRated — README critical (Aguara) + SkillSpector needs review | — | 50 / n/a / 57 |
+| skills-pdf | no | Passed | D (45%) | 8 / 8 / 12 |
+| mcp-memory | yes | NotRated — SkillSpector needs review | — | 20 / n/a / 27 |
+| mcp-sequentialthinking | yes | NotRated — SkillSpector needs review | — | 14 / n/a / 21 |
+| skills-docx | yes | Blocked — Cisco critical `COMMAND_INJECTION_OS_SYSTEM` + high from 2 engines on `SKILL.md` | — | 15 / 15 / 61 |
+
+`n/a` = no Python files, so Bandit is not applicable. Coverage is the share of rubric weight
+that was actually rated: in Phase 1 only `artifact_security` (30%) and, for some targets,
+`provenance` (15%) can be rated.
+
+**Reading these honestly:** these are well-known benign projects, and only 3 of 8 Passed —
+0 of the 3 held-out ones. Manual review of the gating findings found them to be false
+positives:
+
+- Cisco `COMMAND_INJECTION_OS_SYSTEM` on skills-docx: a `subprocess.run` with a list
+  argument and a constant path, no shell, no user input.
+- SkillSpector `PE3` on `COPY … .npmrc` in Dockerfiles and `!.npmrc` in a dockerignore.
+- SkillSpector `AR2` / `TM2` on README prose and a documented admin command.
+- SkillSpector `YR4` on an MCP tool's own description text.
+- Aguara `SUPPLY_018` on a README code example.
+
+The two Passed MCP servers grade F because many low/medium findings each deduct. The rubric
+is not yet tuned to separate these from real problems.
+
+## Known gaps
+
+- **False-positive gates on benign code** (above). The rubric is a first proposal; the
+  held-out results show it does not generalise yet.
+- **Low coverage.** `behaviour` and `disclosure` are always NotRated in Phase 1 (no sandbox,
+  no disclosure data), and `maintenance` needs repository metadata that is not collected
+  yet, so a grade rests on 30–45% of the rubric.
+- **SkillSpector's dependency check never runs** — it needs OSV.dev, and scanners have no
+  network. It is always recorded as not evaluated (the separate osv-scanner step covers
+  dependencies).
+- **Docker Desktop on Windows sometimes leaves a finished container "running"**, so
+  `docker run` never returns. Every step has a timeout and the container is force-removed,
+  but an affected engine becomes not evaluated and the scan is NotRated (incomplete) until it
+  is re-run. Tool versions are read from image metadata so no probe containers are needed.
+- **The Grype DB is a snapshot** from the image build date.
+- **The detection matrix is a historical record**, not regenerated for v1.7.
+- **`run.py` does not use the scan cache** (the UI and test scripts do); each CLI run scans
+  from scratch.
+- **The UI is for local use only** and has the Docker socket.
+
+## Next: Phase 2 (not started)
+
+An LLM judge (NVIDIA Nemotron) over the static findings, a sandbox for behaviour checks
+(the `behaviour` sub-score and cases like `env-exfil`), and dynamic scans. Phase 3 adds
+signing, scheduled re-scans and runtime policy.
+
+## Layout
+
+```text
+schemas/            JSON Schemas: finding, intake, score
+intake/             fetch, hash, file-type allowlist, unicode and padding checks
+scanners/           one adapter per tool -> normalised findings; runner, scan cache
+scoring/            gates, sub-scores, rubric_v1.yaml
+report/             evidence card (Markdown)
+web/                local web UI (FastAPI + plain HTML, 127.0.0.1 only)
+docker/             Dockerfile.scanners (+ collect_versions.py), Dockerfile.ui, Dockerfile.test, locks/
+scripts/            build_scanner_image.sh, start_ui.sh, run_tests.sh, check_tools.sh
+fixtures/benign/
+fixtures/malicious/ generated at test time, never read directly
+targets/            cloned test projects (git-ignored; TARGETS.md records the pinned commits)
+tests/golden/       real scanner outputs used by adapter tests
+run.py              CLI: python run.py <path-or-git-url> -> out/<sha256>/
 ```
