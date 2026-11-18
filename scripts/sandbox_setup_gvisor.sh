@@ -75,7 +75,27 @@ apt-mark hold runsc >/dev/null
 echo "step 2: $(runsc --version | head -1)"
 
 # --- 3. runsc runtime on the native engine only --------------------------------------
-want_json=$'{\n  "runtimes": {\n    "runsc": { "path": "/usr/bin/runsc" }\n  }\n}'
+# Two runsc runtimes: plain "runsc" (the sandbox default) and "runsc-trace", which adds
+# --strace for a focused set of syscalls and writes a per-sandbox strace log under
+# /var/log/runsc-trace/%ID%/ (B3 file/process/network trace). %ID% is the sandbox id.
+TRACE_SYSCALLS="open,openat,openat2,creat,execve,execveat,clone,clone3,fork,vfork,socket,connect,sendto,sendmsg"
+read -r -d '' want_json <<EOF || true
+{
+  "runtimes": {
+    "runsc": { "path": "/usr/bin/runsc" },
+    "runsc-trace": {
+      "path": "/usr/bin/runsc",
+      "runtimeArgs": [
+        "--strace",
+        "--strace-syscalls=${TRACE_SYSCALLS}",
+        "--debug-log=/var/log/runsc-trace/%ID%/",
+        "--debug-log-format=text"
+      ]
+    }
+  }
+}
+EOF
+mkdir -p /var/log/runsc-trace
 if [ "$(cat /etc/docker/daemon.json 2>/dev/null)" != "$want_json" ]; then
   if [ -f /etc/docker/daemon.json ]; then
     echo "step 3: existing /etc/docker/daemon.json (replaced):"; cat /etc/docker/daemon.json
@@ -86,10 +106,12 @@ if [ "$(cat /etc/docker/daemon.json 2>/dev/null)" != "$want_json" ]; then
 fi
 if [ "$restart_engine" = 1 ]; then
   systemctl restart docker.service
-  echo "step 3: native engine restarted with runsc registered"
+  echo "step 3: native engine restarted with runsc + runsc-trace registered"
 else
-  echo "step 3: runsc already registered"
+  echo "step 3: runsc + runsc-trace already registered"
 fi
-docker --host "unix://$NATIVE_SOCK" info --format '{{json .Runtimes}}' | grep -q '"runsc"' \
-  || { echo "FATAL: runsc not listed as a runtime on the native engine" >&2; exit 4; }
-echo "done: runsc registered on $NATIVE_SOCK"
+for rt in runsc runsc-trace; do
+  docker --host "unix://$NATIVE_SOCK" info --format '{{json .Runtimes}}' | grep -q "\"$rt\"" \
+    || { echo "FATAL: runtime $rt not registered on the native engine" >&2; exit 4; }
+done
+echo "done: runsc and runsc-trace registered on $NATIVE_SOCK"

@@ -32,3 +32,8 @@ def docker_prefix() -> list:
     """`docker` CLI prefix for the native engine. ATP_DOCKER_HOST overrides (tests/CI)."""
     host = os.environ.get("ATP_DOCKER_HOST") or os.environ.get("DOCKER_HOST") or NATIVE_DOCKER_HOST
     return ["docker", "--host", host]
+
+# B3: the same gVisor, registered a second time with --strace (scripts/sandbox_setup_gvisor.sh).
+# runsc writes one log directory per container, named by the full container id.
+TRACE_RUNTIME = "runsc-trace"
+TRACE_LOG_ROOT = "/var/log/runsc-trace"

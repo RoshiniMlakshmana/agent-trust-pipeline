@@ -89,3 +89,14 @@ apt-mark unhold runsc; apt-get remove -y runsc
 rm /etc/apt/sources.list.d/gvisor.list /etc/apt/preferences.d/gvisor-runsc /usr/share/keyrings/gvisor-archive-keyring.gpg
 systemctl daemon-reload; systemctl restart docker.socket docker.service
 ```
+
+## B3: syscall trace (`runsc-trace`)
+
+`scripts/sandbox_setup_gvisor.sh` registers a second runtime, `runsc-trace`, next to plain
+`runsc`. It is the same gVisor binary plus `--strace` for a fixed syscall list (open*, creat,
+exec*, clone*, fork, vfork, socket, connect, sendto, sendmsg). runsc writes one log directory
+per container: `/var/log/runsc-trace/<full container id>/` (the strace lines are in the
+`*boot.txt` file). `sandbox/trace.py` parses it into file, process and network events.
+Environment values are never stored. Calls with no real sample are kept raw (`parsed=false`).
+An empty trace is "not evaluated", never clean. Live check, run inside WSL:
+`DOCKER_HOST=unix:///run/docker-native.sock python3 -m sandbox.trace_check`.

@@ -1,0 +1,1 @@
+runsc release-20261102.0 (--strace --strace-syscalls=open,openat,openat2,creat,execve,execveat,clone,clone3,fork,vfork,socket,connect,sendto,sendmsg); boot log, strace.go lines only; benign probe, see sandbox/trace_check.py
