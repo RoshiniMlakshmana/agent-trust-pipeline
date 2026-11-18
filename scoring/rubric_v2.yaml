@@ -1,0 +1,40 @@
+# Rubric v2.0 = rubric v1.7 (scoring/rubric_v1.yaml, unchanged: weights, grade bands, file
+# roles, Phase 1 gates) plus the Phase 2 sections below. load_rubric_v2() deep-merges this
+# file over v1, so v1 stays the single source for everything Phase 1 already decided.
+# Deductions are a FIRST PROPOSAL kept here, not in code, so they can be tuned.
+rubric_version: v2.0
+
+# behaviour and disclosure are now scored from the sandbox run and the seller manifest.
+phase1_not_rated: []
+
+phase2:
+  # A Phase 1 NotRated clears only if every rule that caused it is "needs review" (a human
+  # could resolve it by looking at behaviour). An incomplete scan is never cleared: that is
+  # a missing check, not a question about behaviour (CLAUDE.md rule 4).
+  clearable_phase1_rules:
+    - needs_behaviour_check
+    - human_doc_critical_needs_review
+    - skillspector_needs_review
+  # Where the submission is mounted in the sandbox, to resolve relative manifest paths.
+  base_dir:
+    skill: /skill
+    mcp-server: /server
+  home: /home/sandbox
+
+# Behaviour sub-score (weight 25): a clean run is 100; each of these deducts, capped.
+behaviour:
+  base: 100
+  deductions:
+    blocked_host:     {each: 10, cap: 30}   # a contact the default-deny proxy/DNS refused
+    crash:            {each: 20, cap: 40}   # a run that exited non-zero
+    timeout:          {each: 20, cap: 40}
+    skipped_command:  {each: 10, cap: 30}   # a documented command the sandbox did not run
+    tool_call_failed: {each: 10, cap: 30}   # an MCP tool call that could not complete
+
+# Disclosure sub-score (weight 20): manifest vs observed behaviour. Each undeclared host,
+# file, command or tool lowers it; an undeclared SENSITIVE item (credential read, a
+# planted env secret leaving) caps it. Declared-but-unobserved items cost nothing.
+disclosure:
+  base: 100
+  undeclared_item: 10
+  sensitive_cap: 50

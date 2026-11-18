@@ -132,3 +132,9 @@ never read them) and the targets in targets/TARGETS.md, and writes one behaviour
 The Python MCP targets need their images: `docker build -f docker/Dockerfile.sandbox-mcp
 --build-arg LOCK=mcp-time|mcp-fetch|mcp-git -t atp-sandbox-<LOCK>:latest .`. Results and
 limits: docs/p2-5c-sandbox-run.md.
+
+## P2-6: scoring (`scoring/phase2.py`, rubric v2.0)
+
+`python -m scoring.rescore` re-scores saved results (behaviour.json + manifest + saved Phase 1
+files) and writes `score_v2.json`; it stops with exit code 3 if any malicious fixture comes
+out Passed. Rules and the latest table: docs/p2-6-rescore.md.
