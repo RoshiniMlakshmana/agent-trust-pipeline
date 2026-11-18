@@ -11,6 +11,8 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from report.phase2_view import load_phase2
+
 from .validate import HASH_RE, MANIFEST_KEY_RE
 
 
@@ -47,6 +49,7 @@ def load_scan(out_root, sha: str, mkey: str):
         "findings": findings if isinstance(findings, list) else [],
         "meta": meta,
         "judge": _read_json(d / "judge.json"),     # advisory; None when not run
+        "phase2": load_phase2(d),                  # behaviour.json + score_v2.json, or None
         "roles": roles,
         "source_name": meta.get("source_name") or _source_label(intake),
         "scanned_at": meta.get("scanned_at") or _mtime(d / "score.json"),
@@ -88,10 +91,14 @@ def list_scans(out_root) -> list:
                 when = (d / "score.json").stat().st_mtime
             except OSError:
                 when = 0
+            p2 = scan.get("phase2")
+            eff = p2["final"] if p2 else scan["score"]       # the FINAL result once Phase 2 exists
             rows.append({"sha": fd.name, "manifest_key": d.name, "key": scan["key"],
                          "target": scan["source_name"], "date": scan["scanned_at"],
-                         "gate": scan["score"].get("gate"),
-                         "grade": scan["score"].get("composite_grade"), "_when": when})
+                         "gate": eff.get("gate"), "grade": eff.get("composite_grade"),
+                         "phase1_gate": scan["score"].get("gate"),
+                         "phase2_gate": p2["final"]["phase2_gate"] if p2 else None,
+                         "_when": when})
     rows.sort(key=lambda r: r["_when"], reverse=True)
     for r in rows:
         r.pop("_when")

@@ -158,3 +158,17 @@ install script runs. Base image `node:24-bookworm-slim` is pinned by digest.
 - **Roots:** the client advertises the MCP `roots` capability and answers `roots/list` with
   `/inputs` (the harmless sample directory), because servers such as filesystem need an allowed
   directory. Every other server request is still refused.
+
+## P2-7: Phase 2 in report.md and the web UI
+
+`python -m scoring.rescore` now also rewrites each target's `report.md` from its saved Phase 1
+files plus `behaviour.json` and `score_v2.json`; the web result page reads the same files
+(`report/phase2_view.py` builds the shared view). A report with Phase 2 shows, in order: Gates
+(Phase 1 / Phase 2 / Final, with why), Outcome and Grade (the final result, with coverage),
+Sub-scores, Behaviour in the sandbox (runs, hosts contacted allowed/blocked, canary result, MCP
+tool-definition hash), Manifest vs observed (declared / observed / status), then the Phase 1
+findings, tools, the AI judge section (labelled advisory; it never changes any gate) and the
+footer. The Passed footer keeps its exact wording and names `sandbox-behaviour` among the tools.
+Text that came from a submission (server and tool names, hosts, paths, commands) is masked for
+the words reports must never use, stripped of control characters and capped; the web page
+escapes every value.

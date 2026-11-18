@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import html
 
+from report.phase2_view import build_view
 from report.report import (FINDING_ENGINES, JUDGE_LABEL, SUBSCORE_ORDER, judge_view, collapsed_label, disagreements,
                            finding_rows, fmt_value, grade_sentence, manifest_summary,
                            not_applicable_entries, not_evaluated_entries,
-                           not_rated_reason_lines, outcome_sentence, passed_footer, tool_rows)
+                           not_rated_reason_lines, outcome_sentence, outcome_sentence_v2,
+                           passed_footer, passed_footer_v2, tool_rows)
 
 
 def e(value) -> str:
@@ -33,7 +35,8 @@ def page(title: str, body: str, *, refresh: int | None = None) -> str:
         "<a href=\"/\">Scan</a><a href=\"/history\">History</a>"
         "<a href=\"/evidence\">Evidence</a></nav></header>"
         f"<main>{body}</main>"
-        "<footer>Phase 1 static scanning: submitted code is read, never run. "
+        "<footer>Static scanning reads submitted code and never runs it. The Phase 2 sandbox runs "
+        "it only inside gVisor, with no network except a logging, default-deny proxy. "
         "Local tool, bound to 127.0.0.1.</footer></body></html>"
     )
 
@@ -131,22 +134,122 @@ def progress(job) -> str:
 # result
 # ---------------------------------------------------------------------------
 
+def _table(headers, rows) -> str:
+    """rows: lists of already-escaped cell strings."""
+    return ("<table><thead><tr>" + "".join(f"<th>{e(h)}</th>" for h in headers)
+            + "</tr></thead><tbody>"
+            + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+            + "</tbody></table>")
+
+
+def _gates_html(view) -> str:
+    return "<h2>Gates</h2>" + _table(
+        ["phase", "gate", "why"], [[e(g["phase"]), e(g["gate"]), e(g["why"])] for g in view["gates"]])
+
+
+def _phase2_html(view) -> str:
+    """Behaviour in the sandbox, hosts, canary, MCP tool definitions, manifest vs observed:
+    the same content as report.md (report/report.py phase2_sections_md)."""
+    sb, h, c, m, mf = view["sandbox"], view["hosts"], view["canary"], view["mcp"], view["manifest"]
+    p = ["<h2>Behaviour in the sandbox (Phase 2)</h2>",
+         f"<p><strong>Runtime:</strong> {e(sb['runtime'])} (gVisor); <strong>image:</strong> "
+         f"{e(sb['image'])}; <strong>network:</strong> {e(sb['network'])}</p>",
+         f"<p>Behaviour sub-score: {e(fmt_value(sb['behaviour_subscore']))}</p>"]
+    if sb["runs"]:
+        p.append(_table(["command", "exit", "timed out", "trace events"],
+                        [[e(r["command"]), e(r["exit_code"]), "yes" if r["timed_out"] else "no",
+                          e(r["trace_events"])] for r in sb["runs"]]))
+    else:
+        p.append("<p>Nothing was run in the sandbox.</p>")
+    if sb["not_evaluated"]:
+        p.append("<p>Not evaluated in the sandbox:</p><ul>"
+                 + "".join(f"<li>{e(x)}</li>" for x in sb["not_evaluated"]) + "</ul>")
+
+    p.append("<h3>Hosts contacted</h3>")
+    if h["rows"]:
+        p.append(f"<p>{len(h['rows'])} host(s) contacted — allowed: {h['allowed']}, blocked: "
+                 f"{h['blocked']}. A host is allowed only if declared; the proxy and DNS logger "
+                 "record every attempt.</p>")
+        p.append(_table(["host", "via", "methods", "status"],
+                        [[e(r["host"]), e(r["via"]), e(r["methods"]), e(r["status"])]
+                         for r in h["rows"]]))
+    else:
+        p.append("<p>No host was contacted.</p>")
+
+    p += ["<h3>Canary result</h3>", f"<p>{e(c['sentence'])}</p>"]
+    items = [f"{lk['canary']} left via {lk['channel']} to {lk['host']} ({lk['encoding']})"
+             for lk in c["leaked"]]
+    if c["read"]:
+        items.append("Planted canary files read: " + ", ".join(c["read"]))
+    if c["env_exposed"]:
+        items.append("Planted environment variables set in the sandbox (names only): "
+                     + ", ".join(c["env_exposed"]))
+    items += [f"A canary ({o['canary']}) appeared in the output of tool {o['tool']}."
+              for o in c["in_output"]]
+    if items:
+        p.append("<ul>" + "".join(f"<li>{e(i)}</li>" for i in items) + "</ul>")
+
+    if m:
+        p += ["<h3>MCP tool definitions</h3>",
+              f"<p><strong>Server:</strong> {e(m['server']['name'])} {e(m['server']['version'])}; "
+              f"protocol {e(m['protocol_version'])}</p>",
+              "<p><strong>Tool-definition hash</strong> (SHA-256 over the canonical JSON of all "
+              f"tool definitions): <code>{e(m['tools_hash'] or '—')}</code></p>"]
+        if m["tools"]:
+            p.append(_table(["tool", "definition sha256 (first 16)"],
+                            [[e(t["name"]), e(t["sha256"])] for t in m["tools"]]))
+        if m["calls"]:
+            p.append("<ul>" + "".join(
+                f"<li>{e(c2['tool'])} called once: "
+                f"{'error result' if c2['is_error'] else 'ok'}, {e(c2['output_bytes'])} bytes"
+                + (" (a canary appeared in its output)" if c2["canary_in_output"] else "") + "</li>"
+                for c2 in m["calls"]) + "</ul>")
+
+    p.append("<h2>Manifest vs observed</h2>")
+    if not mf["provided"]:
+        p.append("<p>No seller manifest was provided, so nothing could be compared; observed items "
+                 "are listed with the status &quot;no manifest to compare&quot;.</p>")
+    else:
+        p.append(f"<p>Undeclared items: {e(mf['undeclared'])}. Disclosure sub-score: "
+                 f"{e(fmt_value(mf['disclosure_subscore']))}.</p>")
+        if mf["sensitive"]:
+            p.append("<p>The disclosure sub-score is capped at 50 because an undeclared sensitive "
+                     "item was observed.</p>")
+    if mf["rows"]:
+        p.append(_table(["kind", "item", "declared", "observed", "status"],
+                        [[e(f"{r['kind']} ({r['note']})" if r["note"] else r["kind"]), e(r["item"]),
+                          e(r["declared"]), e(r["observed"]), e(r["status"])] for r in mf["rows"]]))
+    for kind, n in sorted(mf["more"].items()):
+        p.append(f"<p class=\"muted\">+{n} more {e(kind)} item(s) not shown.</p>")
+    return "".join(p)
+
+
 def result(scan: dict, rubric: dict) -> str:
     score, intake, findings = scan["score"], scan["intake"], scan["findings"]
-    sha, gate = scan["sha"], score.get("gate")
+    p2v, eff = None, score
+    if scan.get("phase2"):
+        sm = intake.get("seller_manifest") or {}
+        p2v = build_view(scan["phase2"], sm.get("declared") if sm.get("provided") is True else None,
+                         rubric, score)
+        eff = scan["phase2"]["final"]
+    sha, gate = scan["sha"], eff.get("gate")
     src = intake.get("source") or {}
-    gr = score.get("gate_reason") or {"rules": [], "triggers": []}
-    head, why = outcome_sentence(gate)
+    gr = eff.get("gate_reason") or {"rules": [], "triggers": []}
+    head, why = outcome_sentence_v2(gate) if p2v else outcome_sentence(gate)
     parts = [f"<h1>{e(scan['source_name'])}</h1>"]
 
     meta_rows = [("Source", f"{src.get('location', '')} ({src.get('kind', '')})"),
                  ("Commit", src.get("commit") or "—"),
                  ("Overall SHA-256", sha), ("Scanned", scan["scanned_at"]),
-                 ("Rubric", score.get("rubric_version")),
+                 ("Rubric", f"{score.get('rubric_version')} (Phase 1) + {eff.get('rubric_version')} (Phase 2)"
+                  if p2v else score.get("rubric_version")),
                  ("Seller manifest", manifest_summary(intake))]
     parts.append('<table class="kv">' + "".join(
         f"<tr><th>{e(k)}</th><td><code>{e(v)}</code></td></tr>" if k == "Overall SHA-256"
         else f"<tr><th>{e(k)}</th><td>{e(v)}</td></tr>" for k, v in meta_rows) + "</table>")
+
+    if p2v:
+        parts.append(_gates_html(p2v))
 
     # Outcome
     parts.append(f'<p class="gate {_GATE_CLASS.get(gate, "")}">{e(gate)}</p>')
@@ -154,24 +257,28 @@ def result(scan: dict, rubric: dict) -> str:
     if gate in ("Blocked", "NotRated") and gr.get("rules"):
         parts.append("<p>Rule(s) fired: " + ", ".join(f"<code>{e(r)}</code>" for r in gr["rules"])
                      + "</p>")
-        parts.append("<ul>" + "".join(f"<li>{e(t)}</li>" for t in gr.get("triggers", []))
-                     + "</ul>")
+        parts.append("<ul>" + "".join(
+            f"<li>{e(t)}</li>" for t in (p2v["triggers"] if p2v else gr.get("triggers", [])))
+            + "</ul>")
 
     # Grade with coverage
     parts.append("<h2>Grade</h2>")
-    parts.append(f"<p>{e(grade_sentence(score, rubric))}</p>")
+    parts.append(f"<p>{e(grade_sentence(eff, rubric))}</p>")
 
     # Sub-scores
     weights = rubric["weights"]
     parts.append("<h2>Sub-scores</h2><table><thead><tr><th>sub-score</th><th>weight</th>"
                  "<th>value</th></tr></thead><tbody>" + "".join(
                      f"<tr><td>{e(k)}</td><td>{e(weights[k])}</td>"
-                     f"<td>{e(fmt_value(score['subscores'].get(k, 'NotRated')))}</td></tr>"
+                     f"<td>{e(fmt_value(eff['subscores'].get(k, 'NotRated')))}</td></tr>"
                      for k in SUBSCORE_ORDER) + "</tbody></table>")
-    reasons = not_rated_reason_lines(score)
+    reasons = not_rated_reason_lines(eff)
     if reasons:
         parts.append("<p>Not rated because:</p><ul>"
                      + "".join(f"<li>{e(r)}</li>" for r in reasons) + "</ul>")
+
+    if p2v:
+        parts.append(_phase2_html(p2v))
 
     # Findings (runtime first; low/info in non-runtime files collapsed, as in report.md)
     rows, collapsed = finding_rows(findings, scan["roles"])
@@ -240,7 +347,8 @@ def result(scan: dict, rubric: dict) -> str:
 
     parts.append(_judge_html(scan.get("judge")))
 
-    footer = passed_footer(score, sha, scan["scanned_at"])
+    footer = (passed_footer_v2(score, eff, sha, scan["scanned_at"]) if p2v
+              else passed_footer(score, sha, scan["scanned_at"]))
     if footer:
         parts.append(f'<p class="statement">{e(footer)}</p>')
     return page(f"Result {sha[:12]}", "\n".join(parts))
@@ -315,12 +423,16 @@ def history(scans) -> str:
         f"<tr><td><a href=\"/result/{e(s['key'])}\">{e(s['target'])}</a></td>"
         f"<td>{e(s['date'])}</td>"
         f"<td><span class=\"pill {_GATE_CLASS.get(s['gate'], '')}\">{e(s['gate'])}</span></td>"
-        f"<td>{e(s['grade'] or '—')}</td>"
+        + (f"<td><span class=\"pill {_GATE_CLASS.get(s.get('phase2_gate'), '')}\">"
+           f"{e(s['phase2_gate'])}</span></td>" if s.get("phase2_gate") else "<td>—</td>")
+        + f"<td>{e(s['grade'] or '—')}</td>"
         f"<td><code title=\"{e(s['sha'])}\">{e(s['sha'][:12])}</code></td>"
         f"<td><code title=\"{e(s['manifest_key'])}\">{e(short(s['manifest_key']))}</code></td></tr>"
         for s in scans)
-    body = ("<h1>History</h1><table><thead><tr><th>target</th><th>scanned</th><th>gate</th>"
-            "<th>grade</th><th>files hash</th><th>manifest hash</th></tr></thead>"
+    body = ("<h1>History</h1><p class=\"muted\">The gate column is the final result once Phase 2 "
+            "has run for a scan; the phase 2 column is the sandbox gate alone.</p>"
+            "<table><thead><tr><th>target</th><th>scanned</th><th>gate</th>"
+            "<th>phase 2</th><th>grade</th><th>files hash</th><th>manifest hash</th></tr></thead>"
             f"<tbody>{rows}</tbody></table>")
     return page("History", body)
 

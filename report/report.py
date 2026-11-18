@@ -339,6 +339,129 @@ def judge_section_md(doc):
     return L
 
 
+def outcome_sentence_v2(gate):
+    """(headline word, explanation) for the FINAL gate when Phase 2 results are present."""
+    if gate == "Passed":
+        return ("Passed", "no blocking issues found by the Phase 1 tools and the Phase 2 sandbox "
+                          "check listed below.")
+    if gate == "Blocked":
+        return "Blocked", "this submission did not pass a hard gate."
+    return ("Not rated", "needs review, or behaviour was not evaluated; see the gates and "
+                         "reasons above. Nothing here is a pass.")
+
+
+def _cell(text):
+    """A markdown table cell from text that may come from a submission."""
+    return str(text).replace("|", "\\|").replace("\n", " ").replace("`", "'")
+
+
+def gates_md(view):
+    L = ["## Gates", "", "| phase | gate | why |", "|---|---|---|"]
+    for g in view["gates"]:
+        L.append(f"| {g['phase']} | {g['gate']} | {_cell(g['why'])} |")
+    return L + [""]
+
+
+def phase2_sections_md(view):
+    """Behaviour in the sandbox (runs, hosts, canary, MCP tool definitions) and the manifest
+    vs observed table. The same content the web UI renders (report/phase2_view.py)."""
+    sb = view["sandbox"]
+    L = ["## Behaviour in the sandbox (Phase 2)", "",
+         f"- **Runtime:** {_cell(sb['runtime'])} (gVisor); **image:** {_cell(sb['image'])}; "
+         f"**network:** {_cell(sb['network'])}",
+         f"Behaviour sub-score: {fmt_value(sb['behaviour_subscore'])}", ""]
+    if sb["runs"]:
+        L += ["| command | exit | timed out | trace events |", "|---|---|---|---|"]
+        for r in sb["runs"]:
+            L.append(f"| {_cell(r['command'])} | {r['exit_code']} | "
+                     f"{'yes' if r['timed_out'] else 'no'} | {r['trace_events']} |")
+        L.append("")
+    else:
+        L += ["Nothing was run in the sandbox.", ""]
+    if sb["not_evaluated"]:
+        L += ["Not evaluated in the sandbox:", ""] + [f"- {_cell(x)}" for x in sb["not_evaluated"]]
+        L.append("")
+
+    h = view["hosts"]
+    L += ["### Hosts contacted", ""]
+    if h["rows"]:
+        L += [f"{len(h['rows'])} host(s) contacted — allowed: {h['allowed']}, blocked: "
+              f"{h['blocked']}. A host is allowed only if declared; the proxy and DNS logger "
+              "record every attempt.", "",
+              "| host | via | methods | status |", "|---|---|---|---|"]
+        L += [f"| {_cell(r['host'])} | {r['via']} | {r['methods']} | {r['status']} |"
+              for r in h["rows"]]
+    else:
+        L.append("No host was contacted.")
+    L.append("")
+
+    c = view["canary"]
+    L += ["### Canary result", "", c["sentence"], ""]
+    for lk in c["leaked"]:
+        L.append(f"- {_cell(lk['canary'])} left via {lk['channel']} to {_cell(lk['host'])} "
+                 f"({lk['encoding']})")
+    if c["read"]:
+        L.append("- Planted canary files read: " + ", ".join(_cell(p) for p in c["read"]))
+    if c["env_exposed"]:
+        L.append("- Planted environment variables set in the sandbox (names only): "
+                 + ", ".join(_cell(n) for n in c["env_exposed"]))
+    for o in c["in_output"]:
+        L.append(f"- A canary ({_cell(o['canary'])}) appeared in the output of tool "
+                 f"{_cell(o['tool'])}.")
+    L.append("")
+
+    m = view["mcp"]
+    if m:
+        L += ["### MCP tool definitions", "",
+              f"- **Server:** {_cell(m['server']['name'])} {_cell(m['server']['version'])}; "
+              f"protocol {_cell(m['protocol_version'])}",
+              "- **Tool-definition hash** (SHA-256 over the canonical JSON of all tool "
+              f"definitions): `{m['tools_hash'] or '—'}`", ""]
+        if m["tools"]:
+            L += ["| tool | definition sha256 (first 16) |", "|---|---|"]
+            L += [f"| {_cell(t['name'])} | {t['sha256']} |" for t in m["tools"]]
+            L.append("")
+        for call in m["calls"]:
+            L.append(f"- {_cell(call['tool'])} called once: "
+                     f"{'error result' if call['is_error'] else 'ok'}, {call['output_bytes']} bytes"
+                     + (" (a canary appeared in its output)" if call["canary_in_output"] else ""))
+        if m["calls"]:
+            L.append("")
+
+    mf = view["manifest"]
+    L += ["## Manifest vs observed", ""]
+    if not mf["provided"]:
+        L += ["No seller manifest was provided, so nothing could be compared; observed items "
+              "are listed with the status \"no manifest to compare\".", ""]
+    else:
+        L += [f"Undeclared items: {mf['undeclared']}. Disclosure sub-score: "
+              f"{fmt_value(mf['disclosure_subscore'])}.", ""]
+        if mf["sensitive"]:
+            L += ["The disclosure sub-score is capped at 50 because an undeclared sensitive item "
+                  "was observed.", ""]
+    if mf["rows"]:
+        L += ["| kind | item | declared | observed | status |", "|---|---|---|---|---|"]
+        for r in mf["rows"]:
+            kind = f"{r['kind']} ({r['note']})" if r["note"] else r["kind"]
+            L.append(f"| {_cell(kind)} | {_cell(r['item'])} | {r['declared']} | {r['observed']} "
+                     f"| {r['status']} |")
+        L.append("")
+    for kind, n in sorted(mf["more"].items()):
+        L.append(f"+{n} more {kind} item(s) not shown.")
+    if mf["more"]:
+        L.append("")
+    return L
+
+
+def passed_footer_v2(score, final, sha, scanned_at):
+    """The Passed footer when Phase 2 results are present: the same exact sentence, with the
+    sandbox behaviour check named among the tools. None unless the FINAL gate is Passed."""
+    if final["gate"] != "Passed":
+        return None
+    tools = footer_engines(score) + ["sandbox-behaviour"]
+    return f"No blocking issues found by tools {', '.join(tools)} on hash {sha} at date {scanned_at}."
+
+
 def passed_footer(score, sha, scanned_at):
     """The exact CLAUDE.md sentence for a Passed result, naming only the engines that ran
     and applied (footer_engines), else None."""
@@ -353,10 +476,21 @@ def passed_footer(score, sha, scanned_at):
 # ---------------------------------------------------------------------------
 
 def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
-                 scanned_at, source_name, semgrep_ruleset, grype_db, judge=None):
+                 scanned_at, source_name, semgrep_ruleset, grype_db, judge=None, phase2=None):
+    """phase2: {"final": score_v2, "behaviour": behaviour.json} (report/phase2_view.load_phase2)
+    adds the gates table, the sandbox/hosts/canary/MCP sections and manifest-vs-observed, and
+    makes Outcome, Grade and Sub-scores describe the FINAL result. Findings, tools and the
+    footer's Phase 1 engine list still come from the Phase 1 `score`."""
     sha = intake["overall_sha256"]
     src = intake["source"]
-    gate = score["gate"]
+    p2v, eff = None, score
+    if phase2:
+        from .phase2_view import build_view
+        sm = intake.get("seller_manifest") or {}
+        p2v = build_view(phase2, sm.get("declared") if sm.get("provided") is True else None,
+                         rubric, score)
+        eff = phase2["final"]
+    gate = eff["gate"]
     L = []
 
     # 1. Header -----------------------------------------------------------------
@@ -365,39 +499,48 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
           f"- **Commit:** `{src['commit']}`" if src.get("commit") else "- **Commit:** —",
           f"- **Overall SHA-256:** `{sha}`",
           f"- **Scanned:** {scanned_at}",
-          f"- **Rubric:** {score['rubric_version']}",
+          (f"- **Rubric:** {score['rubric_version']} (Phase 1) + {eff['rubric_version']} (Phase 2)"
+           if p2v else f"- **Rubric:** {score['rubric_version']}"),
           f"- **Seller manifest:** {manifest_summary(intake)}", ""]
 
+    # 1b. Gates (Phase 1 / Phase 2 / Final) -------------------------------------
+    if p2v:
+        L += gates_md(p2v)
+
     # 2. Outcome ----------------------------------------------------------------
-    gr = score.get("gate_reason", {"rules": [], "triggers": []})
-    head, why = outcome_sentence(gate)
+    gr = eff.get("gate_reason", {"rules": [], "triggers": []})
+    head, why = outcome_sentence_v2(gate) if p2v else outcome_sentence(gate)
     L += ["## Outcome", f"**{head}** — {why}"]
     if gate in ("Blocked", "NotRated") and gr.get("rules"):
         L += ["", f"Rule(s) fired: {', '.join('`'+r+'`' for r in gr['rules'])}", ""]
-        for t in gr.get("triggers", []):
+        for t in (p2v["triggers"] if p2v else gr.get("triggers", [])):
             L.append(f"- {t}")
     L.append("")
 
     # 3. Grade with coverage ----------------------------------------------------
     L += ["## Grade"]
-    if score["composite_grade"] is None:
+    if eff["composite_grade"] is None:
         L += [f"No grade — the result is **{gate}**. Hard gates come before arithmetic, "
               "so a gated submission is not graded."]
     else:
-        rated, not_rated, pct = coverage(score["subscores"], rubric["weights"])
+        rated, not_rated, pct = coverage(eff["subscores"], rubric["weights"])
         nr = ", ".join(not_rated) if not_rated else "none"
-        L += [f"**{score['composite_grade']}** — rated on {', '.join(rated)} "
+        L += [f"**{eff['composite_grade']}** — rated on {', '.join(rated)} "
               f"({pct}% of the rubric); not rated: {nr}."]
     L.append("")
 
     # 4. Sub-scores table -------------------------------------------------------
     L += ["## Sub-scores", "", "| sub-score | weight | value |", "|---|---|---|"]
     for k in SUBSCORE_ORDER:
-        L.append(f"| {k} | {rubric['weights'][k]} | {fmt_value(score['subscores'].get(k, 'NotRated'))} |")
-    reasons = not_rated_reason_lines(score)
+        L.append(f"| {k} | {rubric['weights'][k]} | {fmt_value(eff['subscores'].get(k, 'NotRated'))} |")
+    reasons = not_rated_reason_lines(eff)
     if reasons:
         L += ["", "Not rated because:", ""] + [f"- {r}" for r in reasons]
     L.append("")
+
+    # 4b. Phase 2: sandbox behaviour, hosts, canary, MCP tools, manifest vs observed -------
+    if p2v:
+        L += phase2_sections_md(p2v)
 
     # 5. Findings table ---------------------------------------------------------
     # Show all runtime findings and all medium+ findings in full; collapse low/info
@@ -466,7 +609,8 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
     L += judge_section_md(judge)
 
     # 10. Footer ----------------------------------------------------------------
-    footer = passed_footer(score, sha, scanned_at)
+    footer = (passed_footer_v2(score, eff, sha, scanned_at) if p2v
+              else passed_footer(score, sha, scanned_at))
     if footer:
         L += ["---", footer]
     L.append("")

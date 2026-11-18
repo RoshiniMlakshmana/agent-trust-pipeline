@@ -48,6 +48,7 @@ def world(tmp_path):
     run.mkdir()
     (run / "score.json").write_text(json.dumps({
         "gate": "Passed", "gate_reason": {"rules": [], "triggers": []}, "composite_grade": "A",
+        "rubric_version": "v1.7", "not_evaluated": [], "not_applicable": [],
         "subscores": {"artifact_security": 100.0, "provenance": 70.0, "maintenance": "NotRated",
                       "behaviour": "NotRated", "disclosure": "NotRated"}}))
     (tmp_path / "skill").mkdir()
@@ -107,3 +108,47 @@ def test_a_passing_malicious_fixture_stops_the_run(tmp_path, monkeypatch, capsys
     summary = tmp_path / "s.md"
     assert rescore.main(["--out", str(tmp_path), "--summary", str(summary)]) == 3
     assert "FAILURE" in capsys.readouterr().err and not summary.exists()
+
+
+# ---- the evidence card is regenerated with Phase 2 -------------------------------------------------
+
+def write_phase1_inputs(world):
+    run = world["out"] / SHA / world["msha"]
+    (run / "intake.json").write_text(json.dumps({
+        "overall_sha256": SHA, "source": {"kind": "local", "location": ".", "commit": None},
+        "files": [], "rejected_files": [],
+        "seller_manifest": {"provided": True, "declared": MANIFEST, "sha256": world["msha"],
+                            "file": "t.json"}}))
+    (run / "findings.json").write_text("[]")
+    (run / "meta.json").write_text(json.dumps({
+        "source_name": "t", "scanned_at": "2026-11-18 00:00 UTC", "versions": {},
+        "semgrep_ruleset": "r", "grype_db": {"built": "2026-11-13"}, "roles": {}}))
+    (run / "report.md").write_text("OLD PHASE 1 REPORT")
+    return run
+
+
+def test_rescore_rewrites_report_md_with_phase2(world):
+    run = write_phase1_inputs(world)
+    row = run_row(world)
+    md = (run / "report.md").read_text(encoding="utf-8")
+    assert "OLD PHASE 1 REPORT" not in md
+    assert "## Gates" in md and "## Manifest vs observed" in md and "(Phase 2)" in md
+    assert row["final"]["gate"] == "Passed" and "sandbox-behaviour" in md
+
+
+def test_rescore_leaves_the_old_report_alone_without_phase1_inputs(world):
+    run = world["out"] / SHA / world["msha"]
+    (run / "report.md").write_text("OLD PHASE 1 REPORT")           # no intake/meta saved
+    run_row(world)
+    assert (run / "report.md").read_text() == "OLD PHASE 1 REPORT"
+
+
+def test_rescore_does_not_write_a_report_when_there_is_no_phase1_result(world):
+    (world["out"] / SHA / world["msha"] / "score.json").unlink()
+    run_row(world)
+    assert not (world["out"] / SHA / world["msha"] / "report.md").exists()
+
+
+def run_row(world, group="benign", name="t"):
+    return rescore.rescore_one(group, name, world["skill"], world["out"], R2,
+                               hash_fn=lambda p: SHA, manifests_dir=world["mdir"])

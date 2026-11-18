@@ -57,7 +57,28 @@ def rescore_one(group: str, name: str, path: Path, out_dir: Path, rubric: dict,
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "score_v2.json").write_text(json.dumps(final, indent=2) + "\n", encoding="utf-8",
                                            newline="\n")
+    write_report(run_dir, p1, inputs, final, behaviour, rubric)
     return {"group": group, "name": name, "final": final, "sha256": sha}
+
+
+def write_report(run_dir: Path, p1, inputs, final, behaviour, rubric) -> bool:
+    """Rebuild <run>/report.md as the evidence card WITH Phase 2, from the saved Phase 1 files
+    (findings, intake, meta, judge) and this result. Needs a saved Phase 1 result and its
+    intake and meta; otherwise the existing report.md is left alone. -> True if written."""
+    meta = _read(run_dir / "meta.json")
+    if p1 is None or not inputs or not inputs.get("intake") or not isinstance(meta, dict):
+        return False
+    from report import build_report
+    md = build_report(
+        intake=inputs["intake"], findings=inputs["findings"], score=p1, summaries={},
+        versions=meta.get("versions") or {}, roles=inputs["roles"], rubric=rubric,
+        scanned_at=meta.get("scanned_at") or "unknown",
+        source_name=meta.get("source_name") or "unknown",
+        semgrep_ruleset=meta.get("semgrep_ruleset") or "unknown",
+        grype_db=meta.get("grype_db") or {}, judge=_read(run_dir / "judge.json"),
+        phase2={"final": final, "behaviour": behaviour})
+    (run_dir / "report.md").write_text(md, encoding="utf-8", newline="\n")
+    return True
 
 
 def main(argv=None) -> int:
