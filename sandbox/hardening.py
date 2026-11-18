@@ -30,7 +30,7 @@ def sandbox_run_args(*, name, image, network, dns_ip, proxy_url, command,
                      user=config.SANDBOX_USER, memory=config.SANDBOX_MEMORY,
                      cpus=config.SANDBOX_CPUS, pids=config.SANDBOX_PIDS, tmpfs=config.TMPFS,
                      labels=None, extra_env=None, entrypoint=None, resolv_conf=None,
-                     mounts=None) -> list:
+                     mounts=None, runtime=config.SANDBOX_RUNTIME, workdir=None) -> list:
     """Args after `docker run` for the hardened, gVisor-isolated sandbox container, with
     egress only via the proxy. entrypoint overrides the image's ENTRYPOINT (B1 reuses the
     proxy image as a client).
@@ -44,7 +44,7 @@ def sandbox_run_args(*, name, image, network, dns_ip, proxy_url, command,
            "NO_PROXY": "", "no_proxy": "", "ATP_SANDBOX": "1"}
     env.update(extra_env or {})
     args = ["--detach", "--name", name,
-            "--runtime", config.SANDBOX_RUNTIME,     # gVisor: the untrusted container only
+            "--runtime", runtime,                    # gVisor: the untrusted container only
             "--network", network,                    # internal network only -> no route out
             "--dns", dns_ip,
             "--read-only", "--tmpfs", tmpfs,
@@ -53,6 +53,8 @@ def sandbox_run_args(*, name, image, network, dns_ip, proxy_url, command,
             "--user", user,
             "--memory", memory, "--cpus", cpus, "--pids-limit", str(pids),
             "--label", f"{config.LABEL}={name}"]
+    if workdir is not None:
+        args += ["--workdir", workdir]
     if resolv_conf is not None:
         args += ["--volume", f"{resolv_conf}:/etc/resolv.conf:ro"]
     args += _mount_args(mounts)                  # canary secrets, read-only

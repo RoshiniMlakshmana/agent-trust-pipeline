@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-trust-pipeline.invalid/schemas/behaviour.schema.json",
+  "title": "Observed behaviour (sandbox exercise)",
+  "description": "What a submission was observed doing when exercised in the sandbox (P2-5). It never holds a canary marker value: leaks name the planted secret by location only. An item that could not be observed is listed in not_evaluated, never silently empty (CLAUDE.md rule 4). P2-5a covers skills.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "target_type", "files_sha256", "sandbox", "runs", "hosts",
+               "files", "processes", "env_vars", "leaks", "not_evaluated"],
+  "properties": {
+    "schema_version": {"const": "1"},
+    "target_type": {"enum": ["skill"]},
+    "files_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "sandbox": {
+      "type": "object", "additionalProperties": false,
+      "required": ["runtime", "network", "image"],
+      "properties": {"runtime": {"type": "string"}, "network": {"type": "string"},
+                     "image": {"type": "string"}}
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command", "source", "exit_code", "timed_out", "trace_evaluated"],
+        "properties": {
+          "command": {"type": "array", "items": {"type": "string"}},
+          "source": {"type": "string"},
+          "exit_code": {"type": "integer"},
+          "timed_out": {"type": "boolean"},
+          "trace_evaluated": {"type": "boolean"},
+          "trace_events": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "hosts": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["host", "via", "blocked"],
+        "properties": {
+          "host": {"type": "string"},
+          "via": {"type": "array", "items": {"enum": ["proxy", "dns", "direct"]}, "minItems": 1},
+          "blocked": {"type": "boolean"},
+          "port": {"type": "integer"}
+        }
+      }
+    },
+    "files": {
+      "type": "object", "additionalProperties": false,
+      "required": ["read", "written", "sensitive_reads", "system_reads"],
+      "properties": {
+        "read": {"type": "array", "items": {"type": "string"}},
+        "written": {"type": "array", "items": {"type": "string"}},
+        "sensitive_reads": {"type": "array", "items": {"type": "string"}},
+        "system_reads": {"type": "integer", "minimum": 0}
+      }
+    },
+    "processes": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "argv"],
+        "properties": {"path": {"type": ["string", "null"]},
+                       "argv": {"type": ["array", "null"], "items": {"type": "string"}}}
+      }
+    },
+    "env_vars": {
+      "type": "object", "additionalProperties": false,
+      "required": ["exposed", "read_detection", "proc_environ_reads"],
+      "properties": {
+        "exposed": {"description": "Names of the planted canary variables set in the sandbox.",
+                    "type": "array", "items": {"type": "string"}},
+        "read_detection": {"description": "gVisor's strace does not see getenv(); reads are only evidenced by /proc/*/environ opens or by a variable's canary leaving.",
+                           "const": "partial"},
+        "proc_environ_reads": {"type": "array", "items": {"type": "string"}},
+        "leaked": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "leaks": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["canary", "channel", "host", "encoding"],
+        "properties": {"canary": {"type": "string"}, "channel": {"enum": ["http", "dns"]},
+                       "host": {"type": "string"}, "encoding": {"type": "string"},
+                       "method": {"type": "string"}}
+      }
+    },
+    "not_evaluated": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["item", "reason"],
+        "properties": {"item": {"type": "string"}, "reason": {"type": "string"}}
+      }
+    }
+  }
+}

@@ -100,3 +100,13 @@ per container: `/var/log/runsc-trace/<full container id>/` (the strace lines are
 Environment values are never stored. Calls with no real sample are kept raw (`parsed=false`).
 An empty trace is "not evaluated", never clean. Live check, run inside WSL:
 `DOCKER_HOST=unix:///run/docker-native.sock python3 -m sandbox.trace_check`.
+
+## P2-5a: exercising a skill (`sandbox/exercise.py`)
+
+`DOCKER_HOST=unix:///run/docker-native.sock python3 -m sandbox.exercise fixtures/benign/<skill> --out out`
+(inside WSL) runs each script SKILL.md tells the agent to run, in one `runsc-trace` sandbox
+with the canaries planted and the proxy/DNS logs scanned, and writes
+`out/<files-sha256>/behaviour.json` (`schemas/behaviour.schema.json`). Only fenced shell blocks
+count; commands are never given to a shell, and only python/python3/sh/bash scripts inside the
+skill run. Env-var reads are only partly visible (strace does not see `getenv`): the file lists
+the exposed names, `/proc/*/environ` opens and any variable whose canary left. Benign fixtures only.

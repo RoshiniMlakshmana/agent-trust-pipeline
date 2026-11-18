@@ -61,11 +61,14 @@ class SandboxNet:
         return self
 
     def run_sandbox(self, label, command, *, image=None, timeout=config.SANDBOX_TIMEOUT,
-                    extra_env=None, entrypoint=None, canaries=None) -> dict:
+                    extra_env=None, entrypoint=None, canaries=None,
+                    runtime=config.SANDBOX_RUNTIME, workdir=None, extra_mounts=None) -> dict:
         """Run one hardened, gVisor-isolated container on the internal network, egress only
         via the proxy. Waits up to `timeout` (hard), captures logs, then force-removes it.
         canaries: a CanarySet whose fake secrets are bind-mounted read-only and whose env
-        vars are set (the only secrets that ever enter a sandbox)."""
+        vars are set (the only secrets that ever enter a sandbox). runtime / workdir /
+        extra_mounts ((host, container, read_only) tuples) are for P2-5 (runsc-trace, the
+        skill mounted read-only). Returns the full container id under "id"."""
         name = f"atp-sbx-run-{self.run_id}-{label}"
         # Point the sandbox straight at the DNS logger (bypass the gVisor-broken 127.0.0.11).
         resolv = self.workdir / f"resolv-{label}.conf"
@@ -75,19 +78,22 @@ class SandboxNet:
         if canaries is not None:
             env = {**canaries.env, "HOME": canaries.home, **env}
             mounts = list(canaries.files)
+        if extra_mounts:
+            mounts = (mounts or []) + list(extra_mounts)
         args = hardening.sandbox_run_args(
             name=name, image=image or config.SANDBOX_TEST_IMAGE, network=self.internal_net,
             dns_ip=self.dns_ip, proxy_url=f"http://{self.proxy_ip}:{config.PROXY_PORT}",
             command=command, labels={config.LABEL: self.run_id}, extra_env=env,
-            entrypoint=entrypoint, resolv_conf=str(resolv), mounts=mounts)
+            entrypoint=entrypoint, resolv_conf=str(resolv), mounts=mounts, runtime=runtime,
+            workdir=workdir)
         self._containers.append(name)
         try:
-            self.docker.run_detached(args)
+            cid = self.docker.run_detached(args)
             exit_code = self.docker.wait(name, timeout)
             logs = self.docker.logs(name)
         finally:
             self.docker.rm_force(name)                     # always force-removed
-        return {"name": name, "exit_code": exit_code, "logs": logs, "removed": True}
+        return {"name": name, "id": cid, "exit_code": exit_code, "logs": logs, "removed": True}
 
     def proxy_access_log(self) -> str:
         """The forward proxy's log (JSON lines on its stdout)."""
