@@ -152,3 +152,21 @@ def test_rescore_does_not_write_a_report_when_there_is_no_phase1_result(world):
 def run_row(world, group="benign", name="t"):
     return rescore.rescore_one(group, name, world["skill"], world["out"], R2,
                                hash_fn=lambda p: SHA, manifests_dir=world["mdir"])
+
+
+def test_masking_changes_the_report_text_but_never_the_saved_json(world):
+    b = behaviour(target_type="mcp-server", mcp={
+        "server_info": {"name": "secure-fs", "version": "1"}, "protocol_version": "x",
+        "tools_hash": "d" * 64, "calls": [],
+        "tools": [{"name": "safe_read", "sha256": "e" * 64, "definition": {}}]})
+    bpath = world["out"] / SHA / "behaviour.json"
+    bpath.write_text(json.dumps(b))
+    raw_before = bpath.read_bytes()
+    run = write_phase1_inputs(world)
+    row = run_row(world)
+    assert bpath.read_bytes() == raw_before                          # behaviour.json is raw
+    saved = (run / "score_v2.json").read_text(encoding="utf-8")
+    assert "[wording removed]" not in saved                          # score_v2.json is raw
+    assert "secure-fs" in json.dumps(b)
+    md = (run / "report.md").read_text(encoding="utf-8")
+    assert "secure-fs" not in md and "[wording removed]-fs" in md    # only the report is masked

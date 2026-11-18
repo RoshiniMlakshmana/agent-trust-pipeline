@@ -270,3 +270,17 @@ def test_load_phase2_ignores_garbage(tmp_path):
     (tmp_path / ("a" * 64) / "behaviour.json").write_text("{not json")
     (run / "score_v2.json").write_text("[]")
     assert pv.load_phase2(run) is None
+
+
+# ---- masking is display-only: the saved data keeps its raw values ----------------------------------------
+
+def test_building_the_view_never_mutates_the_saved_documents():
+    import copy
+    b = mcp_behaviour()
+    f = final(P1_PASSED, b, man(type="mcp_server"))
+    ph = {"final": f, "behaviour": b}
+    before = copy.deepcopy(ph)
+    v = pv.build_view(ph, man(type="mcp_server"), R2, P1_PASSED)
+    assert ph == before                                              # the inputs are untouched
+    assert b["mcp"]["server_info"]["name"] == "secure-filesystem-server"
+    assert v["mcp"]["server"]["name"] == "[wording removed]-filesystem-server"   # display only
