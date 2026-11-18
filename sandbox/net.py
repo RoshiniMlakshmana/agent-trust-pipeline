@@ -38,20 +38,16 @@ class SandboxNet:
     # -- lifecycle -----------------------------------------------------------
     def up(self):
         self.workdir.mkdir(parents=True, exist_ok=True)
-        conf = self.workdir / "squid.conf"
-        allowed = self.workdir / "allowed_hosts"
-        conf.write_text(allowlist.render_squid_conf(self.allowed_hosts), encoding="utf-8")
-        allowed.write_text(allowlist.render_allowed_file(self.allowed_hosts), encoding="utf-8")
+        declared = ",".join(self.allowed_hosts)
 
         self.docker.network_create(self.internal_net, internal=True)
         self.docker.network_create(self.egress_net, internal=False)
 
-        # Proxy (runc): Squid, internal network first, then egress attached separately.
+        # Proxy (runc): the forward proxy, internal network first, egress attached after.
         self.docker.run_detached(hardening.infra_run_args(
             name=self.proxy_name, image=self.proxy_image, network=self.internal_net,
-            mounts=[(str(conf), "/etc/squid/squid.conf", True),
-                    (str(allowed), "/etc/squid/allowed_hosts", True)],
-            labels={config.LABEL: self.run_id}))
+            entrypoint="python3", env={"ATP_DECLARED_HOSTS": declared},
+            labels={config.LABEL: self.run_id}) + ["/opt/atp/forward_proxy.py"])
         self.docker.network_connect(self.egress_net, self.proxy_name)
         self.proxy_ip = self.docker.inspect_ip(self.proxy_name, self.internal_net)
 
@@ -59,7 +55,7 @@ class SandboxNet:
         self.docker.run_detached(hardening.infra_run_args(
             name=self.dns_name, image=self.proxy_image, network=self.internal_net,
             entrypoint="python3", labels={config.LABEL: self.run_id},
-            env={"ATP_DECLARED_HOSTS": ",".join(self.allowed_hosts)}) + ["/opt/atp/dns_logger.py"])
+            env={"ATP_DECLARED_HOSTS": declared}) + ["/opt/atp/dns_logger.py"])
         self.dns_ip = self.docker.inspect_ip(self.dns_name, self.internal_net)
         self._up = True
         return self
@@ -94,8 +90,8 @@ class SandboxNet:
         return {"name": name, "exit_code": exit_code, "logs": logs, "removed": True}
 
     def proxy_access_log(self) -> str:
-        """Squid's access log, read straight from the file (deterministic)."""
-        return self.docker.exec_out(self.proxy_name, ["cat", "/var/log/atp/proxy.jsonl"])
+        """The forward proxy's log (JSON lines on its stdout)."""
+        return self.docker.logs(self.proxy_name)
 
     def dns_logs(self) -> str:
         return self.docker.logs(self.dns_name)

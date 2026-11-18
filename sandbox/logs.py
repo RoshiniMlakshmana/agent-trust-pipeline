@@ -43,4 +43,5 @@ def is_block(record) -> bool:
     """True if the proxy denied the request (default-deny hit)."""
     if str(record.get("http_status")) == "403":
         return True
-    return "DENIED" in str(record.get("action", "")).upper()
+    action = str(record.get("action", "")).lower()
+    return action == "block" or "denied" in action

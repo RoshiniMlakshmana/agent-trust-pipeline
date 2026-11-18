@@ -54,24 +54,6 @@ def test_host_matches(host, hosts, ok):
     assert allowlist.host_matches(host, hosts) is ok
 
 
-def test_allowed_file_placeholder_when_empty():
-    text = allowlist.render_allowed_file([])
-    assert text.strip() and "allowed" not in text.lower() and ".invalid" in text
-
-
-def test_squid_conf_default_deny():
-    conf = allowlist.render_squid_conf(["api.example.com"])
-    assert "http_access allow allowed_dstdomain" in conf
-    assert "http_access deny all" in conf
-    assert conf.index("allow allowed_dstdomain") < conf.index("deny all")
-    assert "logformat atpjson" in conf and '"kind":"http"' in conf
-
-
-def test_squid_conf_allow_all_has_no_dstdomain_gate():
-    conf = allowlist.render_squid_conf(["*"])
-    assert "http_access allow all" in conf and "allow allowed_dstdomain" not in conf
-
-
 # ---------------------------------------------------------------------------
 # hardening: sandbox under runsc, infra under runc
 # ---------------------------------------------------------------------------
@@ -99,12 +81,12 @@ def test_infra_runs_under_runc_not_gvisor():
     # The proxy and DNS logger are trusted infrastructure: default runtime (runc), never
     # --runtime=runsc, so they use the embedded resolver reliably.
     args = hardening.infra_run_args(name="atp-proxy-1", image="img", network="net-int",
-                                    mounts=[("/t/squid.conf", "/etc/squid/squid.conf", True)],
+                                    entrypoint="python3", env={"ATP_DECLARED_HOSTS": "a.com"},
                                     labels={"atp-sandbox": "1"})
     assert "--runtime" not in args and "runsc" not in args
     assert [args[i + 1] for i, a in enumerate(args) if a == "--network"] == ["net-int"]
     assert ("--label", "atp-sandbox=1") in _pairs(args)
-    assert "/t/squid.conf:/etc/squid/squid.conf:ro" in args
+    assert ("--entrypoint", "python3") in _pairs(args) and "ATP_DECLARED_HOSTS=a.com" in args
     assert args[-1] == "img"                              # image is last (command appended by caller)
 
 
@@ -252,13 +234,14 @@ def test_up_creates_two_networks_proxy_and_dns(net):
     d, n = net
     n.up()
     assert sorted(internal for _, internal in d.networks) == [False, True]   # one of each
-    # the DNS logger carries the declared hosts; neither infra container is under runsc
+    # proxy and DNS logger both carry the declared hosts; neither infra container is runsc
     dns_run = next(a for a in d.started if n.dns_name in a)
     assert "ATP_DECLARED_HOSTS=allowed.test" in dns_run and "runsc" not in dns_run
+    assert dns_run[-1] == "/opt/atp/dns_logger.py"
     proxy_run = next(a for a in d.started if n.proxy_name in a)
-    assert "runsc" not in proxy_run
+    assert "ATP_DECLARED_HOSTS=allowed.test" in proxy_run and "runsc" not in proxy_run
+    assert proxy_run[-1] == "/opt/atp/forward_proxy.py"
     assert any(c[0] == "network_connect" and c[1] == n.egress_net for c in d.calls)
-    assert "allowed.test" in (n.workdir / "allowed_hosts").read_text()
 
 
 def test_run_sandbox_is_runsc_internal_only_dns_to_logger(net):
