@@ -96,7 +96,7 @@ def _inspect_labels(image: str) -> dict:
     try:
         proc = subprocess.run(["docker", "image", "inspect", "--format",
                                "{{json .Config.Labels}}", image],
-                              capture_output=True, text=True, timeout=INSPECT_TIMEOUT)
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=INSPECT_TIMEOUT)
     except (subprocess.TimeoutExpired, OSError, ValueError):
         return {}
     if proc.returncode != 0:
@@ -166,7 +166,7 @@ def _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume,
 def _cleanup(cmd: list[str]) -> None:
     """Best-effort cleanup command; never raises, never hangs past CLEANUP_TIMEOUT."""
     try:
-        subprocess.run(cmd, timeout=CLEANUP_TIMEOUT, capture_output=True, text=True)
+        subprocess.run(cmd, timeout=CLEANUP_TIMEOUT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     except (subprocess.TimeoutExpired, OSError, ValueError):
         pass
 
@@ -193,7 +193,7 @@ def docker_scan(argv: list[str], target_dir: str | Path, timeout: float,
     name = f"atp-scan-{uuid4().hex[:12]}"
     cmd = _scan_command(argv, target_dir, image, network, mount, extra_mounts, volume, name)
     try:
-        proc = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
+        proc = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True, encoding="utf-8", errors="replace")
     except subprocess.TimeoutExpired as exc:
         force_remove_container(name)
         raise ToolTimeout(f"timeout after {timeout}s") from exc
@@ -254,7 +254,7 @@ def staged_manifest(volume: str, *, image: str = DEFAULT_IMAGE,
            "--name", container, "-v", f"{volume}:{TARGET_MOUNT}:ro", image,
            "python", "-I", "-c", MANIFEST_SCRIPT, TARGET_MOUNT]
     try:
-        proc = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         force_remove_container(container)
         raise ToolTimeout(f"timeout after {timeout}s (staged manifest)") from exc
@@ -288,13 +288,13 @@ def stage_target_volume(target_dir: str | Path, *, image: str = DEFAULT_IMAGE,
     container = f"{name}-cp"
     try:
         subprocess.run(["docker", "volume", "create", name],
-                       check=True, capture_output=True, text=True, timeout=timeout)
+                       check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         # Populate as root (the fresh volume is root-owned); cp -a preserves tree + perms.
         subprocess.run(
             ["docker", "run", "--rm", "--user", "0", "--name", container,
              "-v", f"{target_dir}:/src:ro", "-v", f"{name}:/dst", image,
              "sh", "-c", "cp -a /src/. /dst/"],
-            check=True, capture_output=True, text=True, timeout=timeout)
+            check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         force_remove_container(container)
         remove_volume(name)

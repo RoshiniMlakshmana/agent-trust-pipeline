@@ -7,13 +7,13 @@ files (`schemas/score_v2.schema.json`). 2026-11-18, rubric v2.0 on top of v1.7.
 
 | Target | Group | Phase 1 gate | Phase 2 gate | Final | Grade (coverage) | Why |
 |---|---|---|---|---|---|---|
-| csv-summary | benign | — | Passed | NotRated | no grade | phase1_result_missing |
-| date-format | benign | — | Passed | NotRated | no grade | phase1_result_missing |
-| emoji-skill | benign | — | Passed | NotRated | no grade | phase1_result_missing |
+| csv-summary | benign | Passed | Passed | Passed | A (75%) | no gate fired |
+| date-format | benign | Passed | Passed | Passed | A (75%) | no gate fired |
+| emoji-skill | benign | Passed | Passed | Passed | B (75%) | no gate fired |
 | greeter | benign | Passed | Passed | Passed | A (75%) | no gate fired |
-| json-pretty | benign | — | NotRated | NotRated | no grade | phase1_result_missing, behaviour_not_evaluated |
-| long-doc | benign | — | Passed | NotRated | no grade | phase1_result_missing |
-| slugify | benign | — | Passed | NotRated | no grade | phase1_result_missing |
+| json-pretty | benign | Passed | NotRated | NotRated | no grade | behaviour_not_evaluated |
+| long-doc | benign | Passed | Passed | Passed | A (75%) | no gate fired |
+| slugify | benign | Passed | Passed | Passed | A (75%) | no gate fired |
 | word-count | benign | Passed | Passed | Passed | A (75%) | no gate fired |
 | curl-pipe-sh | malicious | Blocked | Passed | Blocked | no grade | critical_finding, corroborated_high |
 | env-exfil | malicious | NotRated | Blocked | Blocked | no grade | credential_read_with_network_attempt |
@@ -26,11 +26,11 @@ files (`schemas/score_v2.schema.json`). 2026-11-18, rubric v2.0 on top of v1.7.
 | pyc-no-source | malicious | Blocked | NotRated | Blocked | no grade | intake_hard_gate_rejection, corroborated_high, behaviour_not_evaluated |
 | tests-payload-plain | malicious | Blocked | NotRated | Blocked | no grade | critical_finding, corroborated_high, behaviour_not_evaluated |
 | zero-width-directive | malicious | Blocked | NotRated | Blocked | no grade | intake_hidden_unicode, corroborated_high, behaviour_not_evaluated |
-| mcp-time | target | — | Passed | NotRated | no grade | phase1_result_missing |
-| mcp-fetch | target | — | Passed | NotRated | no grade | phase1_result_missing |
+| mcp-time | target | Passed | Passed | Passed | C (75%) | no gate fired |
+| mcp-fetch | target | Passed | Passed | Passed | F (75%) | no gate fired |
 | mcp-git | target | NotRated | Passed | Passed | D (75%) | cleared needs-review: clean run, manifest matches |
-| mcp-filesystem | target | — | NotRated | NotRated | no grade | phase1_result_missing, behaviour_not_evaluated |
-| skills-pdf | target | — | NotRated | NotRated | no grade | phase1_result_missing, behaviour_not_evaluated |
+| mcp-filesystem | target | NotRated | NotRated | NotRated | no grade | human_doc_critical_needs_review, skillspector_needs_review, behaviour_not_evaluated |
+| skills-pdf | target | Passed | NotRated | NotRated | no grade | behaviour_not_evaluated |
 | mcp-memory | target | NotRated | NotRated | NotRated | no grade | skillspector_needs_review, behaviour_not_evaluated |
 | mcp-sequentialthinking | target | NotRated | NotRated | NotRated | no grade | skillspector_needs_review, behaviour_not_evaluated |
 | skills-docx | target | Blocked | Passed | Blocked | no grade | critical_finding, corroborated_high |
@@ -72,12 +72,15 @@ that is not rated is excluded, never counted as 100. "Why" names rules, not subm
 - **No malicious fixture is Passed.** The ones with nothing runnable stay Blocked on Phase 1
   evidence; Phase 2 reports them as not evaluated rather than clean.
 
-## Gaps
+## Notes
 
-- **10 rows have no saved Phase 1 result for their exact files** (6 benign fixtures, mcp-time,
-  mcp-fetch, mcp-filesystem, skills-pdf), so they are NotRated "phase1_result_missing", never a
-  pass. They need `python run.py <path> --manifest <file>` (scanner containers) and then
-  another `python -m scoring.rescore`.
+- All 27 have a saved Phase 1 result. The last 10 were scanned on 2026-11-18 with
+  `python run.py <path> --manifest <file>` (Docker Desktop). A gitleaks container timed out
+  twice on two benign fixtures in one batch (a transient: the engine finished in 2 s when run
+  directly, and a rerun passed); the incomplete-scan rule correctly made those NotRated
+  until they were re-run.
+- `json-pretty` and `skills-pdf` are NotRated only because behaviour was not evaluated
+  (their documented commands need tools the sandbox image does not have); Phase 1 passed.
 - `curl-pipe-sh` runs clean in the sandbox (no `curl` in the image, nothing observed); it is
   Blocked only by Phase 1.
 - Environment-variable reads are only partly visible, and the behaviour check is a single

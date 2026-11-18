@@ -45,7 +45,7 @@ def _git(args: list[str], cwd: str | None = None) -> str:
     base = ["git", "-c", "core.hooksPath=/dev/null", "-c", "advice.detachedHead=false"]
     result = subprocess.run(
         base + args, cwd=cwd, env=env, check=True,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
     )
     return result.stdout.strip()
 
