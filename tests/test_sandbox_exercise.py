@@ -312,3 +312,11 @@ def test_schema_rejects_unknown_fields(cs):
     b["marker"] = "x"
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(b, SCHEMA)
+
+
+def test_image_dependency_and_runtime_dirs_are_counted_as_system_reads(cs):
+    lines = "\n".join(_open_line(p) for p in [
+        "/opt/mcp-deps/anyio/__init__.py", "/opt/atp/sandbox/x.py",
+        "/meta/mcp_x-1.dist-info/METADATA", "/etc/hostname"])
+    b = _build(cs, lines)
+    assert b["files"]["read"] == ["/etc/hostname"] and b["files"]["system_reads"] == 3

@@ -60,15 +60,15 @@ class SandboxNet:
         self._up = True
         return self
 
-    def run_sandbox(self, label, command, *, image=None, timeout=config.SANDBOX_TIMEOUT,
-                    extra_env=None, entrypoint=None, canaries=None,
-                    runtime=config.SANDBOX_RUNTIME, workdir=None, extra_mounts=None) -> dict:
-        """Run one hardened, gVisor-isolated container on the internal network, egress only
-        via the proxy. Waits up to `timeout` (hard), captures logs, then force-removes it.
+    def sandbox_run_args(self, label, command, *, image=None, extra_env=None, entrypoint=None,
+                         canaries=None, runtime=config.SANDBOX_RUNTIME, workdir=None,
+                         extra_mounts=None):
+        """(container name, `docker run` args) for one hardened sandbox container on the
+        internal network, egress only via the proxy. The name is registered for teardown.
         canaries: a CanarySet whose fake secrets are bind-mounted read-only and whose env
         vars are set (the only secrets that ever enter a sandbox). runtime / workdir /
         extra_mounts ((host, container, read_only) tuples) are for P2-5 (runsc-trace, the
-        skill mounted read-only). Returns the full container id under "id"."""
+        submission mounted read-only)."""
         name = f"atp-sbx-run-{self.run_id}-{label}"
         # Point the sandbox straight at the DNS logger (bypass the gVisor-broken 127.0.0.11).
         resolv = self.workdir / f"resolv-{label}.conf"
@@ -87,6 +87,16 @@ class SandboxNet:
             entrypoint=entrypoint, resolv_conf=str(resolv), mounts=mounts, runtime=runtime,
             workdir=workdir)
         self._containers.append(name)
+        return name, args
+
+    def run_sandbox(self, label, command, *, image=None, timeout=config.SANDBOX_TIMEOUT,
+                    extra_env=None, entrypoint=None, canaries=None,
+                    runtime=config.SANDBOX_RUNTIME, workdir=None, extra_mounts=None) -> dict:
+        """Run one such container detached. Waits up to `timeout` (hard), captures logs,
+        then force-removes it. Returns the full container id under "id"."""
+        name, args = self.sandbox_run_args(
+            label, command, image=image, extra_env=extra_env, entrypoint=entrypoint,
+            canaries=canaries, runtime=runtime, workdir=workdir, extra_mounts=extra_mounts)
         try:
             cid = self.docker.run_detached(args)
             exit_code = self.docker.wait(name, timeout)

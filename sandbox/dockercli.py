@@ -67,6 +67,10 @@ class Docker:
         out = self._run(["logs", name], check=False)
         return (out.stdout or "") + (out.stderr or "")
 
+    def container_id(self, name) -> str:
+        """The full container id (runsc names its trace log directory after it)."""
+        return self._run(["inspect", "-f", "{{.Id}}", name]).stdout.strip()
+
     def exec_rc(self, name, cmd, *, timeout=15) -> int:
         try:
             return self._run(["exec", name, *cmd], timeout=timeout, check=False).returncode

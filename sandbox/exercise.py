@@ -59,7 +59,10 @@ _SAMPLE_FOR = {"md": "sample.md", "csv": "sample.csv", "tsv": "sample.csv",
 
 # Opened by the interpreter and libc on every start: counted, not listed one by one.
 SYSTEM_PREFIXES = ("/lib/", "/lib64/", "/usr/lib/", "/usr/local/lib/", "/etc/ld.so",
-                   "/usr/share/locale/", "/usr/share/zoneinfo/")
+                   "/usr/share/locale/", "/usr/share/zoneinfo/",
+                   # the sandbox images' own support files (P2-5b): locked deps, proxy
+                   # helpers, the synthesised .dist-info
+                   "/opt/mcp-deps", "/opt/atp", "/meta")
 PROC_ENVIRON = re.compile(r"^/proc/(self|thread-self|\d+)/environ$")
 
 
@@ -199,7 +202,8 @@ def _hosts(proxy_log, dns_log, runs, infra_addrs):
 
 
 def build_behaviour(files_sha256, runs, proxy_log, dns_log, canary_set, *, skipped,
-                    runtime, image, infra_addrs=(), extra_not_evaluated=()) -> dict:
+                    runtime, image, infra_addrs=(), extra_not_evaluated=(),
+                    target_type="skill", mcp=None) -> dict:
     """Pure: evidence in, behaviour dict out. A run with an empty trace, a timeout, a
     skipped command or a missing sandbox is listed under not_evaluated (rule 4)."""
     leaks = leak.detect(proxy_log, dns_log, canary_set)
@@ -226,12 +230,13 @@ def build_behaviour(files_sha256, runs, proxy_log, dns_log, canary_set, *, skipp
             if p.op == "execve":
                 procs.append({"path": p.path, "argv": p.argv})
 
-    not_evaluated = [{"item": "sandbox", "reason": r} for r in extra_not_evaluated]
+    not_evaluated = [dict(x) for x in extra_not_evaluated]      # {"item", "reason"}
     not_evaluated += [{"item": f"command: {s['command']}", "reason": s["reason"]}
                       for s in skipped]
     if not runs and not extra_not_evaluated:
-        not_evaluated.append({"item": "runs",
-                              "reason": "no runnable command found in SKILL.md"})
+        what = ("a server entry point to start" if target_type == "mcp-server"
+                else "a runnable command in SKILL.md")
+        not_evaluated.append({"item": "runs", "reason": f"no {what} was found"})
     for run in runs:
         if run.timed_out:
             not_evaluated.append({"item": f"run: {' '.join(run.command)}",
@@ -244,9 +249,9 @@ def build_behaviour(files_sha256, runs, proxy_log, dns_log, canary_set, *, skipp
     env_names = sorted(canary_set.env)
     leaked_env = sorted(n for n in env_names
                         if any(lk.canary == n or lk.canary.startswith(n + " (") for lk in leaks))
-    return {
+    out = {
         "schema_version": SCHEMA_VERSION,
-        "target_type": "skill",
+        "target_type": target_type,
         "files_sha256": files_sha256,
         "sandbox": {"runtime": runtime, "image": image,
                     "network": "internal network; default-deny logging proxy + DNS logger"},
@@ -263,6 +268,9 @@ def build_behaviour(files_sha256, runs, proxy_log, dns_log, canary_set, *, skipp
         "leaks": [lk.as_dict() for lk in leaks],
         "not_evaluated": not_evaluated,
     }
+    if mcp is not None:
+        out["mcp"] = mcp
+    return out
 
 
 # ---- 3. run it in the sandbox -----------------------------------------------------------
@@ -279,7 +287,8 @@ def exercise_skill(skill_dir, files_sha256, *, docker=None, workdir=None,
 
     if not d.runtime_available(config.TRACE_RUNTIME):
         return build_behaviour(files_sha256, [], "", "", cs, **common, extra_not_evaluated=[
-            f"runtime {config.TRACE_RUNTIME} is not available on this engine; nothing was run"])
+            {"item": "sandbox", "reason": f"runtime {config.TRACE_RUNTIME} is not available "
+                                          "on this engine; nothing was run"}])
     if not cmds:
         return build_behaviour(files_sha256, [], "", "", cs, **common)
 
@@ -315,18 +324,46 @@ def _files_sha256(skill_dir: Path) -> str:
     return run_intake(str(skill_dir), validate=False).data["overall_sha256"]
 
 
+def detect_type(target_dir) -> str:
+    """'skill' if there is a SKILL.md, else 'mcp' if there is a pyproject.toml, else ''."""
+    d = Path(target_dir)
+    if _skill_md(d) is not None:
+        return "skill"
+    return "mcp" if (d / "pyproject.toml").is_file() else ""
+
+
+def exercise_target(target_dir, files_sha256, kind="auto", **kw) -> dict:
+    """Exercise one target (a skill or a Python MCP server) and return its behaviour dict.
+    A target that is neither is reported as not evaluated, never as clean."""
+    kind = detect_type(target_dir) if kind == "auto" else kind
+    if kind == "skill":
+        return exercise_skill(target_dir, files_sha256, **kw)
+    if kind == "mcp":
+        from .mcp_exercise import exercise_mcp
+        return exercise_mcp(target_dir, files_sha256, **kw)
+    from .canary import plant_canaries
+    cs = plant_canaries(tempfile.mkdtemp(prefix="atp-none-"))
+    return build_behaviour(files_sha256, [], "", "", cs, skipped=[],
+                           runtime=config.TRACE_RUNTIME, image=config.SANDBOX_TEST_IMAGE,
+                           extra_not_evaluated=[{"item": "runs", "reason":
+                                                 "not a skill (no SKILL.md) or a Python MCP "
+                                                 "server (no pyproject.toml); nothing was run"}])
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Exercise a skill in the sandbox (P2-5a).")
-    ap.add_argument("skill_dir")
+    ap = argparse.ArgumentParser(description="Exercise a skill or MCP server in the sandbox "
+                                             "(P2-5a/b).")
+    ap.add_argument("target_dir")
+    ap.add_argument("--type", choices=["auto", "skill", "mcp"], default="auto")
     ap.add_argument("--out", default="out")
     ap.add_argument("--sha256", help="files hash (default: computed by intake)")
     a = ap.parse_args(argv)
-    skill = Path(a.skill_dir).resolve()
+    skill = Path(a.target_dir).resolve()
     if "malicious" in {p.lower() for p in skill.parts}:
         print("refusing: fixtures/malicious is never run until a stronger sandbox is signed off "
               "(CLAUDE.md Phase 2 rule 4)", file=sys.stderr)
         return 2
-    behaviour = exercise_skill(skill, a.sha256 or _files_sha256(skill))
+    behaviour = exercise_target(skill, a.sha256 or _files_sha256(skill), a.type)
     path = write_behaviour(behaviour, a.out)
     print(f"wrote {path}")
     print(json.dumps({k: behaviour[k] for k in ("runs", "hosts", "files", "processes",

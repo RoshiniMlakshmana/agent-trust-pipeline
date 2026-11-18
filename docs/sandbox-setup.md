@@ -110,3 +110,16 @@ with the canaries planted and the proxy/DNS logs scanned, and writes
 count; commands are never given to a shell, and only python/python3/sh/bash scripts inside the
 skill run. Env-var reads are only partly visible (strace does not see `getenv`): the file lists
 the exposed names, `/proc/*/environ` opens and any variable whose canary left. Benign fixtures only.
+
+## P2-5b: exercising an MCP server
+
+`python3 -m sandbox.exercise targets/mcp-servers/src/time --out out` (inside WSL; `--type mcp`
+is auto-detected from pyproject.toml). The server runs in the `runsc-trace` sandbox, started
+from its first `[project.scripts]` entry; our client talks to it over `docker run --interactive`:
+initialize, tools/list (all pages), then each tool once with harmless arguments from its
+inputSchema. behaviour.json gets an `mcp` section: server info, protocol version, the tool
+definitions verbatim, their SHA-256 (`tools_hash`), and per call: arguments, isError, output
+size and whether a canary marker appeared in the output. Tool outputs are never stored.
+Build the deps image first: `docker --host unix:///run/docker-native.sock build -f
+docker/Dockerfile.sandbox-mcp -t atp-sandbox-mcp-time:latest .` (needs network at build only).
+Only Python servers with an entry point are supported; others are listed as not evaluated.

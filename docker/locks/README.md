@@ -30,3 +30,9 @@ docker run --rm -v "$PWD:/locks" atp-lockgen sh -c '
 
 When bumping a version, also update the matching `ATP_PIN_*` value in
 `docker/Dockerfile.scanners`.
+
+## MCP sandbox image (P2-5b)
+
+| File | Produced from |
+|---|---|
+| `mcp-time.txt` | `uv export --frozen --no-dev --no-emit-project` of the mcp-time target's own `uv.lock` (targets/mcp-servers/src/time), run in the lockgen image with `--network none`. Installed by `docker/Dockerfile.sandbox-mcp` into `/opt/mcp-deps` (CPython 3.11, Debian 12). Holds only third-party dependencies; the submitted server is never installed. |

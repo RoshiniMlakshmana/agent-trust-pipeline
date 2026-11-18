@@ -37,3 +37,9 @@ def docker_prefix() -> list:
 # runsc writes one log directory per container, named by the full container id.
 TRACE_RUNTIME = "runsc-trace"
 TRACE_LOG_ROOT = "/var/log/runsc-trace"
+
+# P2-5b: image holding only the target's hash-locked third-party deps
+# (docker/Dockerfile.sandbox-mcp); the submitted server is mounted read-only and put on
+# PYTHONPATH at run time.
+MCP_IMAGE = "atp-sandbox-mcp-time:latest"
+MCP_DEPS_PATH = "/opt/mcp-deps"
