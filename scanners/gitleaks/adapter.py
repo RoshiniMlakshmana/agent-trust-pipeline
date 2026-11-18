@@ -88,8 +88,13 @@ def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIME
         tail = (result.stderr or "").strip().splitlines()[-1:] or [""]
         return ScanResult([], [not_evaluated(ENGINE, f"exit code {result.returncode}: {tail[0]}")])
 
+    # gitleaks prints "[]" when it finds nothing, so no output at all means the stream was
+    # lost or the tool misbehaved: not evaluated, never "no leaks" (CLAUDE.md rule 4).
+    if not (result.stdout or "").strip():
+        return ScanResult([], [not_evaluated(ENGINE, "no output from gitleaks (expected a JSON "
+                                                     "report, at least \"[]\")")])
     try:
-        raw = json.loads(result.stdout or "[]")
+        raw = json.loads(result.stdout)
     except json.JSONDecodeError as exc:
         return ScanResult([], [not_evaluated(ENGINE, f"unparsable JSON output: {exc}")])
     if not isinstance(raw, list):

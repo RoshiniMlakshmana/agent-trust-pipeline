@@ -138,3 +138,19 @@ def test_unparsable_output_becomes_not_evaluated(tmp_path):
     result = run(tmp_path, scan_fn=_fake_scan(stdout="not json"), version_fn=lambda: VERSION)
     assert result.findings == []
     assert "unparsable JSON" in result.not_evaluated[0]["reason"]
+
+
+# gitleaks always prints "[]" when there are no leaks, so no output at all means the stream
+# was lost or the tool misbehaved. That must never read as "no leaks" (CLAUDE.md rule 4).
+@pytest.mark.parametrize("stdout", ["", None, "   \n"])
+def test_empty_or_missing_stdout_is_not_evaluated_never_clean(tmp_path, stdout):
+    result = run(tmp_path, scan_fn=_fake_scan(stdout=stdout), version_fn=lambda: VERSION)
+    assert result.findings == []
+    assert len(result.not_evaluated) == 1
+    assert result.not_evaluated[0]["engine"] == "gitleaks"
+    assert "no output" in result.not_evaluated[0]["reason"]
+
+
+def test_a_real_empty_report_is_still_clean(tmp_path):
+    result = run(tmp_path, scan_fn=_fake_scan(stdout="[]\n"), version_fn=lambda: VERSION)
+    assert result.findings == [] and result.not_evaluated == []
