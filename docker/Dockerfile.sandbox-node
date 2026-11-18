@@ -1,0 +1,28 @@
+# Sandbox image for Node skills and Node/TypeScript MCP servers (P2-5, Node). Build context is
+# the repo root, and the build needs network (the registry); running the image never does:
+#   docker --host unix:///run/docker-native.sock build -f docker/Dockerfile.sandbox-node \
+#          -t atp-sandbox-node:latest .
+#
+# Built like the Python image: it holds ONLY third-party dependencies, installed at build time
+# from a lockfile (docker/locks/node/package-lock.json, cut from the upstream monorepo's own
+# lock at the pinned commit by `python -m sandbox.node_lock`; every package keeps its locked
+# version and SHA-512 integrity). `npm ci --ignore-scripts` means NO package's install script
+# runs. The submitted code is never installed or built here: it is mounted read-only at /server
+# and, for TypeScript, transpiled inside the sandbox by sandbox/node/run_ts_server.mjs (the
+# typescript package's transpileModule -- no tsc, none of the submission's own scripts).
+# python3 is included so a skill that mixes node and python scripts can run in one container.
+FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/node-deps
+COPY docker/locks/node/package.json docker/locks/node/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund \
+ && npm cache clean --force
+
+COPY sandbox/node/run_ts_server.mjs /opt/node-deps/run_ts_server.mjs
+RUN chmod -R a+rX /opt/node-deps
+
+ENTRYPOINT ["node"]

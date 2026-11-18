@@ -160,14 +160,23 @@ def test_a_crashing_exerciser_is_recorded_as_not_evaluated_not_dropped(tmp_path)
     assert "secret detail" not in json.dumps(b) and row[3]["not_evaluated"] >= 1
 
 
-def test_node_servers_are_not_evaluated_with_a_clear_reason(tmp_path):
+def test_a_node_package_without_a_bin_is_not_evaluated_with_a_clear_reason(tmp_path):
     d = tmp_path / "ts"
     d.mkdir()
     (d / "package.json").write_text("{}")
     b = exercise.exercise_target(d, SHA)
     jsonschema.validate(b, SCHEMA)
-    assert b["runs"] == [] and any("Node" in n["reason"] for n in b["not_evaluated"])
-    assert b["target_type"] == "unsupported"                 # not mislabelled as a skill
+    assert b["runs"] == [] and any("bin" in n["reason"] for n in b["not_evaluated"])
+    assert b["target_type"] == "mcp-server"                  # a Node package is an MCP candidate
+
+
+def test_something_that_is_neither_skill_nor_mcp_is_unsupported(tmp_path):
+    d = tmp_path / "x"
+    d.mkdir()
+    (d / "README.md").write_text("hi")
+    b = exercise.exercise_target(d, SHA)
+    jsonschema.validate(b, SCHEMA)
+    assert b["target_type"] == "unsupported" and b["runs"] == []
 
 
 def test_no_runnable_command_message_reads_cleanly():
@@ -207,3 +216,10 @@ def test_canary_read_alone_and_no_read_cells():
                                                   "system_reads": 0}))
     assert "no (canary read)" in run_all.render_table([("g", "x", "skill", only)])
     assert run_all.summarize_behaviour(beh())["canary_read"] is False
+
+
+def test_node_runtime_reads_are_baseline_not_undeclared():
+    b = beh(files={"read": ["/etc/ssl/openssl.cnf", "/proc/meminfo", "/usr/local/bin/node",
+                            "/srv/data"], "written": [], "sensitive_reads": [],
+                   "system_reads": 0})
+    assert run_all.summarize_behaviour(b)["files_read_undeclared"] == ["/srv/data"]

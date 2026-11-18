@@ -62,7 +62,7 @@ class SandboxNet:
 
     def sandbox_run_args(self, label, command, *, image=None, extra_env=None, entrypoint=None,
                          canaries=None, runtime=config.SANDBOX_RUNTIME, workdir=None,
-                         extra_mounts=None):
+                         extra_mounts=None, extra_tmpfs=None):
         """(container name, `docker run` args) for one hardened sandbox container on the
         internal network, egress only via the proxy. The name is registered for teardown.
         canaries: a CanarySet whose fake secrets are bind-mounted read-only and whose env
@@ -85,7 +85,7 @@ class SandboxNet:
             dns_ip=self.dns_ip, proxy_url=f"http://{self.proxy_ip}:{config.PROXY_PORT}",
             command=command, labels={config.LABEL: self.run_id}, extra_env=env,
             entrypoint=entrypoint, resolv_conf=str(resolv), mounts=mounts, runtime=runtime,
-            workdir=workdir)
+            workdir=workdir, extra_tmpfs=extra_tmpfs)
         self._containers.append(name)
         return name, args
 

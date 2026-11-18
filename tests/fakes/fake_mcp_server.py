@@ -1,6 +1,7 @@
 """A tiny stand-in MCP server over stdio for tests (OUR code, not a submission).
 
 FAKE_MODE: ok | noisy | hang_tools | oversize | crash | paginate | toolerror | echo_env | badinit
+          | roots | sampling
 FAKE_LOG:  file that receives one line per client message method (to check call order).
 """
 import json
@@ -39,7 +40,17 @@ for line in sys.stdin:
         continue
     method, mid = msg.get("method"), msg.get("id")
     log(method or "response")
+    if method is None and mid in (77, 88):            # the client's answer to our request
+        log(("# roots-reply " if mid == 77 else "# sampling-reply ")
+            + json.dumps(msg.get("result", msg.get("error", {})).get("code")
+                         if "error" in msg else msg.get("result"), sort_keys=True))
+    if method == "notifications/initialized" and MODE in ("roots", "sampling"):
+        if MODE == "roots":
+            send({"jsonrpc": "2.0", "id": 77, "method": "roots/list"})
+        else:
+            send({"jsonrpc": "2.0", "id": 88, "method": "sampling/createMessage", "params": {}})
     if method == "initialize":
+        log("# caps " + json.dumps((msg.get("params") or {}).get("capabilities"), sort_keys=True))
         if MODE == "badinit":
             send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32600, "message": "nope"}})
             continue

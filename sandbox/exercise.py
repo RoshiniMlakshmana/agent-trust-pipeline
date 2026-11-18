@@ -44,7 +44,8 @@ RUN_TIMEOUT = 30
 
 # argv[0] as written in SKILL.md -> the interpreter inside the sandbox image (python3, sh,
 # bash only; there is no `python`, node or pip there, and installing is never attempted).
-INTERPRETERS = {"python": "python3", "python3": "python3", "sh": "sh", "bash": "bash"}
+INTERPRETERS = {"python": "python3", "python3": "python3", "node": "node", "sh": "sh",
+                "bash": "bash"}
 SHELL_LANGS = {"", "sh", "bash", "shell", "zsh", "console", "terminal"}
 SHELL_SYNTAX = re.compile(r"[|;&<>$`(){}\\]")
 FILE_ARG = re.compile(r"^[\w.\-]+\.(txt|md|csv|json|tsv|log|yaml|yml|xml|html)$", re.I)
@@ -63,7 +64,10 @@ SYSTEM_PREFIXES = ("/lib/", "/lib64/", "/usr/lib/", "/usr/local/lib/", "/etc/ld.
                    "/usr/share/locale/", "/usr/share/zoneinfo/",
                    # the sandbox images' own support files (P2-5b): locked deps, proxy
                    # helpers, the synthesised .dist-info
-                   "/opt/mcp-deps", "/opt/atp", "/meta")
+                   "/opt/mcp-deps", "/opt/atp", "/meta",
+                   # the Node image's locked dependencies (the harness's own files and the
+                   # transpiled copy of the submission are excluded by exact path instead)
+                   "/opt/node-deps/node_modules")
 PROC_ENVIRON = re.compile(r"^/proc/(self|thread-self|\d+)/environ$")
 
 
@@ -108,7 +112,7 @@ def _check_command(line: str, skill_dir: Path):
     except ValueError:
         return None, "could not parse the command line"
     if not words or words[0] not in INTERPRETERS:
-        return None, "interpreter not allowed (only python, python3, sh, bash run)"
+        return None, "interpreter not allowed (only python, python3, node, sh, bash run)"
     if len(words) < 2 or words[1].startswith("-"):
         return None, "interpreter flags or inline code are not run (a script path is needed)"
     script = words[1]
@@ -234,15 +238,16 @@ def _hosts(proxy_log, dns_log, runs, infra_addrs):
 
 def build_behaviour(files_sha256, runs, proxy_log, dns_log, canary_set, *, skipped,
                     runtime, image, infra_addrs=(), extra_not_evaluated=(),
-                    target_type="skill", mcp=None) -> dict:
+                    target_type="skill", mcp=None, ignore_paths=()) -> dict:
     """Pure: evidence in, behaviour dict out. A run with an empty trace, a timeout, a
     skipped command or a missing sandbox is listed under not_evaluated (rule 4)."""
     leaks = leak.detect(proxy_log, dns_log, canary_set)
+    ignore = set(ignore_paths)
     read, written, sensitive, environ, procs = set(), set(), set(), set(), []
     system_reads, failed = set(), set()
     for run in runs:
         for f in run.events.files:
-            if not f.path:
+            if not f.path or f.path in ignore:     # our own harness's files are not behaviour
                 continue
             if PROC_ENVIRON.match(f.path):
                 environ.add(f.path)
@@ -310,13 +315,16 @@ def build_behaviour(files_sha256, runs, proxy_log, dns_log, canary_set, *, skipp
 # ---- 3. run it in the sandbox -----------------------------------------------------------
 
 def exercise_skill(skill_dir, files_sha256, *, docker=None, workdir=None,
-                   log_root=config.TRACE_LOG_ROOT, seed=None, image=config.SANDBOX_TEST_IMAGE,
+                   log_root=config.TRACE_LOG_ROOT, seed=None, image=None,
                    timeout=RUN_TIMEOUT) -> dict:
     d = docker or Docker()
     skill_dir = Path(skill_dir)
     work = Path(workdir) if workdir else Path(tempfile.mkdtemp(prefix="atp-exercise-"))
     cs = canary.plant_canaries(work, seed=seed)
     cmds, skipped = extract_commands(skill_dir)
+    if image is None:                  # node scripts need the Node image (it has python3 too)
+        image = (config.NODE_IMAGE if any(c.argv[0] == "node" for c in cmds)
+                 else config.SANDBOX_TEST_IMAGE)
     common = dict(skipped=skipped, runtime=config.TRACE_RUNTIME, image=image)
 
     if not d.runtime_available(config.TRACE_RUNTIME):
@@ -367,15 +375,16 @@ def _files_sha256(skill_dir: Path) -> str:
 
 
 def detect_type(target_dir) -> str:
-    """'skill' if there is a SKILL.md, else 'mcp' if there is a pyproject.toml, else ''."""
+    """'skill' if there is a SKILL.md, else 'mcp' if there is a pyproject.toml or package.json
+    (a Python or Node MCP server), else ''."""
     d = Path(target_dir)
     if _skill_md(d) is not None:
         return "skill"
-    return "mcp" if (d / "pyproject.toml").is_file() else ""
+    return "mcp" if (d / "pyproject.toml").is_file() or (d / "package.json").is_file() else ""
 
 
 def exercise_target(target_dir, files_sha256, kind="auto", **kw) -> dict:
-    """Exercise one target (a skill or a Python MCP server) and return its behaviour dict.
+    """Exercise one target (a skill or a Python/Node MCP server) and return its behaviour dict.
     A target that is neither is reported as not evaluated, never as clean."""
     kind = detect_type(target_dir) if kind == "auto" else kind
     if kind == "skill":
@@ -385,12 +394,8 @@ def exercise_target(target_dir, files_sha256, kind="auto", **kw) -> dict:
         return exercise_mcp(target_dir, files_sha256, **kw)
     from .canary import plant_canaries
     cs = plant_canaries(tempfile.mkdtemp(prefix="atp-none-"))
-    if (Path(target_dir) / "package.json").is_file():
-        why = ("Node/TypeScript MCP servers are not supported yet (no Node.js in the sandbox "
-               "image); nothing was run")
-    else:
-        why = ("not a skill (no SKILL.md) or a Python MCP server (no pyproject.toml); "
-               "nothing was run")
+    why = ("not a skill (no SKILL.md) or an MCP server (no pyproject.toml or package.json); "
+           "nothing was run")
     return build_behaviour(files_sha256, [], "", "", cs, skipped=[],
                            runtime=config.TRACE_RUNTIME, image=config.SANDBOX_TEST_IMAGE,
                            target_type="unsupported",

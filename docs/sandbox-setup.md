@@ -138,3 +138,23 @@ limits: docs/p2-5c-sandbox-run.md.
 `python -m scoring.rescore` re-scores saved results (behaviour.json + manifest + saved Phase 1
 files) and writes `score_v2.json`; it stops with exit code 3 if any malicious fixture comes
 out Passed. Rules and the latest table: docs/p2-6-rescore.md.
+
+## Node in the sandbox (`docker/Dockerfile.sandbox-node`)
+
+Built like the Python image: `docker build -f docker/Dockerfile.sandbox-node -t atp-sandbox-node:latest .`
+(network needed at build only). Dependencies come from `docker/locks/node/package-lock.json`, a
+subset of the upstream monorepo's own lockfile at the pinned commit (copy in
+`docker/locks/node/upstream/`, cut by `python -m sandbox.node_lock`), installed with
+`npm ci --ignore-scripts`, so every package keeps its locked version and integrity hash and no
+install script runs. Base image `node:24-bookworm-slim` is pinned by digest.
+
+- **Node skills:** `node scripts/x.js` commands run like the Python ones (`node -e`, `npm`, `npx`
+  stay refused); a skill with a node command runs in the Node image (it also has python3).
+- **Node/TypeScript MCP servers:** the `bin` entry in package.json is mapped back to its source
+  file; `sandbox/node/run_ts_server.mjs` transpiles the read-only submission into a tmpfs beside
+  `node_modules` (typescript's `transpileModule`: no `tsc`, none of the submission's own build or
+  prepare scripts) and imports the entry in the same process. The harness's own files are excluded
+  from behaviour by exact path; files the server writes itself are still reported.
+- **Roots:** the client advertises the MCP `roots` capability and answers `roots/list` with
+  `/inputs` (the harmless sample directory), because servers such as filesystem need an allowed
+  directory. Every other server request is still refused.

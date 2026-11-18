@@ -25,13 +25,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import posixpath
 import queue
 import re
 import subprocess
 import threading
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import canary, config, exercise, leak, trace
@@ -59,8 +60,12 @@ class McpError(Exception):
 # ---- the stdio client ---------------------------------------------------------------------
 
 class McpSession:
-    def __init__(self, proc, *, request_timeout=REQUEST_TIMEOUT, max_line=MAX_LINE):
+    def __init__(self, proc, *, request_timeout=REQUEST_TIMEOUT, max_line=MAX_LINE,
+                 roots=None):
         self.proc = proc
+        # Directories the client offers through the roots protocol (what a server such as
+        # filesystem needs to know which directory it may use): only the harmless sample dir.
+        self.roots = list(roots) if roots is not None else [f"file://{exercise.INPUTS_MOUNT}"]
         self.request_timeout = request_timeout
         self.max_line = max_line
         self.noise_lines = 0
@@ -129,10 +134,15 @@ class McpSession:
                 self.noise_lines += 1
                 continue
             if "method" in obj:
-                if "id" in obj:                       # a request OF the client: refuse it
+                if "id" in obj:                       # a request OF the client
                     self.server_requests += 1
-                    self._send({"jsonrpc": "2.0", "id": obj["id"],
-                                "error": {"code": -32601, "message": "not supported"}})
+                    if obj.get("method") == "roots/list":     # answered with the sample dir only
+                        self._send({"jsonrpc": "2.0", "id": obj["id"], "result": {"roots": [
+                            {"uri": u, "name": u.rstrip("/").rsplit("/", 1)[-1]}
+                            for u in self.roots]}})
+                    else:                                    # everything else is refused
+                        self._send({"jsonrpc": "2.0", "id": obj["id"],
+                                    "error": {"code": -32601, "message": "not supported"}})
                 continue                              # notifications are ignored
             if obj.get("id") != rid:
                 continue
@@ -152,7 +162,7 @@ class McpSession:
 
     def initialize(self):
         result = self.request("initialize", {
-            "protocolVersion": PROTOCOL_VERSION, "capabilities": {},
+            "protocolVersion": PROTOCOL_VERSION, "capabilities": {"roots": {}},
             "clientInfo": {"name": "atp-sandbox-exerciser", "version": "1"}})
         self.notify("notifications/initialized")
         return result
@@ -316,11 +326,64 @@ class ServerSpec:
     name: str
     version: str
     source: str = "pyproject.toml [project.scripts]"
+    kind: str = "python"                  # "python" | "node"
+    tmpfs: list = field(default_factory=list)       # extra (path, options) writable tmpfs mounts
 
 
 def discover_server(server_dir):
-    """-> (ServerSpec, None) or (None, reason). Reads pyproject.toml only."""
+    """-> (ServerSpec, None) or (None, reason): a Python project (pyproject.toml) or a Node one
+    (package.json). Reads those files only."""
     d = Path(server_dir)
+    if (d / "pyproject.toml").is_file():
+        return _discover_python(d)
+    if (d / "package.json").is_file():
+        return _discover_node(d)
+    return None, ("no pyproject.toml or package.json (only Python and Node servers with an "
+                  "entry point are supported)")
+
+
+_BIN = re.compile(r"^(?:\./)?(?:[A-Za-z0-9_@-][A-Za-z0-9_@.-]*/)*[A-Za-z0-9_@-][A-Za-z0-9_@.-]*"
+                  r"\.(?:js|mjs|cjs)$")
+_BUILD_DIRS = ("dist", "build", "lib", "out")
+_SOURCE_EXTS = (".ts", ".mts", ".js", ".mjs", ".cjs")
+
+
+def _discover_node(d: Path):
+    """The server's `bin` entry names the BUILT file (dist/index.js). The harness transpiles the
+    TypeScript source in the sandbox instead of running the submission's build, so map the bin
+    path back to a source file inside the submission."""
+    try:
+        data = json.loads((d / "package.json").read_text(encoding="utf-8"))
+    except Exception:
+        return None, "package.json could not be parsed"
+    bin_ = data.get("bin") if isinstance(data, dict) else None
+    if isinstance(bin_, dict) and bin_:
+        bin_ = next(iter(bin_.values()))
+    if not bin_:
+        return None, "no bin entry point in package.json (a Node server needs one)"
+    if not isinstance(bin_, str) or not _BIN.match(bin_) or ".." in bin_.split("/"):
+        return None, "bin path is not a plain relative .js/.mjs/.cjs path"
+    rel = posixpath.normpath(bin_)
+    stem = rel.rsplit(".", 1)[0]
+    parts = stem.split("/")
+    unbuilt = "/".join(parts[1:]) if parts[0] in _BUILD_DIRS and len(parts) > 1 else stem
+    cands = [f"{prefix}{unbuilt}{ext}" for prefix in ("", "src/") for ext in _SOURCE_EXTS]
+    cands.append(rel)
+    root = d.resolve()
+    for cand in cands:
+        p = d / cand
+        try:
+            if p.is_file() and p.resolve().relative_to(root):
+                return ServerSpec(["node", config.NODE_HARNESS, SERVER_MOUNT, cand], [],
+                                  str(data.get("name") or "server"),
+                                  str(data.get("version") or "0"), "package.json bin",
+                                  "node", [(config.NODE_APP_DIR, config.NODE_APP_TMPFS)]), None
+        except ValueError:
+            continue
+    return None, "bin source file was not found in the submission"
+
+
+def _discover_python(d: Path):
     pp = d / "pyproject.toml"
     if not pp.is_file():
         return None, "no pyproject.toml (only Python servers with an entry point are supported)"
@@ -350,6 +413,39 @@ def discover_server(server_dir):
                       str(project.get("version") or "0")), None
 
 
+# Mirrors sandbox/node/run_ts_server.mjs: what it skips and what it writes under the app dir.
+_NODE_SKIP_DIRS = {"node_modules", ".git", "dist", "build", "coverage", "__tests__"}
+_NODE_SKIP_FILE = re.compile(r"(\.d\.ts|\.test\.[cm]?[jt]s|\.spec\.[cm]?[jt]s|"
+                             r"^vitest\.config\..*|^eslint\.config\..*)$")
+_NODE_COPY_EXT = {".json", ".js", ".mjs", ".cjs", ".txt", ".md"}
+
+
+def node_harness_paths(server_dir) -> set:
+    """Container paths the Node harness itself touches: its own files, the dependency tree
+    roots and the transpiled copy of the submission under the app dir. They are excluded from
+    behaviour by exact path, so a file the SERVER writes (a data file, a dropped script) is still
+    reported."""
+    import os
+    app = config.NODE_APP_DIR
+    out = {config.NODE_DEPS_DIR, app, config.NODE_HARNESS, config.NODE_DEPS_DIR + "/package.json"}
+    root = Path(server_dir)
+    for dirpath, dirs, files in os.walk(root, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if d not in _NODE_SKIP_DIRS
+                         and not os.path.islink(os.path.join(dirpath, d)))
+        rel = Path(dirpath).relative_to(root).as_posix()
+        base = app if rel == "." else f"{app}/{rel}"
+        out.add(base)
+        for f in files:
+            if _NODE_SKIP_FILE.search(f) or os.path.islink(os.path.join(dirpath, f)):
+                continue
+            ext = os.path.splitext(f)[1]
+            if ext in (".ts", ".mts"):
+                out.add(f"{base}/{f[:-len(ext)]}{'.js' if ext == '.ts' else '.mjs'}")
+            elif ext in _NODE_COPY_EXT:
+                out.add(f"{base}/{f}")
+    return out
+
+
 def write_dist_info(meta_dir, name, version) -> Path:
     """A minimal .dist-info so importlib.metadata.version(name) works without installing
     anything. Values are reduced to a safe character set (no newlines, no extra headers)."""
@@ -375,7 +471,7 @@ def _short(v, n=200):
 
 
 def exercise_mcp(server_dir, files_sha256, *, docker=None, workdir=None,
-                 log_root=config.TRACE_LOG_ROOT, seed=None, image=config.MCP_IMAGE,
+                 log_root=config.TRACE_LOG_ROOT, seed=None, image=None,
                  spawn=None, request_timeout=REQUEST_TIMEOUT, timeout=OVERALL_TIMEOUT) -> dict:
     import tempfile
 
@@ -384,7 +480,8 @@ def exercise_mcp(server_dir, files_sha256, *, docker=None, workdir=None,
     server_dir = Path(server_dir)
     work = Path(workdir) if workdir else Path(tempfile.mkdtemp(prefix="atp-mcp-"))
     cs = canary.plant_canaries(work, seed=seed)
-    common = dict(skipped=[], runtime=config.TRACE_RUNTIME, image=image, target_type="mcp-server")
+    common = dict(skipped=[], runtime=config.TRACE_RUNTIME, image=image or config.MCP_IMAGE,
+                  target_type="mcp-server")
     empty_mcp = {"server_info": {"name": None, "version": None}, "protocol_version": None,
                  "tools_hash": None, "tools": [], "calls": []}
 
@@ -392,18 +489,24 @@ def exercise_mcp(server_dir, files_sha256, *, docker=None, workdir=None,
         return exercise.build_behaviour(files_sha256, [], "", "", cs, **common, mcp=empty_mcp,
                                         extra_not_evaluated=[{"item": item, "reason": reason}])
 
+    spec, reason = discover_server(server_dir)         # pure: reads package.json/pyproject only
+    if spec is None:
+        return early("runs", reason)
     if not d.runtime_available(config.TRACE_RUNTIME):
         return early("sandbox", f"runtime {config.TRACE_RUNTIME} is not available on this "
                                 "engine; nothing was run")
-    spec, reason = discover_server(server_dir)
-    if spec is None:
-        return early("runs", reason)
 
-    meta = work / "meta"
-    write_dist_info(meta, spec.name, spec.version)
-    mounts = [(str(server_dir), SERVER_MOUNT, True), (str(meta), META_MOUNT, True)]
-    env = {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1",
-           "PYTHONPATH": ":".join(spec.pythonpath + [META_MOUNT, config.MCP_DEPS_PATH])}
+    image = image or (config.NODE_IMAGE if spec.kind == "node" else config.MCP_IMAGE)
+    common["image"] = image
+    mounts = [(str(server_dir), SERVER_MOUNT, True)]
+    if spec.kind == "python":
+        meta = work / "meta"
+        write_dist_info(meta, spec.name, spec.version)    # satisfies importlib.metadata, no install
+        mounts.append((str(meta), META_MOUNT, True))
+        env = {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1",
+               "PYTHONPATH": ":".join(spec.pythonpath + [META_MOUNT, config.MCP_DEPS_PATH])}
+    else:
+        env = {}                      # node: deps are beside the harness; nothing to point at
     not_eval, calls, tools, info, proto = [], [], [], {}, None
     cid, graceful, timed_out, session = None, False, False, None
     spawn = spawn or _spawn_docker
@@ -415,7 +518,7 @@ def exercise_mcp(server_dir, files_sha256, *, docker=None, workdir=None,
         name, args = net.sandbox_run_args(
             "mcp", spec.argv[1:], entrypoint=spec.argv[0], canaries=cs, image=image,
             runtime=config.TRACE_RUNTIME, workdir=SERVER_MOUNT, extra_mounts=mounts,
-            extra_env=env)
+            extra_env=env, extra_tmpfs=spec.tmpfs)
         args = ["--interactive" if a == "--detach" else a for a in args]
         proc = spawn(list(d.prefix) + ["run"] + args)
         session = McpSession(proc, request_timeout=request_timeout)
@@ -478,5 +581,7 @@ def exercise_mcp(server_dir, files_sha256, *, docker=None, workdir=None,
     mcp = {"server_info": info or empty_mcp["server_info"], "protocol_version": proto,
            "tools_hash": tools_hash(tools) if tools else None,
            "tools": tool_records(tools), "calls": calls}
-    return exercise.build_behaviour(files_sha256, [run], proxy_log, dns_log, cs, **common,
-                                    infra_addrs=infra, mcp=mcp, extra_not_evaluated=not_eval)
+    return exercise.build_behaviour(
+        files_sha256, [run], proxy_log, dns_log, cs, **common, infra_addrs=infra, mcp=mcp,
+        extra_not_evaluated=not_eval,
+        ignore_paths=node_harness_paths(server_dir) if spec.kind == "node" else ())

@@ -399,3 +399,15 @@ def test_hosts_record_the_proxy_methods_seen(cs):
     h = {x["host"]: x for x in b["hosts"]}
     assert h["tls.test"]["methods"] == ["CONNECT"] and h["plain.test"]["methods"] == ["POST"]
     assert "methods" not in h["10.9.9.9"]                  # direct attempts have none
+
+
+def test_ignore_paths_removes_harness_files_from_every_list(cs):
+    lines = "\n".join([_open_line("/opt/x/a.js"), _open_line("/srv/data"),
+                       ("I1118 10:38:29.000000       1 strace.go:609] [   1:   1] node X "
+                        "openat(AT_FDCWD /, 0x1 /opt/x/b.js, O_WRONLY|O_CREAT, 0o644) = 3 (0x3)")])
+    ev = trace.parse_strace(lines)
+    run = exercise.RunResult(command=["node", "x"], source="s", exit_code=0, timed_out=False,
+                             events=ev, trace_evaluated=True)
+    b = exercise.build_behaviour(SHA, [run], "", "", cs, skipped=[], runtime="r", image="i",
+                                 ignore_paths={"/opt/x/a.js", "/opt/x/b.js"})
+    assert b["files"]["read"] == ["/srv/data"] and b["files"]["written"] == []

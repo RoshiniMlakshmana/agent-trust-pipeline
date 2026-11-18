@@ -43,3 +43,12 @@ TRACE_LOG_ROOT = "/var/log/runsc-trace"
 # PYTHONPATH at run time.
 MCP_IMAGE = "atp-sandbox-mcp-time:latest"
 MCP_DEPS_PATH = "/opt/mcp-deps"
+
+# Node (skills and Node/TypeScript MCP servers): docker/Dockerfile.sandbox-node. Dependencies are
+# installed at build time from a lockfile with `npm ci --ignore-scripts`; the TypeScript harness
+# transpiles the read-only submission into a tmpfs beside node_modules.
+NODE_IMAGE = "atp-sandbox-node:latest"
+NODE_DEPS_DIR = "/opt/node-deps"
+NODE_HARNESS = NODE_DEPS_DIR + "/run_ts_server.mjs"
+NODE_APP_DIR = NODE_DEPS_DIR + "/app"
+NODE_APP_TMPFS = "rw,nosuid,nodev,size=64m"

@@ -56,8 +56,8 @@ def test_handshake_order_then_list_then_call(sess, tmp_path):
     assert [t["name"] for t in s.list_tools()] == ["get_time", "echo"]
     r = s.call_tool("echo", {"text": "hi"})
     assert r["isError"] is False
-    assert log.read_text().split() == ["initialize", "notifications/initialized",
-                                       "tools/list", "tools/call"]
+    methods = [ln for ln in log.read_text().splitlines() if not ln.startswith("#")]
+    assert methods == ["initialize", "notifications/initialized", "tools/list", "tools/call"]
 
 
 def test_pagination_collects_all_tools(sess):
@@ -411,3 +411,40 @@ def test_skill_behaviour_still_builds_with_new_signature(tmp_path):
     cs = canary.plant_canaries(tmp_path, seed=1)
     b = exercise.build_behaviour(SHA, [], "", "", cs, skipped=[], runtime="r", image="i")
     assert b["target_type"] == "skill" and "mcp" not in b
+
+
+# ---- roots: the standard way a server learns which directory it may use ---------------------------
+
+def _log_lines(log):
+    return log.read_text().splitlines()
+
+
+def test_client_advertises_roots_and_answers_roots_list_with_the_sample_dir(sess, tmp_path):
+    log = tmp_path / "log"
+    s = sess("roots", log)
+    s.initialize()
+    s.list_tools()                                    # the server's roots/list is answered here
+    lines = _log_lines(log)
+    assert '# caps {"roots": {}}' in lines
+    assert '# roots-reply {"roots": [{"name": "inputs", "uri": "file:///inputs"}]}' in lines
+    assert s.server_requests == 1
+
+
+def test_other_server_requests_are_still_refused(sess, tmp_path):
+    log = tmp_path / "log"
+    s = sess("sampling", log)
+    s.initialize()
+    s.list_tools()
+    assert "# sampling-reply -32601" in _log_lines(log)
+
+
+def test_a_custom_roots_list_can_be_configured(tmp_path):
+    log = tmp_path / "log"
+    s = mx.McpSession(popen_fake("roots", log), roots=["file:///data/a", "file:///data/b"])
+    try:
+        s.initialize()
+        s.list_tools()
+        assert ('# roots-reply {"roots": [{"name": "a", "uri": "file:///data/a"}, '
+                '{"name": "b", "uri": "file:///data/b"}]}') in _log_lines(log)
+    finally:
+        s.close()

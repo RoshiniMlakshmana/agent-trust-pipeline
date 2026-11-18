@@ -39,3 +39,13 @@ When bumping a version, also update the matching `ATP_PIN_*` value in
 
 `mcp-fetch.txt` and `mcp-git.txt` are produced the same way from those targets' own `uv.lock`
 (`docker build --build-arg LOCK=mcp-fetch|mcp-git`, tag `atp-sandbox-<LOCK>:latest`).
+
+## Node sandbox image
+
+`node/package.json` + `node/package-lock.json` are generated, not edited: `python -m
+sandbox.node_lock --upstream docker/locks/node/upstream/package-lock.json --workspaces
+src/filesystem src/memory src/sequentialthinking --extra typescript --out docker/locks/node`.
+`node/upstream/` holds the monorepo's root package.json and package-lock.json at commit
+e1dc4b18dbb948921da37f3d4224a628730b43b0 (package-lock.json sha256
+`1f281a71c3c18ded30626448bfe9c3760409602a2a7d104b541dfec0ce335c7d`, package.json sha256
+`a549796e16cdbc769598828c205e2dee982a3bdae37a430507ccf1ec931f6c44`).

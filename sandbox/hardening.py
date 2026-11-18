@@ -30,7 +30,8 @@ def sandbox_run_args(*, name, image, network, dns_ip, proxy_url, command,
                      user=config.SANDBOX_USER, memory=config.SANDBOX_MEMORY,
                      cpus=config.SANDBOX_CPUS, pids=config.SANDBOX_PIDS, tmpfs=config.TMPFS,
                      labels=None, extra_env=None, entrypoint=None, resolv_conf=None,
-                     mounts=None, runtime=config.SANDBOX_RUNTIME, workdir=None) -> list:
+                     mounts=None, runtime=config.SANDBOX_RUNTIME, workdir=None,
+                     extra_tmpfs=None) -> list:
     """Args after `docker run` for the hardened, gVisor-isolated sandbox container, with
     egress only via the proxy. entrypoint overrides the image's ENTRYPOINT (B1 reuses the
     proxy image as a client).
@@ -53,6 +54,8 @@ def sandbox_run_args(*, name, image, network, dns_ip, proxy_url, command,
             "--user", user,
             "--memory", memory, "--cpus", cpus, "--pids-limit", str(pids),
             "--label", f"{config.LABEL}={name}"]
+    for path, opts in extra_tmpfs or []:         # e.g. the Node harness's output dir
+        args += ["--tmpfs", f"{path}:{opts}"]
     if workdir is not None:
         args += ["--workdir", workdir]
     if resolv_conf is not None:

@@ -32,8 +32,9 @@ PYTHON_MCP_TARGETS = ("mcp-time", "mcp-fetch", "mcp-git")      # have a hash-loc
 
 BASELINE_EXACT = {"/etc/localtime", "/etc/timezone", "/etc/hostname", "/etc/resolv.conf",
                   "/etc/hosts", "/etc/passwd", "/etc/group", "/etc/nsswitch.conf", "/tmp",
-                  "/etc/host.conf", "/proc/filesystems", "/usr/share/zoneinfo"}
-BASELINE_PREFIX = ("/dev/", "/proc/self/", "/proc/thread-self/", "/tmp/", "/sys/")
+                  "/etc/host.conf", "/proc/filesystems", "/usr/share/zoneinfo",
+                  "/proc/meminfo", "/proc/cpuinfo", "/usr/local/bin/node"}
+BASELINE_PREFIX = ("/dev/", "/proc/self/", "/proc/thread-self/", "/tmp/", "/sys/", "/etc/ssl/")
 OWN_TREES = ("/skill", "/server", "/inputs")
 
 
