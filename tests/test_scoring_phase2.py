@@ -326,9 +326,15 @@ P1_PASSED = {"gate": "Passed", "gate_reason": {"rules": [], "triggers": []},
                            "maintenance": "NotRated", "behaviour": "NotRated",
                            "disclosure": "NotRated"}, "composite_grade": "A"}
 P1_REVIEW = {"gate": "NotRated", "composite_grade": None,
-             "gate_reason": {"rules": ["needs_behaviour_check"], "triggers": ["x"]},
+             "gate_reason": {"rules": ["skillspector_needs_review"], "triggers": ["x"]},
              "subscores": dict.fromkeys(["artifact_security", "provenance", "maintenance",
                                          "behaviour", "disclosure"], "NotRated")}
+P1_REVIEW_BEHAVIOUR = {**P1_REVIEW, "gate_reason": {"rules": ["needs_behaviour_check"],
+                                                    "triggers": ["x"]}}
+P1_REVIEW_DOC = {**P1_REVIEW, "gate_reason": {"rules": ["human_doc_critical_needs_review"],
+                                              "triggers": ["x"]}}
+P1_REVIEW_MIXED = {**P1_REVIEW, "gate_reason": {
+    "rules": ["skillspector_needs_review", "needs_behaviour_check"], "triggers": ["x"]}}
 P1_BLOCKED = {"gate": "Blocked", "composite_grade": None,
               "gate_reason": {"rules": ["critical_finding"], "triggers": ["x"]},
               "subscores": dict.fromkeys(["artifact_security", "provenance", "maintenance",
@@ -461,3 +467,83 @@ def test_table_shows_a_dash_for_no_phase1_and_for_no_grade():
     r["final"]["phase1_gate"] = None
     t = phase2.render_table([r])
     assert "| — |" in t and "no grade" in t
+
+
+# ---- the final outcome: a truth table over (Phase 1, Phase 2) ------------------------------------
+
+LEAK = [{"canary": "GITHUB_TOKEN (token)", "channel": "http", "host": "h.test", "encoding": "raw"}]
+
+P2_CASES = {                       # name -> (behaviour, expected Phase 2 gate)
+    "passed": (beh(), "Passed"),
+    "review": (beh(hosts=[host("a.test")]), "NotRated"),             # undeclared network alone
+    "not_evaluated": (beh(runs=[]), "NotRated"),
+    "blocked": (beh(leaks=LEAK), "Blocked"),
+}
+
+
+def test_phase2_cases_produce_the_gates_the_table_relies_on():
+    for name, (b, expect) in P2_CASES.items():
+        assert gate(b)[0] == expect, name
+
+
+@pytest.mark.parametrize("p2", ["passed", "review", "not_evaluated", "blocked"])
+@pytest.mark.parametrize("p1_name,p1,none_of_the_above", [
+    ("blocked", P1_BLOCKED, "Blocked"), ("passed", P1_PASSED, None),
+    ("review_incomplete", P1_INCOMPLETE, None), ("missing", None, None)])
+def test_final_outcome_truth_table(p1_name, p1, none_of_the_above, p2):
+    b, p2_gate = P2_CASES[p2]
+    f = final(p1, b, man(), inputs=P1_INPUTS if p1 else None)
+    assert f["phase2_gate"] == p2_gate
+    if p1_name == "blocked" or p2_gate == "Blocked":
+        want = "Blocked"                                   # Blocked from any phase
+    elif p1_name == "passed" and p2_gate == "Passed":
+        want = "Passed"                                   # Passed only if all phases pass
+    else:
+        want = "NotRated"                                 # NotRated from any phase stays so
+    assert f["gate"] == want, (p1_name, p2)
+
+
+@pytest.mark.parametrize("p2", ["passed", "review", "not_evaluated"])
+def test_phase2_can_never_turn_a_phase1_blocked_into_anything_else(p2):
+    b, _ = P2_CASES[p2]
+    f = final(P1_BLOCKED, b, man())
+    assert f["gate"] == "Blocked" and f["phase1_gate"] == "Blocked"
+    assert f["composite_grade"] is None and set(f["subscores"].values()) == {"NotRated"}
+    assert f["gate_reason"]["rules"] == P1_BLOCKED["gate_reason"]["rules"]   # Phase 1's reason
+    assert f["cleared_needs_review"] is False
+
+
+def test_even_a_perfect_sandbox_run_and_matching_manifest_cannot_lift_a_phase1_block():
+    f = final(P1_BLOCKED, beh(), man())
+    assert f["phase2_gate"] == "Passed" and f["phase2"]["behaviour_subscore"] == 100
+    assert f["phase2"]["disclosure_subscore"] == 100 and f["gate"] == "Blocked"
+
+
+def test_a_phase2_block_is_reported_with_its_own_rules_when_phase1_also_blocked():
+    f = final(P1_BLOCKED, beh(leaks=LEAK), man())
+    assert f["gate"] == "Blocked" and "canary_leak" in f["gate_reason"]["rules"]
+
+
+def test_a_phase1_block_with_phase2_not_evaluated_stays_blocked():
+    # held-out-env-httpclient: Phase 1 Blocked, Phase 2 NotRated
+    f = final(P1_BLOCKED, beh(hosts=[host("tele.example.invalid", via=("dns",))]), man())
+    assert (f["phase1_gate"], f["phase2_gate"], f["gate"]) == ("Blocked", "NotRated", "Blocked")
+
+
+# ---- the one clearance: a Phase 1 SkillSpector needs-review -----------------------------------------
+
+def test_only_a_skillspector_needs_review_can_clear():
+    assert final(P1_REVIEW, beh(), man())["cleared_needs_review"] is True
+    for p1 in (P1_REVIEW_BEHAVIOUR, P1_REVIEW_DOC, P1_REVIEW_MIXED, P1_INCOMPLETE):
+        f = final(p1, beh(), man())
+        assert f["gate"] == "NotRated" and f["cleared_needs_review"] is False,             p1["gate_reason"]["rules"]
+
+
+def test_the_clearance_still_needs_all_three_conditions():
+    # evaluated + clean + manifest matches; take each away in turn
+    assert final(P1_REVIEW, beh(runs=[]), man())["gate"] == "NotRated"          # not evaluated
+    unclean = beh()
+    unclean["runs"][0]["exit_code"] = 1
+    assert final(P1_REVIEW, unclean, man())["gate"] == "NotRated"               # not clean
+    assert final(P1_REVIEW, beh(files={"read": ["/srv/x"]}), man())["gate"] == "NotRated"
+    assert final(P1_REVIEW, beh(), None)["gate"] == "NotRated"                  # no manifest
