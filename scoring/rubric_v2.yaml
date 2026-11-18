@@ -8,14 +8,15 @@ rubric_version: v2.0
 phase1_not_rated: []
 
 phase2:
-  # The ONE clearance: a Phase 1 NotRated whose only cause is SkillSpector's "needs review"
-  # (DO_NOT_INSTALL with a runtime high) may become a scored Passed, and only if the sandbox
-  # run was evaluated and clean and the manifest matches what was observed. Every other
-  # Phase 1 NotRated (an incomplete scan, a secret-read-plus-send needing a behaviour check,
-  # a human-doc critical) stays NotRated: nothing else is cleared, and a Phase 1 Blocked is
-  # never lowered by anything (CLAUDE.md rules 4 and 5).
+  # Clearable Phase 1 NotRated results: the two that exist to be settled by watching the
+  # code run -- SkillSpector's "needs review" and "needs behaviour check" (a secret read plus
+  # a send). Each clears to a scored Passed only if the sandbox run was evaluated and clean
+  # and the manifest matches what was observed. Everything else stays NotRated: an incomplete
+  # scan (a missing check) and a human-doc critical (a person must look). A Phase 1 Blocked
+  # is never lowered by anything (CLAUDE.md rules 4 and 5).
   clearable_phase1_rules:
     - skillspector_needs_review
+    - needs_behaviour_check
   # Where the submission is mounted in the sandbox, to resolve relative manifest paths.
   base_dir:
     skill: /skill

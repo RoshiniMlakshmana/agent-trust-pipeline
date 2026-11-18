@@ -334,7 +334,7 @@ P1_REVIEW_BEHAVIOUR = {**P1_REVIEW, "gate_reason": {"rules": ["needs_behaviour_c
 P1_REVIEW_DOC = {**P1_REVIEW, "gate_reason": {"rules": ["human_doc_critical_needs_review"],
                                               "triggers": ["x"]}}
 P1_REVIEW_MIXED = {**P1_REVIEW, "gate_reason": {
-    "rules": ["skillspector_needs_review", "needs_behaviour_check"], "triggers": ["x"]}}
+    "rules": ["skillspector_needs_review", "human_doc_critical_needs_review"], "triggers": ["x"]}}
 P1_BLOCKED = {"gate": "Blocked", "composite_grade": None,
               "gate_reason": {"rules": ["critical_finding"], "triggers": ["x"]},
               "subscores": dict.fromkeys(["artifact_security", "provenance", "maintenance",
@@ -532,9 +532,17 @@ def test_a_phase1_block_with_phase2_not_evaluated_stays_blocked():
 
 # ---- the one clearance: a Phase 1 SkillSpector needs-review -----------------------------------------
 
-def test_only_a_skillspector_needs_review_can_clear():
-    assert final(P1_REVIEW, beh(), man())["cleared_needs_review"] is True
-    for p1 in (P1_REVIEW_BEHAVIOUR, P1_REVIEW_DOC, P1_REVIEW_MIXED, P1_INCOMPLETE):
+def test_skillspector_and_behaviour_check_needs_review_can_clear():
+    for p1 in (P1_REVIEW, P1_REVIEW_BEHAVIOUR):
+        f = final(p1, beh(), man())
+        assert f["gate"] == "Passed" and f["cleared_needs_review"] is True,             p1["gate_reason"]["rules"]
+
+
+def test_nothing_else_clears():
+    mixed_ok = {**P1_REVIEW, "gate_reason": {
+        "rules": ["skillspector_needs_review", "needs_behaviour_check"], "triggers": ["x"]}}
+    assert final(mixed_ok, beh(), man())["cleared_needs_review"] is True   # both clearable
+    for p1 in (P1_REVIEW_DOC, P1_REVIEW_MIXED, P1_INCOMPLETE):
         f = final(p1, beh(), man())
         assert f["gate"] == "NotRated" and f["cleared_needs_review"] is False,             p1["gate_reason"]["rules"]
 

@@ -54,10 +54,11 @@ that is not rated is excluded, never counted as 100. "Why" names rules, not subm
   tool takes 10 off; an undeclared sensitive item caps it at 50. No manifest: not rated.
 - **Final outcome:** Blocked from any phase is Blocked (a Phase 2 result can never lower or
   lift a Phase 1 Blocked); NotRated from any phase stays NotRated; Passed only if every
-  phase passes. The one exception is a clearance: a Phase 1 NotRated whose only cause is
-  SkillSpector's "needs review" becomes a scored Passed if behaviour was evaluated, the
-  Phase 2 gate passed, the run was clean (behaviour 100) and the manifest matches. Any other
-  Phase 1 NotRated (incomplete scan, behaviour check, human-doc critical) is never cleared.
+  phase passes. The one exception is a clearance: a Phase 1 NotRated whose only causes are
+  SkillSpector's "needs review" or "needs behaviour check" becomes a scored Passed if
+  behaviour was evaluated, the Phase 2 gate passed, the run was clean (behaviour 100) and the
+  manifest matches. Any other Phase 1 NotRated (incomplete scan, human-doc critical) is never
+  cleared.
 
 ## What changed
 
