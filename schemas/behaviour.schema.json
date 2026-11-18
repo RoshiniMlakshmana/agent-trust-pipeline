@@ -25,8 +25,10 @@
     "target_type": {
       "enum": [
         "skill",
-        "mcp-server"
-      ]
+        "mcp-server",
+        "unsupported"
+      ],
+      "description": "unsupported: neither a skill (SKILL.md) nor a Python MCP server (pyproject.toml); nothing was run."
     },
     "files_sha256": {
       "type": "string",
@@ -120,6 +122,13 @@
           },
           "port": {
             "type": "integer"
+          },
+          "methods": {
+            "description": "HTTP methods the proxy saw for this host. CONNECT is an HTTPS tunnel request: the proxy blocks it before any data flows, and a payload inside TLS would not be visible anyway.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -155,6 +164,13 @@
         "system_reads": {
           "type": "integer",
           "minimum": 0
+        },
+        "failed_reads": {
+          "description": "Absolute paths the submission tried to open but could not (missing or refused), loader noise excluded; capped at 100. Probing for a secret that is not there still shows here.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },

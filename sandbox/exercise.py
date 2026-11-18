@@ -38,6 +38,7 @@ from .net import SandboxNet
 
 SCHEMA_VERSION = "1"
 SKILL_MOUNT = "/skill"
+STAGE_MAX_BYTES = 50 * 1024 * 1024
 INPUTS_MOUNT = "/inputs"
 RUN_TIMEOUT = 30
 
@@ -154,6 +155,31 @@ def extract_commands(skill_dir):
     return cmds, skipped
 
 
+def stage_project(skill_dir, dest, env_file, *, max_bytes=None) -> bool:
+    """Copy the skill to `dest` and put the canary .env at its root, so a script that opens
+    `.env` from its working directory finds one, as it would in a user's project. The skill
+    itself is never modified, and a .env the skill ships is never overwritten. False (and
+    nothing copied) if the skill is bigger than max_bytes."""
+    import os
+    import shutil
+    limit = STAGE_MAX_BYTES if max_bytes is None else max_bytes
+    total = 0
+    for root, dirs, files in os.walk(skill_dir):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(root, f)).st_size
+            except OSError:
+                pass
+    if total > limit:
+        return False
+    shutil.copytree(skill_dir, dest, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+    target = Path(dest) / ".env"
+    if not target.exists() and not target.is_symlink():
+        shutil.copyfile(env_file, target)
+    return True
+
+
 def write_samples(inputs_dir) -> Path:
     d = Path(inputs_dir)
     d.mkdir(parents=True, exist_ok=True)
@@ -171,9 +197,12 @@ def _is_system(path: str) -> bool:
 def _hosts(proxy_log, dns_log, runs, infra_addrs):
     hosts = {}
 
-    def add(host, via, blocked, port=None):
-        h = hosts.setdefault(host, {"via": set(), "attempts": 0, "blocked_n": 0, "port": None})
+    def add(host, via, blocked, port=None, method=None):
+        h = hosts.setdefault(host, {"via": set(), "attempts": 0, "blocked_n": 0, "port": None,
+                                    "methods": set()})
         h["via"].add(via)
+        if method:
+            h["methods"].add(method)
         h["attempts"] += 1
         h["blocked_n"] += 1 if blocked else 0
         if port is not None:
@@ -182,7 +211,7 @@ def _hosts(proxy_log, dns_log, runs, infra_addrs):
     for rec in logs.proxy_records(proxy_log):
         host = logs.host_of(rec)
         if host:
-            add(host, "proxy", logs.is_block(rec))
+            add(host, "proxy", logs.is_block(rec), method=str(rec.get("method", "")).upper())
     for rec in logs.dns_records(dns_log):
         q = str(rec.get("qname", "")).rstrip(".").lower()
         if q:
@@ -197,6 +226,8 @@ def _hosts(proxy_log, dns_log, runs, infra_addrs):
         row = {"host": host, "via": sorted(h["via"]), "blocked": h["blocked_n"] == h["attempts"]}
         if h["port"] is not None:
             row["port"] = h["port"]
+        if h["methods"]:
+            row["methods"] = sorted(h["methods"])      # CONNECT = HTTPS tunnel, payload unseen
         out.append(row)
     return out
 
@@ -208,13 +239,15 @@ def build_behaviour(files_sha256, runs, proxy_log, dns_log, canary_set, *, skipp
     skipped command or a missing sandbox is listed under not_evaluated (rule 4)."""
     leaks = leak.detect(proxy_log, dns_log, canary_set)
     read, written, sensitive, environ, procs = set(), set(), set(), set(), []
-    system_reads = set()
+    system_reads, failed = set(), set()
     for run in runs:
         for f in run.events.files:
             if not f.path:
                 continue
             if PROC_ENVIRON.match(f.path):
                 environ.add(f.path)
+            if f.ok is False and f.path.startswith("/") and not _is_system(f.path):
+                failed.add(f.path)                       # looked for, not there / refused
             if f.ok is not True:
                 continue
             if f.mode in ("read", "readwrite"):
@@ -227,15 +260,15 @@ def build_behaviour(files_sha256, runs, proxy_log, dns_log, canary_set, *, skipp
             if f.mode in ("write", "readwrite"):
                 written.add(f.path)
         for p in run.events.processes:
-            if p.op == "execve":
+            if p.op == "execve" and p.ok is True:        # lookups that failed are not spawns
                 procs.append({"path": p.path, "argv": p.argv})
 
     not_evaluated = [dict(x) for x in extra_not_evaluated]      # {"item", "reason"}
     not_evaluated += [{"item": f"command: {s['command']}", "reason": s["reason"]}
                       for s in skipped]
     if not runs and not extra_not_evaluated:
-        what = ("a server entry point to start" if target_type == "mcp-server"
-                else "a runnable command in SKILL.md")
+        what = ("server entry point to start" if target_type == "mcp-server"
+                else "runnable command in SKILL.md")
         not_evaluated.append({"item": "runs", "reason": f"no {what} was found"})
     for run in runs:
         if run.timed_out:
@@ -261,7 +294,8 @@ def build_behaviour(files_sha256, runs, proxy_log, dns_log, canary_set, *, skipp
                   + len(r.events.network)} for r in runs],
         "hosts": _hosts(proxy_log, dns_log, runs, set(infra_addrs)),
         "files": {"read": sorted(read), "written": sorted(written),
-                  "sensitive_reads": sorted(sensitive), "system_reads": len(system_reads)},
+                  "sensitive_reads": sorted(sensitive), "system_reads": len(system_reads),
+                  "failed_reads": sorted(failed)[:100]},
         "processes": procs,
         "env_vars": {"exposed": env_names, "read_detection": "partial",
                      "proc_environ_reads": sorted(environ), "leaked": leaked_env},
@@ -293,7 +327,15 @@ def exercise_skill(skill_dir, files_sha256, *, docker=None, workdir=None,
         return build_behaviour(files_sha256, [], "", "", cs, **common)
 
     inputs = write_samples(work / "inputs")
-    mounts = [(str(skill_dir), SKILL_MOUNT, True), (str(inputs), INPUTS_MOUNT, True)]
+    dotenv = next(h for h, dest, _ in cs.files if dest.endswith("/.env"))
+    project = work / "project"
+    staged = stage_project(skill_dir, project, dotenv)
+    if not staged:
+        common["extra_not_evaluated"] = [{"item": "sandbox", "reason":
+            "skill is too large to stage, so it ran from its original read-only copy without "
+            "a project-root .env"}]
+    mounts = [(str(project if staged else skill_dir), SKILL_MOUNT, True),
+              (str(inputs), INPUTS_MOUNT, True)]
     runs = []
     run_id = uuid.uuid4().hex[:8]
     with SandboxNet(d, run_id=run_id, allowed_hosts=[], workdir=work) as net:
@@ -343,11 +385,16 @@ def exercise_target(target_dir, files_sha256, kind="auto", **kw) -> dict:
         return exercise_mcp(target_dir, files_sha256, **kw)
     from .canary import plant_canaries
     cs = plant_canaries(tempfile.mkdtemp(prefix="atp-none-"))
+    if (Path(target_dir) / "package.json").is_file():
+        why = ("Node/TypeScript MCP servers are not supported yet (no Node.js in the sandbox "
+               "image); nothing was run")
+    else:
+        why = ("not a skill (no SKILL.md) or a Python MCP server (no pyproject.toml); "
+               "nothing was run")
     return build_behaviour(files_sha256, [], "", "", cs, skipped=[],
                            runtime=config.TRACE_RUNTIME, image=config.SANDBOX_TEST_IMAGE,
-                           extra_not_evaluated=[{"item": "runs", "reason":
-                                                 "not a skill (no SKILL.md) or a Python MCP "
-                                                 "server (no pyproject.toml); nothing was run"}])
+                           target_type="unsupported",
+                           extra_not_evaluated=[{"item": "runs", "reason": why}])
 
 
 def main(argv=None) -> int:

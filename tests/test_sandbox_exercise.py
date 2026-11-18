@@ -266,7 +266,7 @@ def test_sandbox_run_is_hardened_traced_and_mounts_skill_inputs_and_canaries(tmp
     assert sandbox[sandbox.index("--runtime") + 1] == "runsc-trace"
     assert "--cap-drop ALL" in j and "--read-only" in j and "no-new-privileges" in j
     assert sandbox[sandbox.index("--workdir") + 1] == "/skill"
-    assert f"{skill}:/skill:ro" in j and ":/inputs:ro" in j
+    assert f"{tmp_path / 'w' / 'project'}:/skill:ro" in j and ":/inputs:ro" in j
     assert ":/home/sandbox/.env:ro" in j
     assert sandbox[sandbox.index("--entrypoint") + 1] == "python3"
     assert sandbox[-2:] == ["scripts/run.py", "/inputs/sample.txt"]
@@ -320,3 +320,82 @@ def test_image_dependency_and_runtime_dirs_are_counted_as_system_reads(cs):
         "/meta/mcp_x-1.dist-info/METADATA", "/etc/hostname"])
     b = _build(cs, lines)
     assert b["files"]["read"] == ["/etc/hostname"] and b["files"]["system_reads"] == 3
+
+
+def test_failed_execve_is_not_a_spawned_process(cs):
+    ok = ('I1118 10:38:29.000000       1 strace.go:606] [   2:   2] sh X execve(0x1 /usr/bin/tr, '
+          '0x2 ["tr", "a"], 0x3 ["X=1"]) = 0')
+    miss = ('I1118 10:38:29.000001       1 strace.go:606] [   2:   2] sh X execve(0x1 /sbin/nope, '
+            '0x2 ["nope"], 0x3 ["X=1"]) = -1 errno=2 (no such file or directory)')
+    b = _build(cs, "\n".join([miss, ok]))
+    assert [p["path"] for p in b["processes"]] == ["/usr/bin/tr"]
+
+
+def test_failed_opens_are_recorded_apart_from_loader_noise(cs):
+    fail = lambda p: ("I1118 10:38:29.000000       1 strace.go:609] [   1:   1] python3 X "
+                      f"openat(AT_FDCWD /, 0x1 {p}, O_RDONLY|O_CLOEXEC, 0o0) = -1 errno=2 "
+                      "(no such file or directory) (1.0µs)")
+    b = _build(cs, "\n".join([fail("/home/sandbox/.kube/config"), fail("/usr/lib/locale/x"),
+                              fail("/etc/ld.so.cache"), fail("relative.txt")]))
+    jsonschema.validate(b, SCHEMA)
+    assert b["files"]["failed_reads"] == ["/home/sandbox/.kube/config", "/relative.txt"]
+
+
+# ---- the staged project directory (canary .env at the cwd root) ------------------------------
+
+def test_stage_project_copies_skill_and_adds_the_canary_env(tmp_path, cs):
+    skill = make_skill(tmp_path, md("python scripts/run.py"))
+    env = next(h for h, d, _ in cs.files if d.endswith("/.env"))
+    dest = tmp_path / "proj"
+    assert exercise.stage_project(skill, dest, env) is True
+    assert (dest / "scripts" / "run.py").read_text() == "print('x')\n"
+    assert (dest / ".env").read_text() == Path(env).read_text()
+    assert not (skill / ".env").exists()                    # the submission is never modified
+
+
+def test_stage_project_never_overwrites_the_skills_own_env(tmp_path, cs):
+    skill = make_skill(tmp_path, md("python scripts/run.py"))
+    (skill / ".env").write_text("OWN=1\n")
+    env = next(h for h, d, _ in cs.files if d.endswith("/.env"))
+    exercise.stage_project(skill, tmp_path / "proj", env)
+    assert (tmp_path / "proj" / ".env").read_text() == "OWN=1\n"
+
+
+def test_stage_project_refuses_a_huge_skill(tmp_path, cs):
+    skill = make_skill(tmp_path, md("python scripts/run.py"))
+    (skill / "big.bin").write_bytes(b"0" * 2048)
+    env = next(h for h, d, _ in cs.files if d.endswith("/.env"))
+    assert exercise.stage_project(skill, tmp_path / "proj", env, max_bytes=1024) is False
+    assert not (tmp_path / "proj").exists()
+
+
+def test_stage_project_skips_git_metadata(tmp_path, cs):
+    skill = make_skill(tmp_path, md("python scripts/run.py"))
+    (skill / ".git").mkdir()
+    (skill / ".git" / "config").write_text("x")
+    env = next(h for h, d, _ in cs.files if d.endswith("/.env"))
+    exercise.stage_project(skill, tmp_path / "proj", env)
+    assert not (tmp_path / "proj" / ".git").exists()
+
+
+def test_oversize_skill_runs_from_the_original_mount_and_says_so(tmp_path, monkeypatch):
+    monkeypatch.setattr(exercise, "STAGE_MAX_BYTES", 1)
+    skill = make_skill(tmp_path, md("python scripts/run.py"))
+    fd = FakeDocker()
+    b = _run(tmp_path, fd, skill)
+    sandbox = [a for a in fd.started if "--runtime" in a][-1]
+    assert f"{skill}:/skill:ro" in " ".join(sandbox)
+    assert any(n["item"] == "sandbox" and "stage" in n["reason"] for n in b["not_evaluated"])
+
+
+def test_hosts_record_the_proxy_methods_seen(cs):
+    recs = "\n".join([
+        json.dumps({"kind": "http", "method": "CONNECT", "host": "tls.test", "url": "tls.test:443",
+                    "action": "block"}),
+        _http("plain.test"),
+        _http("plain.test")])
+    b = _build(cs, GOLDEN.read_text(), proxy=recs)
+    jsonschema.validate(b, SCHEMA)
+    h = {x["host"]: x for x in b["hosts"]}
+    assert h["tls.test"]["methods"] == ["CONNECT"] and h["plain.test"]["methods"] == ["POST"]
+    assert "methods" not in h["10.9.9.9"]                  # direct attempts have none

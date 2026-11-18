@@ -36,3 +36,6 @@ When bumping a version, also update the matching `ATP_PIN_*` value in
 | File | Produced from |
 |---|---|
 | `mcp-time.txt` | `uv export --frozen --no-dev --no-emit-project` of the mcp-time target's own `uv.lock` (targets/mcp-servers/src/time), run in the lockgen image with `--network none`. Installed by `docker/Dockerfile.sandbox-mcp` into `/opt/mcp-deps` (CPython 3.11, Debian 12). Holds only third-party dependencies; the submitted server is never installed. |
+
+`mcp-fetch.txt` and `mcp-git.txt` are produced the same way from those targets' own `uv.lock`
+(`docker build --build-arg LOCK=mcp-fetch|mcp-git`, tag `atp-sandbox-<LOCK>:latest`).

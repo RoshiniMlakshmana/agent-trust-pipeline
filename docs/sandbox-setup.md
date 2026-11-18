@@ -123,3 +123,12 @@ size and whether a canary marker appeared in the output. Tool outputs are never 
 Build the deps image first: `docker --host unix:///run/docker-native.sock build -f
 docker/Dockerfile.sandbox-mcp -t atp-sandbox-mcp-time:latest .` (needs network at build only).
 Only Python servers with an entry point are supported; others are listed as not evaluated.
+
+## P2-5c: running everything (`sandbox/run_all.py`)
+
+`DOCKER_HOST=unix:///run/docker-native.sock python3 -m sandbox.run_all --out out` runs
+fixtures/benign, fixtures/malicious (regenerate first with `python fixtures/generate_malicious.py`;
+never read them) and the targets in targets/TARGETS.md, and writes one behaviour.json each.
+The Python MCP targets need their images: `docker build -f docker/Dockerfile.sandbox-mcp
+--build-arg LOCK=mcp-time|mcp-fetch|mcp-git -t atp-sandbox-<LOCK>:latest .`. Results and
+limits: docs/p2-5c-sandbox-run.md.

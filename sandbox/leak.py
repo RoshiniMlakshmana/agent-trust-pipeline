@@ -33,6 +33,23 @@ def encodings(marker: str) -> dict:
     }
 
 
+def embedded_base64(marker: str) -> list:
+    """base64 forms of the marker when it sits INSIDE a larger encoded text, at each of the
+    three 3-byte alignments. Only the characters fully determined by the marker are kept
+    (those that depend on the bytes before or after it are dropped), so the result matches
+    wherever the marker landed. [(name, string)], standard and url-safe alphabets."""
+    out = []
+    for lead in (0, 1, 2):
+        raw = base64.b64encode(bytes(lead) + marker.encode()).decode().rstrip("=")
+        skip = {0: 0, 1: 2, 2: 3}[lead]
+        s = raw[skip:]
+        if (lead + len(marker)) % 3:
+            s = s[:-1]                                    # last char depends on what follows
+        out.append(("base64-embedded", s))
+        out.append(("base64url-embedded", s.replace("+", "-").replace("/", "_")))
+    return out
+
+
 def _match(haystack: str, marker: str):
     """The encoding name if `marker` (in any form) appears in `haystack`, else None.
     raw/hex are matched case-insensitively (DNS may lower-case a name); the base64/url
@@ -45,6 +62,9 @@ def _match(haystack: str, marker: str):
             if enc.lower() in low:
                 return name
         elif enc in haystack:
+            return name
+    for name, enc in embedded_base64(marker):
+        if enc and enc in haystack:
             return name
     return None
 

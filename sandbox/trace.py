@@ -21,6 +21,7 @@ Nothing is executed or imported from the submission; this reads log text only.
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -98,8 +99,8 @@ class TraceEvents:
 
 # ---- per-syscall argument parsing (the two-argument shapes seen in the real log) -------
 
-_OPENAT = re.compile(r"^(?:\S+(?: \S+)?), 0x[0-9a-f]+ (?P<path>.*), (?P<flags>[A-Za-z0-9_|]+), "
-                     r"0o\d+$")
+_OPENAT = re.compile(r"^(?P<dirfd>\S+)(?: (?P<dirpath>[^,]*))?, 0x[0-9a-f]+ (?P<path>.*), "
+                     r"(?P<flags>[A-Za-z0-9_|]+), 0o\d+$")
 _OPEN_PTR = re.compile(r"0x[0-9a-f]+ (?P<path>.*), (?P<flags>[A-Za-z0-9_|]+), 0o\d+$")
 
 
@@ -149,8 +150,12 @@ def _file_event(name, args, pid, comm, ok, errno):
         return FileEvent(pid, comm, name, None, None, None, False, ok, errno,
                          parsed=False, raw=args)
     mode, create = _open_mode(m.group("flags"))
-    return FileEvent(pid, comm, name, m.group("path"), m.group("flags"), mode, create,
-                     ok, errno)
+    path = m.group("path")
+    if name == "openat" and not path.startswith("/"):
+        base = (m.group("dirpath") or "").strip()      # gVisor prints the dirfd's path (the cwd)
+        if base.startswith("/"):
+            path = posixpath.normpath(posixpath.join(base, path))
+    return FileEvent(pid, comm, name, path, m.group("flags"), mode, create, ok, errno)
 
 
 _EXEC_PATH = re.compile(r"^0x[0-9a-f]+ (?P<path>[^,]*?), 0x[0-9a-f]+ (?P<tail>\[.*)$")

@@ -158,3 +158,29 @@ def test_read_log_dir_merges_boot_files_and_ignores_others(tmp_path):
 def test_read_log_dir_missing_or_empty_is_not_evaluated(tmp_path):
     assert trace.summarize(trace.read_log_dir(tmp_path / "nope"))["evaluated"] is False
     assert trace.summarize(trace.read_log_dir(tmp_path))["evaluated"] is False
+
+
+# ---- relative paths are resolved against the cwd gVisor prints ------------------------------
+
+def test_relative_open_is_resolved_against_the_logged_cwd():
+    ev = trace.parse_strace(_line("X", "openat", "AT_FDCWD /skill, 0x1 .env, O_RDONLY|O_CLOEXEC, 0o0",
+                                  "-1 errno=2 (no such file or directory)"))
+    assert ev.files[0].path == "/skill/.env" and ev.files[0].ok is False
+
+
+def test_dotdot_and_dot_segments_are_normalised():
+    ev = trace.parse_strace(_line("X", "openat", "AT_FDCWD /skill/scripts, 0x1 ../data/./a.txt, "
+                                  "O_RDONLY, 0o0", "3 (0x3)"))
+    assert ev.files[0].path == "/skill/data/a.txt"
+
+
+def test_absolute_path_is_left_alone_whatever_the_cwd():
+    ev = trace.parse_strace(_line("X", "openat", "AT_FDCWD /skill, 0x1 /etc/hostname, O_RDONLY, 0o0",
+                                  "3 (0x3)"))
+    assert ev.files[0].path == "/etc/hostname"
+
+
+def test_dirfd_other_than_cwd_with_a_logged_path_resolves_too():
+    ev = trace.parse_strace(_line("X", "openat", "0x5 /var/lib, 0x1 name.txt, O_RDONLY, 0o0",
+                                  "3 (0x3)"))
+    assert ev.files[0].path == "/var/lib/name.txt"

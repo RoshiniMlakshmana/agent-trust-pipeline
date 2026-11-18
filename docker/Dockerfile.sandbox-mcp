@@ -1,22 +1,26 @@
-# Sandbox image for exercising the `mcp-time` MCP server (P2-5b). Build context is the repo
+# Sandbox image for exercising one Python MCP server (P2-5b/c). Build context is the repo
 # root, and the build needs network (apt + PyPI); running the image never does:
 #   docker --host unix:///run/docker-native.sock build -f docker/Dockerfile.sandbox-mcp \
-#          -t atp-sandbox-mcp-time:latest .
+#          --build-arg LOCK=mcp-time -t atp-sandbox-mcp-time:latest .
+#   (same for LOCK=mcp-fetch and LOCK=mcp-git; tag atp-sandbox-<LOCK>:latest)
 #
 # It holds ONLY the target's third-party dependencies, installed hash-locked from
-# docker/locks/mcp-time.txt (generated from the target's own uv.lock, see
+# docker/locks/${LOCK}.txt (generated from the target's own uv.lock, see
 # docker/locks/README.md). The submitted server code is never installed or built here: it
 # is mounted read-only at /server at run time and put on PYTHONPATH by the exerciser.
+# (`git` is in the image because the git server shells out to it.)
 FROM debian:12-slim
 
+ARG LOCK=mcp-time
+
 RUN apt-get update \
- && apt-get install -y --no-install-recommends python3 python3-pip ca-certificates \
+ && apt-get install -y --no-install-recommends python3 python3-pip ca-certificates git \
  && rm -rf /var/lib/apt/lists/*
 
-COPY docker/locks/mcp-time.txt /tmp/mcp-time.txt
+COPY docker/locks/${LOCK}.txt /tmp/lock.txt
 RUN python3 -m pip install --no-cache-dir --break-system-packages --require-hashes \
-        --no-deps --target /opt/mcp-deps -r /tmp/mcp-time.txt \
- && rm /tmp/mcp-time.txt \
+        --no-deps --only-binary=:all: --target /opt/mcp-deps -r /tmp/lock.txt \
+ && rm /tmp/lock.txt \
  && chmod -R a+rX /opt/mcp-deps
 
 ENV PYTHONPATH=/opt/mcp-deps
