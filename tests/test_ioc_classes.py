@@ -357,3 +357,98 @@ def test_dns_blocks_declared_attacker_infra_but_forwards_other_classes_with_a_ta
                               upstream=("127.0.0.1", 9), transport="udp", ioc_list=L_ALL)
     rec = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert resp == b"FWD" and rec["decision"] == "allow" and rec["ioc"]["class"] == "abused_service"
+
+
+# ---- namespace patterns: government and education domains are compromised_site by default ------------------------
+
+PATTERNS = ["*.gov", "*.gov.*", "*.gob.*", "*.gouv.*", "*.go.*", "*.govt.*", "*.mil", "*.mil.*", "*.edu",
+            "*.edu.*", "*.ac.*"]
+
+
+@pytest.mark.parametrize("host", [
+    "agency.gov", "a.b.gov", "portal.gov.uk", "x.y.gov.au", "portal.gov.py", "credeb.gov.gn", "www.mrtb.gov.ng",
+    "sit.baer.gob.ve", "tramites.gob.mx", "agency.gouv.fr", "site.go.jp", "x.go.id", "dept.govt.nz",
+    "base.mil", "x.mil.uk", "army.mil.br", "state.edu", "uni.edu.au", "uni.edu.br", "dept.uni.edu.cn", "x.ac.uk",
+    "lab.ac.jp", "x.go.com"])
+def test_government_and_education_namespaces_are_compromised_sites_by_default(host):
+    cls, reason = classify.classify("domain", host, RULES)
+    assert cls == "compromised_site" and reason
+
+
+@pytest.mark.parametrize("host", [
+    "gov.com", "notgov.com", "evil-c2.com", "x.government.com", "gov.evil.com", "x.edu.evil.com", "educationfirst.com",
+    "x.ac.evil.net", "x.mil.evil.net", "gobierno.com", "x.go.evil.net", "co.uk", "ac.uk", "x.gouvernement.fr",
+    "edu.com", "mil.com", "xgov.com", "x.gov-portal.com"])
+def test_lookalikes_and_other_positions_of_those_labels_are_not_matched(host):
+    assert classify.classify("domain", host, RULES)[0] == "attacker_infra"
+
+
+def test_the_pattern_reason_names_the_pattern_that_matched():
+    assert "*.gov.*" in classify.classify("domain", "portal.gov.uk", RULES)[1]
+    assert "*.edu" in classify.classify("domain", "state.edu", RULES)[1]
+
+
+def test_ips_are_never_classified_by_a_name_pattern():
+    assert classify.classify("ip", "5.45.67.89", RULES)[0] == "ip"
+
+
+def test_explicit_entries_override_patterns_in_either_direction():
+    rules = classify.load_class_rules()
+    rules += [{"pattern": "special.gov.uk", "class": "abused_service", "reason": "r", "wild": False},
+              {"pattern": "pinned.gov.uk", "class": "attacker_infra", "reason": "pinned as attacker infrastructure",
+               "wild": False}]
+    assert classify.classify("domain", "x.special.gov.uk", rules)[0] == "abused_service"
+    assert classify.classify("domain", "pinned.gov.uk", rules) == ("attacker_infra", "pinned as attacker infrastructure")
+    assert classify.classify("domain", "other.gov.uk", rules)[0] == "compromised_site"
+
+
+def test_the_existing_explicit_entries_still_win_over_patterns():
+    assert classify.classify("domain", "x.gov.br", RULES)[0] == "compromised_site"          # explicit gov.br
+    assert classify.classify("domain", "dontpad.com", RULES)[0] == "abused_service"
+
+
+def test_an_explicit_entry_may_pin_attacker_infra_but_never_ip(tmp_path):
+    p = tmp_path / "c.yaml"
+    p.write_text(yaml.safe_dump({"overrides": [{"pattern": "pinned.gov.uk", "class": "attacker_infra", "reason": "r"}]}))
+    assert classify.load_class_rules(p)[0]["class"] == "attacker_infra"
+    p.write_text(yaml.safe_dump({"overrides": [{"pattern": "x.com", "class": "ip", "reason": "r"}]}))
+    with pytest.raises(ValueError):
+        classify.load_class_rules(p)
+
+
+@pytest.mark.parametrize("bad", ["gov", "a.*.b", "*.*", "*", "*.gov.*.*", "*.go v.*", "*.GOV!.*", "*.", ".*", ""])
+def test_malformed_patterns_are_refused(tmp_path, bad):
+    p = tmp_path / "c.yaml"
+    p.write_text(yaml.safe_dump({"overrides": [], "patterns": [{"pattern": bad, "class": "compromised_site",
+                                                                  "reason": "r"}]}))
+    with pytest.raises(ValueError):
+        classify.load_class_rules(p)
+
+
+def test_a_pattern_file_without_a_patterns_section_still_loads(tmp_path):
+    p = tmp_path / "c.yaml"
+    p.write_text(yaml.safe_dump({"overrides": [{"pattern": "x.com", "class": "abused_service", "reason": "r"}]}))
+    assert [r["pattern"] for r in classify.load_class_rules(p)] == ["x.com"]
+
+
+def test_the_default_file_lists_all_the_namespace_patterns_as_compromised_site():
+    wild = {r["pattern"]: r["class"] for r in RULES if r.get("wild")}
+    assert sorted(wild) == sorted(PATTERNS) and set(wild.values()) == {"compromised_site"}
+
+
+def test_a_gov_domain_in_a_post_lands_in_the_draft_as_compromised_site_with_its_reason(tmp_path):
+    d = build(tmp_path, dated(section("<p>portal[.]gov[.]gn evil-c2[.]com state[.]edu lab[.]ac[.]uk</p>"),
+                              "2026-11-17T00:00:00Z", "https://x.test/p"))
+    by = {i["value"]: i for i in d["iocs"]}
+    assert by["portal.gov.gn"]["class"] == by["state.edu"]["class"] == by["lab.ac.uk"]["class"] == "compromised_site"
+    assert "*.gov.*" in by["portal.gov.gn"]["class_reason"] and by["evil-c2.com"]["class"] == "attacker_infra"
+    assert d["stats"]["by_class"]["compromised_site"] == 3
+
+
+def test_every_class_in_the_committed_draft_agrees_with_the_current_rules():
+    p = ROOT / "intel" / "iocs_v1.json"
+    if not p.exists():
+        pytest.skip("no draft built yet")
+    d = json.loads(p.read_text(encoding="utf-8"))
+    bad = [(i["value"], i["class"]) for i in d["iocs"] if i["class"] != classify.classify(i["kind"], i["value"], RULES)[0]]
+    assert bad == []

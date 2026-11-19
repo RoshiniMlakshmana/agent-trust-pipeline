@@ -36,7 +36,7 @@ domain from an IOC section is `attacker_infra`, an IP is `ip`):
 |---|---|---|
 | `attacker_infra` | infrastructure the attacker controls | **Blocked** (`known_bad_host`) |
 | `abused_service` | a legitimate service attackers use (dontpad.com, traffmonetizer.com, earn.fm) | **NotRated**, "needs review: known-abused host" |
-| `compromised_site` | a legitimate site that was compromised (`*.gov.br`) | **NotRated**, same |
+| `compromised_site` | a legitimate site that was compromised (`*.gov.br`, plus the namespace patterns in `classes.yaml`: `*.gov`, `*.gov.*`, `*.edu`, `*.ac.*` ...) | **NotRated**, same |
 | `ip` | an IP address | **NotRated**, same |
 
 A "needs review: known-abused host" result is never cleared automatically. Expiry: an `ip`

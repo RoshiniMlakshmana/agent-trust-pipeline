@@ -9,3 +9,20 @@ overrides:
   - {pattern: traffmonetizer.com, class: abused_service, reason: bandwidth-sharing (proxyware) service abused for monetisation}
   - {pattern: earn.fm, class: abused_service, reason: bandwidth-sharing (proxyware) service abused for monetisation}
   - {pattern: gov.br, class: compromised_site, reason: Brazilian government sites that were compromised and abused}
+
+# Namespace patterns: any domain under a government, military or education namespace is a
+# compromised_site by default (legitimate sites that were hijacked), so it needs review rather than
+# an outright block. Explicit entries above override these. Syntax: a leading "*." is one or more
+# labels, a trailing ".*" is exactly one label, so *.gov.* matches portal.gov.uk but not gov.evil.com.
+patterns:
+  - {pattern: "*.gov", class: compromised_site, reason: government, military or education namespace}
+  - {pattern: "*.gov.*", class: compromised_site, reason: government, military or education namespace}
+  - {pattern: "*.gob.*", class: compromised_site, reason: government, military or education namespace}
+  - {pattern: "*.gouv.*", class: compromised_site, reason: government, military or education namespace}
+  - {pattern: "*.go.*", class: compromised_site, reason: government, military or education namespace}
+  - {pattern: "*.govt.*", class: compromised_site, reason: government, military or education namespace}
+  - {pattern: "*.mil", class: compromised_site, reason: government, military or education namespace}
+  - {pattern: "*.mil.*", class: compromised_site, reason: government, military or education namespace}
+  - {pattern: "*.edu", class: compromised_site, reason: government, military or education namespace}
+  - {pattern: "*.edu.*", class: compromised_site, reason: government, military or education namespace}
+  - {pattern: "*.ac.*", class: compromised_site, reason: government, military or education namespace}

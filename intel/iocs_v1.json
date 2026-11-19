@@ -2,7 +2,7 @@
   "schema_version": "1",
   "version": "v1",
   "status": "draft",
-  "created_at": "2026-11-19T01:02:05Z",
+  "created_at": "2026-11-19T01:15:08Z",
   "approved_at": null,
   "generated_from": {
     "sources": [
@@ -1169,7 +1169,8 @@
     {
       "value": "credeb.gov.gn",
       "kind": "domain",
-      "class": "attacker_infra",
+      "class": "compromised_site",
+      "class_reason": "government (matches *.gov.*)",
       "last_seen": "2026-09-01T14:00:00Z",
       "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
@@ -2292,7 +2293,8 @@
     {
       "value": "jmcov.gov.py",
       "kind": "domain",
-      "class": "attacker_infra",
+      "class": "compromised_site",
+      "class_reason": "government (matches *.gov.*)",
       "last_seen": "2026-09-01T14:00:00Z",
       "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
@@ -3831,7 +3833,8 @@
     {
       "value": "sit.baer.gob.ve",
       "kind": "domain",
-      "class": "attacker_infra",
+      "class": "compromised_site",
+      "class_reason": "government (matches *.gob.*)",
       "last_seen": "2026-09-01T14:00:00Z",
       "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
@@ -4619,7 +4622,8 @@
     {
       "value": "www.mrtb.gov.ng",
       "kind": "domain",
-      "class": "attacker_infra",
+      "class": "compromised_site",
+      "class_reason": "government (matches *.gov.*)",
       "last_seen": "2026-09-01T14:00:00Z",
       "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
@@ -5269,9 +5273,9 @@
     "kept": 302,
     "dropped": 27,
     "by_class": {
-      "attacker_infra": 261,
+      "attacker_infra": 257,
       "abused_service": 3,
-      "compromised_site": 9,
+      "compromised_site": 13,
       "ip": 29
     }
   }
