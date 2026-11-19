@@ -19,6 +19,14 @@ import sys
 import threading
 import time
 
+try:
+    from sandbox.ioc import load_from_env
+except Exception:                               # pragma: no cover - container fallback
+    def load_from_env(*a, **k):
+        return None
+
+_IOC = None          # the approved known-bad list, loaded by serve() from ATP_IOC_LIST
+
 # allowlist lives in the package; import defensively so the module also works if the file
 # is run standalone inside the container (python3 /opt/atp/dns_logger.py).
 try:
@@ -76,10 +84,12 @@ def _upstream():
     return (host, 53)
 
 
-def _log(client, qname, qtype, decision, transport):
+def _log(client, qname, qtype, decision, transport, ioc=None):
     rec = {"kind": "dns", "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.gmtime()),
            "client": client, "qname": qname, "qtype": qtype, "decision": decision,
            "transport": transport}
+    if ioc:
+        rec["ioc"] = ioc
     sys.stdout.write(json.dumps(rec) + "\n")
     sys.stdout.flush()
 
@@ -92,11 +102,18 @@ def _forward(data, upstream, timeout=5):
     return reply
 
 
-def process(data, client_ip, declared, upstream, transport):
+def process(data, client_ip, declared, upstream, transport, ioc_list=None):
     """Log the query and return the DNS response bytes. Default-deny: a declared host is
-    forwarded to the upstream resolver; anything else is answered NXDOMAIN. Same rules for
-    UDP and TCP."""
+    forwarded to the upstream resolver; anything else is answered NXDOMAIN. A name on the approved
+    known-bad list is answered NXDOMAIN even if declared, and its record names the IOC and list
+    version. Same rules for UDP and TCP."""
     qname, qtype = parse_question(data)
+    lst = ioc_list if ioc_list is not None else _IOC
+    hit = lst.match(qname) if lst is not None else None
+    if hit is not None:
+        _log(client_ip, qname, qtype, "block", transport,
+             {"value": hit["value"], "list_version": lst.version})
+        return nxdomain_response(data)
     if host_matches(qname, declared):
         _log(client_ip, qname, qtype, "allow", transport)
         try:
@@ -156,6 +173,8 @@ def _serve_tcp(sock, declared, upstream):
 
 
 def serve(host="0.0.0.0", port=53, declared=None, upstream=None):
+    global _IOC
+    _IOC = load_from_env()
     declared = _declared() if declared is None else declared
     upstream = upstream or _upstream()
 

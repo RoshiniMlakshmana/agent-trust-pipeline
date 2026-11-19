@@ -236,6 +236,41 @@ def _sandbox_block(b: dict, final: dict) -> dict:
                               for n in b["not_evaluated"]]}
 
 
+def _date(value) -> str:
+    return str(value or "")[:10]
+
+
+def ioc_line(lst) -> str:
+    """One line about the known-bad host list in force (no 'approved': report wording rules)."""
+    if not lst:
+        return "none in force"
+    parts = [f"version {lst['version']}"]
+    if lst.get("created"):
+        parts.append(f"dated {lst['created']}")
+    if lst.get("since"):
+        parts.append(f"in force since {lst['since']}")
+    parts.append(f"{lst['count']} indicators")
+    return ", ".join(parts)
+
+
+def _ioc_block(final: dict) -> dict:
+    """The known-bad host list that was in force, and any host contacted or declared that is on it,
+    with the source posts of the matching IOC. Old score files without these fields give none."""
+    meta = final.get("ioc_list")
+    lst = None
+    if isinstance(meta, dict):
+        lst = {"version": clean(meta.get("version"), 32), "created": _date(meta.get("created_at")),
+               "since": _date(meta.get("approved_at")), "count": int(meta.get("count", 0))}
+    hits = []
+    for h in (final.get("phase2") or {}).get("known_bad", []):
+        hits.append({"host": clean(h.get("host")), "via": h.get("via"), "ioc": clean(h.get("ioc")),
+                     "kind": h.get("kind"),
+                     "posts": [{"title": clean(s.get("title"), 160), "url": clean(s.get("url"), 200),
+                                "date": _date(s.get("date")), "section": clean(s.get("section"), 80)}
+                               for s in h.get("sources", [])[:3] if isinstance(s, dict)]})
+    return {"list": lst, "hits": hits}
+
+
 def build_view(phase2: dict, declared, rubric: dict, p1_score=None) -> dict:
     final, b = phase2["final"], phase2["behaviour"]
     if "phase2" not in rubric:                      # a Phase 1 (v1) rubric was passed
@@ -250,6 +285,7 @@ def build_view(phase2: dict, declared, rubric: dict, p1_score=None) -> dict:
         "sandbox": _sandbox_block(b, final),
         "manifest": _manifest_block(b, declared, final, rubric),
         "hosts": _hosts_block(b),
+        "ioc": _ioc_block(final),
         "canary": _canary_block(b),
         "mcp": _mcp_block(b),
         "sha256": b.get("files_sha256"),

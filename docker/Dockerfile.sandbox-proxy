@@ -15,6 +15,7 @@ RUN apt-get update \
 
 COPY sandbox/__init__.py /opt/atp/sandbox/__init__.py
 COPY sandbox/allowlist.py /opt/atp/sandbox/allowlist.py
+COPY sandbox/ioc.py /opt/atp/sandbox/ioc.py
 COPY sandbox/proxy/forward_proxy.py /opt/atp/forward_proxy.py
 COPY sandbox/proxy/dns_logger.py /opt/atp/dns_logger.py
 ENV PYTHONPATH=/opt/atp

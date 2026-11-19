@@ -1,0 +1,101 @@
+# Built-in allowlist of common legitimate hosts. A candidate IOC that is one of these (or a
+# subdomain of one) is DROPPED before the list is built and shown with the entry that matched, so a
+# threat post that merely mentions pypi.org, a cloud bucket or a registrar can never put it on the
+# known-bad list. Every entry matches the name and all of its subdomains. Edit here, not in code.
+entries:
+  # package registries and ecosystems
+  - {pattern: pypi.org, reason: Python Package Index}
+  - {pattern: files.pythonhosted.org, reason: PyPI file hosting}
+  - {pattern: python.org, reason: Python project}
+  - {pattern: registry.npmjs.org, reason: npm registry}
+  - {pattern: npmjs.org, reason: npm}
+  - {pattern: npmjs.com, reason: npm}
+  - {pattern: nodejs.org, reason: Node.js project}
+  - {pattern: yarnpkg.com, reason: Yarn registry}
+  - {pattern: rubygems.org, reason: RubyGems}
+  - {pattern: crates.io, reason: Rust crates}
+  - {pattern: golang.org, reason: Go project}
+  - {pattern: nuget.org, reason: NuGet}
+  - {pattern: packagist.org, reason: Packagist}
+  - {pattern: maven.org, reason: Maven Central}
+  - {pattern: docker.io, reason: Docker Hub}
+  - {pattern: docker.com, reason: Docker}
+  - {pattern: ghcr.io, reason: GitHub container registry}
+  - {pattern: quay.io, reason: Quay container registry}
+  - {pattern: gcr.io, reason: Google container registry}
+  # code hosting
+  - {pattern: github.com, reason: GitHub}
+  - {pattern: githubusercontent.com, reason: GitHub content hosting}
+  - {pattern: githubassets.com, reason: GitHub assets}
+  - {pattern: gitlab.com, reason: GitLab}
+  - {pattern: bitbucket.org, reason: Bitbucket}
+  # Google
+  - {pattern: googleapis.com, reason: Google APIs and Cloud Storage}
+  - {pattern: google.com, reason: Google}
+  - {pattern: gstatic.com, reason: Google static content}
+  - {pattern: googleusercontent.com, reason: Google user content}
+  - {pattern: withgoogle.com, reason: Google}
+  - {pattern: youtube.com, reason: YouTube}
+  - {pattern: mandiant.com, reason: Mandiant (the source of these posts)}
+  - {pattern: virustotal.com, reason: VirusTotal (posts link to it)}
+  # Microsoft / Azure
+  - {pattern: microsoft.com, reason: Microsoft}
+  - {pattern: azure.com, reason: Microsoft Azure}
+  - {pattern: windows.net, reason: Azure storage and services}
+  - {pattern: azureedge.net, reason: Azure CDN}
+  - {pattern: azurewebsites.net, reason: Azure App Service}
+  - {pattern: microsoftonline.com, reason: Microsoft identity}
+  - {pattern: office.com, reason: Microsoft Office}
+  - {pattern: office365.com, reason: Microsoft 365}
+  - {pattern: live.com, reason: Microsoft}
+  - {pattern: bing.com, reason: Microsoft Bing}
+  - {pattern: windowsupdate.com, reason: Windows Update}
+  # AWS
+  - {pattern: amazonaws.com, reason: AWS}
+  - {pattern: amazon.com, reason: Amazon}
+  - {pattern: cloudfront.net, reason: AWS CloudFront}
+  - {pattern: awsstatic.com, reason: AWS static content}
+  # other cloud, CDN and hosting providers
+  - {pattern: cloudflare.com, reason: Cloudflare}
+  - {pattern: cloudflare-dns.com, reason: Cloudflare DNS}
+  - {pattern: workers.dev, reason: Cloudflare Workers}
+  - {pattern: pages.dev, reason: Cloudflare Pages}
+  - {pattern: digitalocean.com, reason: DigitalOcean}
+  - {pattern: digitaloceanspaces.com, reason: DigitalOcean Spaces}
+  - {pattern: oraclecloud.com, reason: Oracle Cloud}
+  - {pattern: oracle.com, reason: Oracle}
+  - {pattern: ibm.com, reason: IBM Cloud}
+  - {pattern: alibabacloud.com, reason: Alibaba Cloud}
+  - {pattern: aliyuncs.com, reason: Alibaba Cloud}
+  - {pattern: aliyun.com, reason: Alibaba Cloud}
+  - {pattern: myqcloud.com, reason: Tencent Cloud}
+  - {pattern: qcloud.com, reason: Tencent Cloud}
+  - {pattern: huaweicloud.com, reason: Huawei Cloud}
+  - {pattern: linode.com, reason: Linode}
+  - {pattern: vultr.com, reason: Vultr}
+  - {pattern: ovh.com, reason: OVH}
+  - {pattern: hetzner.com, reason: Hetzner}
+  - {pattern: fastly.net, reason: Fastly CDN}
+  - {pattern: akamai.net, reason: Akamai CDN}
+  - {pattern: akamaiedge.net, reason: Akamai CDN}
+  # registrars, DNS and internet infrastructure
+  - {pattern: tucows.com, reason: domain registrar}
+  - {pattern: godaddy.com, reason: domain registrar}
+  - {pattern: namecheap.com, reason: domain registrar}
+  - {pattern: name.com, reason: domain registrar}
+  - {pattern: gandi.net, reason: domain registrar}
+  - {pattern: verisign.com, reason: registry operator}
+  - {pattern: publicdomainregistry.com, reason: domain registrar (PDR)}
+  - {pattern: icann.org, reason: ICANN}
+  - {pattern: iana.org, reason: IANA}
+  # common references that posts link to
+  - {pattern: wikipedia.org, reason: Wikipedia}
+  - {pattern: mozilla.org, reason: Mozilla}
+  - {pattern: apple.com, reason: Apple}
+  - {pattern: adobe.com, reason: Adobe}
+  - {pattern: twitter.com, reason: social media}
+  - {pattern: x.com, reason: social media}
+  - {pattern: linkedin.com, reason: social media}
+  - {pattern: facebook.com, reason: social media}
+  - {pattern: reddit.com, reason: social media}
+  - {pattern: stackoverflow.com, reason: Stack Overflow}

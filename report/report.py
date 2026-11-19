@@ -339,6 +339,11 @@ def judge_section_md(doc):
     return L
 
 
+def ioc_line(lst):
+    from .phase2_view import ioc_line as _line
+    return _line(lst)
+
+
 def outcome_sentence_v2(gate):
     """(headline word, explanation) for the FINAL gate when Phase 2 results are present."""
     if gate == "Passed":
@@ -396,6 +401,21 @@ def phase2_sections_md(view):
     L.append("")
 
     c = view["canary"]
+    ib = view["ioc"]
+    if ib["hits"]:
+        L += ["### Known-bad hosts", "",
+              "A contacted or declared host on the known-bad list is a hard gate (Blocked).", "",
+              "| host | how | IOC | source post | post date |", "|---|---|---|---|---|"]
+        for hit in ib["hits"]:
+            posts = "; ".join(f"{p['title']} ({p['url']})" for p in hit["posts"]) or "no source post recorded"
+            dates = ", ".join(p["date"] for p in hit["posts"] if p["date"]) or "—"
+            L.append(f"| {_cell(hit['host'])} | {hit['via']} | {_cell(hit['ioc'])} | {_cell(posts)} | {dates} |")
+        L.append("")
+    elif ib["list"]:
+        L += [f"No contacted or declared host is on the known-bad list (version {ib['list']['version']}).", ""]
+    else:
+        L += ["No known-bad host list is in force.", ""]
+
     L += ["### Canary result", "", c["sentence"], ""]
     for lk in c["leaked"]:
         L.append(f"- {_cell(lk['canary'])} left via {lk['channel']} to {_cell(lk['host'])} "
@@ -501,6 +521,7 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
           f"- **Scanned:** {scanned_at}",
           (f"- **Rubric:** {score['rubric_version']} (Phase 1) + {eff['rubric_version']} (Phase 2)"
            if p2v else f"- **Rubric:** {score['rubric_version']}"),
+          *([f"- **IOC list:** {ioc_line(p2v['ioc']['list'])}"] if p2v else []),
           f"- **Seller manifest:** {manifest_summary(intake)}", ""]
 
     # 1b. Gates (Phase 1 / Phase 2 / Final) -------------------------------------

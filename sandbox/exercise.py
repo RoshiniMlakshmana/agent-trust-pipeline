@@ -32,7 +32,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from . import canary, config, leak, logs, trace
+from . import canary, config, ioc, leak, logs, trace
 from .dockercli import Docker
 from .net import SandboxNet
 
@@ -346,7 +346,8 @@ def exercise_skill(skill_dir, files_sha256, *, docker=None, workdir=None,
               (str(inputs), INPUTS_MOUNT, True)]
     runs = []
     run_id = uuid.uuid4().hex[:8]
-    with SandboxNet(d, run_id=run_id, allowed_hosts=[], workdir=work) as net:
+    with SandboxNet(d, run_id=run_id, allowed_hosts=[], workdir=work,
+                    ioc_list=ioc.approved_path()) as net:
         for i, cmd in enumerate(cmds):
             res = net.run_sandbox(
                 f"s{i}", cmd.argv[1:], entrypoint=cmd.argv[0], canaries=cs, timeout=timeout,

@@ -35,7 +35,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import canary, config, exercise, leak, trace
+from . import canary, config, exercise, ioc, leak, trace
 from .net import SandboxNet
 
 PROTOCOL_VERSION = "2025-11-25"
@@ -513,8 +513,8 @@ def exercise_mcp(server_dir, files_sha256, *, docker=None, workdir=None,
     markers = leak.markers_by_id(cs)
     start = time.monotonic()
 
-    with SandboxNet(d, run_id=uuid.uuid4().hex[:8], allowed_hosts=[],
-                    workdir=work) as net:
+    with SandboxNet(d, run_id=uuid.uuid4().hex[:8], allowed_hosts=[], workdir=work,
+                    ioc_list=ioc.approved_path()) as net:
         name, args = net.sandbox_run_args(
             "mcp", spec.argv[1:], entrypoint=spec.argv[0], canaries=cs, image=image,
             runtime=config.TRACE_RUNTIME, workdir=SERVER_MOUNT, extra_mounts=mounts,

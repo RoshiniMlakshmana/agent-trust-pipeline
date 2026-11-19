@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 from intake.seller_manifest import load_manifest
-from sandbox import exercise, run_all
+from sandbox import exercise, ioc, run_all
 from . import phase2
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,7 +32,7 @@ def _read(path: Path):
 
 
 def rescore_one(group: str, name: str, path: Path, out_dir: Path, rubric: dict,
-                *, hash_fn=exercise._files_sha256, manifests_dir: Path = ROOT / "manifests"):
+                *, hash_fn=exercise._files_sha256, manifests_dir: Path = ROOT / "manifests", iocs=None):
     """-> row {"group", "name", "final", ...}, or None if there is no behaviour.json."""
     sha = hash_fn(path)
     behaviour = _read(out_dir / sha / "behaviour.json")
@@ -50,7 +50,7 @@ def rescore_one(group: str, name: str, path: Path, out_dir: Path, rubric: dict,
         inputs = {"findings": _read(run_dir / "findings.json") or [],
                   "intake": _read(run_dir / "intake.json") or {},
                   "roles": meta.get("roles") or {}}
-    final = phase2.final_score(p1, inputs, behaviour, declared, rubric)
+    final = phase2.final_score(p1, inputs, behaviour, declared, rubric, iocs)
     final["files_sha256"] = sha
     if record:
         final["manifest_sha256"] = record["sha256"]
@@ -81,18 +81,27 @@ def write_report(run_dir: Path, p1, inputs, final, behaviour, rubric) -> bool:
     return True
 
 
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Re-score saved results under rubric v2.0.")
     ap.add_argument("--out", default="out")
     ap.add_argument("--summary", help="write the table to this markdown file")
-    a = ap.parse_args(argv)
+    ap.add_argument("--intel-dir", default=str(ioc.INTEL_DIR),
+                    help="folder with the approved known-bad host list (intel/approved.json)")
+    return ap
+
+
+def main(argv=None) -> int:
+    a = build_parser().parse_args(argv)
     for stream in (sys.stdout, sys.stderr):              # the table uses an em dash
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     rubric = phase2.load_rubric_v2()
+    iocs = ioc.load_approved(a.intel_dir)                 # None unless a list was approved
+    print("known-bad host list: " + (f"{iocs.version} ({len(iocs)} indicators)" if iocs else "none approved"),
+          file=sys.stderr)
     rows, missing = [], []
     for group, name, path in run_all.collect():
-        row = rescore_one(group, name, path, Path(a.out), rubric)
+        row = rescore_one(group, name, path, Path(a.out), rubric, iocs=iocs)
         if row is None:
             missing.append(name)
         else:

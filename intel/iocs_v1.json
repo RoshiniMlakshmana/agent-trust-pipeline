@@ -1,0 +1,4354 @@
+{
+  "schema_version": "1",
+  "version": "v1",
+  "status": "draft",
+  "created_at": "2026-11-19T00:47:34Z",
+  "approved_at": null,
+  "generated_from": {
+    "sources": [
+      "google-threat-intelligence"
+    ],
+    "items_considered": 20,
+    "kind": "Mandiant/GTIG blog IOC sections"
+  },
+  "iocs": [
+    {
+      "value": "104.194.159.150",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "104.219.234.138",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "title": "ShinyHunters Renewed Mass Exploitation Campaign Targeting Oracle PeopleSoft",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "date": "2026-09-25T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "107.128.45.122",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Network Infrastructure and Exfiltration Observables"
+        }
+      ]
+    },
+    {
+      "value": "107.189.18.7",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "143.198.7.94",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/",
+          "title": "Defending Against Active Exploitation of Citrix NetScaler ADC and Gateway Appliances",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/",
+          "date": "2026-09-29T14:00:00Z",
+          "section": "Network & Transport Indicators"
+        }
+      ]
+    },
+    {
+      "value": "157.254.167.12",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/",
+          "title": "Defending Against Active Exploitation of Citrix NetScaler ADC and Gateway Appliances",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/",
+          "date": "2026-09-29T14:00:00Z",
+          "section": "Network & Transport Indicators"
+        }
+      ]
+    },
+    {
+      "value": "162.219.30.165",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "title": "ShinyHunters Renewed Mass Exploitation Campaign Targeting Oracle PeopleSoft",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "date": "2026-09-25T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "185.178.208.153",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Network Infrastructure and Exfiltration Observables"
+        }
+      ]
+    },
+    {
+      "value": "193.34.212.132",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "195.140.213.114",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Network Infrastructure and Exfiltration Observables"
+        }
+      ]
+    },
+    {
+      "value": "195.140.213.115",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Network Infrastructure and Exfiltration Observables"
+        }
+      ]
+    },
+    {
+      "value": "196.251.107.171",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "219.134.163.210",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "219.134.163.211",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "23.234.75.84",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Network Infrastructure and Exfiltration Observables"
+        }
+      ]
+    },
+    {
+      "value": "23.94.49.57",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "31.57.243.154",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "31.7.56.52",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "31.7.56.61",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "38.145.197.135",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "38.146.28.75",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "38.42.59.171",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Network Infrastructure and Exfiltration Observables"
+        }
+      ]
+    },
+    {
+      "value": "47.218.103.146",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Network Infrastructure and Exfiltration Observables"
+        }
+      ]
+    },
+    {
+      "value": "47.239.60.117",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "5.199.162.157",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "title": "ShinyHunters Renewed Mass Exploitation Campaign Targeting Oracle PeopleSoft",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "date": "2026-09-25T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "76.103.148.180",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Network Infrastructure and Exfiltration Observables"
+        }
+      ]
+    },
+    {
+      "value": "8.210.84.56",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "8.218.65.184",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "96.126.191.98",
+      "kind": "ip",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "absolut.fit",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "activatemypasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "activatepasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "activatepasskeyportal.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "add-passkey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "addmypasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "addoktapasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "addpasskey2fa.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "addssopasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "addyourpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "alpivara.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "alptk.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "amhib.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "analysis.shixunsuda.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "anyevonline.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "aomei.storage-data.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "assignpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "auqee.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "bd-devmetrics.net",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "beepityping.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "beezlepongmad.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "bestipip.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "bkdomain.cn",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "bloopondle.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "blustpong.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "braigwshat.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "brisping.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "bronglepong.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "chamber-ua.org",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "checkpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "clapslpist.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "clapslport.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "cloudbrokerapi.xyz",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "cmgovernadorluizrocha.ma.gov.br",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "collection.shixunsuda.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "columbus2024.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "conseg.ssp.go.gov.br",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "craipivolta.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "creapslpinut.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "createmfa.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "createmypasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "createpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "createssopasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "credeb.gov.gn",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "crodipolis.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "dddlink.link",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "delpiverno.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "deploypasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "depomancy.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "dewswyra.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "dgjm.online",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "disview.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "dmurdce.xyz",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "dontpad.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "dosportal.app",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "drackpingcare.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "dramapi.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "drapithon.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "drgdj.top",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "drive.google.verify-drive.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "earn.fm",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "edisajalsjfdfh.shop",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "enablepasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "enablepasskey2fa.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "enrollpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "fawsilver.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "fawsindra.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "fecebbbk.xyz",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "fewfwfwfwfwf.info",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "finishoperations.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "finishoperations.org",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "fizzlepong.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "flaigwern.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "flapilo.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "flapslwstorm.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "flawsino.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "flewsnark.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "floporin.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "floppipple.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "flumpipoodle.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "foc-share.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "foc-share.org",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "foreignrelations.us",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "frosping.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "fshuaons2.online",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "fuioahsdoa3.store",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "fuisans1.online",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "gapslpinch.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "gapslwsbor.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "gcm.setelagoas.mg.gov.br",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "geo-loadbalanced.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "glapoton.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "glewsnap.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "glippinger.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "globsec.net",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "gloobfnatch.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "gloopong.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "glowspar.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "grasplpond.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "grinapslpocal.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "gtxvdqvuweqs.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "guangzhouroot.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "haimnsgsjhansj.shop",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "hawsith.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "hiddeninplainsight.top",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "hubpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "intermedia-arts.tv",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "internal-share.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "ishano456.sbs",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "ishuoabh3years.online",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "jaguar-distributor.logreporter.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "jaguar-distributor.syslogcollector.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "jet-night.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/llmjacking-monetizing-compromised-cloud-models/",
+          "title": "The Rise of LLMJacking: How Threat Actors Monetize Compromised Cloud and Model Resources",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/llmjacking-monetizing-compromised-cloud-models/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "jmcov.gov.py",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "keyokta.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "keysyncos.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "lapslponze.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "leisurepuz.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "lepovia.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "limpingcare.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "linkfog.cn",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "lorapslpifyx.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "lowswyn.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "lunapiris.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "m365-owa.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "mail.kiis.co.uk",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "makepasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "mfiny.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "minacu.go.gov.br",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "mioisiskwowiwjowuwjwolab.club",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "miov2iaiaoubqosiqoiajwowiwjso.online",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "mopith.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "mqtt.szbboys.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "ms365-device.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "ms365-live.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "mspasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "mudponger.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "my-invite.org",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "myaccountsecurity.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "myconnectkey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "mynewpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "myoktasso.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "mypasskeyid.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "mypasskeysso.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "myssopasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "nepiral.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "newapi.pro",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/llmjacking-monetizing-compromised-cloud-models/",
+          "title": "The Rise of LLMJacking: How Threat Actors Monetize Compromised Cloud and Model Resources",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/llmjacking-monetizing-compromised-cloud-models/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "newpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "oktaenroll.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "oktaportalsso.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "opostra.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "oskeyconnect.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "oskeysync.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "ott.szbboys.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "owa-ms365.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "passkey-check.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkey-connect.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkey-enable.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkey-portal.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkey-setup.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyactivation.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyadd.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeycenter.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeycreate.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeycreator.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeydeploy.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyenable.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyenroll.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyhelpdesk.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeymfa.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyokta.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyportal.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyportalsetup.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyregister.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyregistration.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyrollout.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyset.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeystatus.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeysupport.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "passkeyuser.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "pibberflop.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "pikaroodle.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "pipe.ma",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "ploponix.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "portalpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "portalsetuphub.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "prataw.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "procon.go.gov.br",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "promotion.storage-data.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "qepoth.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "rapinel.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "rapslpine.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "rapslponic.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "rapslwsweave.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "raspongle.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "registerpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "ripotus.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "rowswyn.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "scapslwshell.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "sdoisanadf.shop",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "secure-passkey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "secureauthpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "servicos.salto.sp.gov.br",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "setpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "setupssopasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "shaiosjdaln.shop",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "share-foc.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "shopinvite.org",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "shsuanalsjai.shop",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "sit.baer.gob.ve",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "smrtai.cc",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "snarpong.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "snorpdoodle.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "sofpilan.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "soporth.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "spiritlib.cyou",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "spopel.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "sqfepjvmrd.xyz",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "ssopasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "startpasskey.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "startpasskeysetup.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "statistic-ms.live",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "storage-data.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "suporte.camaratunapolis.sc.gov.br",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "suporte.ourinhos.sp.gov.br",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "szbboys.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "tawserin.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "tawswizzle.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "teowsmera.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "tepiol.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "tewsmariel.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "thaiporix.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "thapolex.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "tisup.camaratunapolis.sc.gov.br",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "torpoodle.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "traffmonetizer.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "trapslwsin.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "trawsica.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "tripikazu.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "twindping.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "tx-devmetrics.net",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "ty4523.space",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "ty54fgd435.my",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "ue886578433.online",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "vaiporun.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "vespilara.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "vorpolis.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "vrr8345.site",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "wa-connect.eu",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "wa-connect.net",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "wa-device.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "wa-invite.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "wa-meeting.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "title": "Going with the Flow(s): Distinct Clusters Target Individuals of Interest to Russia",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
+          "date": "2026-08-20T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "whispong.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "winklenark.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "winmanage-me.network",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "title": "ShinyHunters Renewed Mass Exploitation Campaign Targeting Oracle PeopleSoft",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "date": "2026-09-25T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "wizzleplonk.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "wogglenift.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "www.mrtb.gov.ng",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "title": "Financially Motivated Threat Actor BREEZE COMET Targets Brazil",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
+          "date": "2026-09-01T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "xmsae.sbs",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "xshaon123.sbs",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "yapodust.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "yewsara.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "yokatvonline.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "zarflonk.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "zenapslpinic.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "zerapslpomat.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "zimpire.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "zingpingbees.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "zippypongbee.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "zoraipinex.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "zorapslwsnic.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "zrawsomble.com",
+      "kind": "domain",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    }
+  ],
+  "dropped": [
+    {
+      "value": "github.com",
+      "kind": "domain",
+      "reason": "allowlist",
+      "detail": "github.com: GitHub",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "publicdomainregistry.com",
+      "kind": "domain",
+      "reason": "allowlist",
+      "detail": "publicdomainregistry.com: domain registrar (PDR)",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "serv.oss-cn-hongkong.aliyuncs.com",
+      "kind": "domain",
+      "reason": "allowlist",
+      "detail": "aliyuncs.com: Alibaba Cloud",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "storage.googleapis.com",
+      "kind": "domain",
+      "reason": "allowlist",
+      "detail": "googleapis.com: Google APIs and Cloud Storage",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "tucows.com",
+      "kind": "domain",
+      "reason": "allowlist",
+      "detail": "tucows.com: domain registrar",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "title": "UNC6671 Rebrands: Multi-Brand Vishing Extortion Targets Financial Services and Enterprise Cloud Environments",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
+          "date": "2026-08-06T14:00:00Z",
+          "section": "Indicators of Compromise (IOCs)"
+        }
+      ]
+    },
+    {
+      "value": "abe.exe",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "blkscrdl.dll",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "component.zip",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "config.zip",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "en.zip",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "eztwain4.dll",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "libexploit.so",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Core Malware Samples"
+        }
+      ]
+    },
+    {
+      "value": "libfleetshare.so",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "title": "Shutting the Door on the XCPE Botnet",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
+          "date": "2026-11-02T14:00:00Z",
+          "section": "Affiliate Malware"
+        }
+      ]
+    },
+    {
+      "value": "mangoapi.php",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/armory-castle-exploits-beyondtrust/",
+          "title": "ARMORY CASTLE Exploits BeyondTrust",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/armory-castle-exploits-beyondtrust/",
+          "date": "2026-10-15T14:00:00Z",
+          "section": "File Indicators"
+        }
+      ]
+    },
+    {
+      "value": "metadata.dat",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "nitropromotion.exe",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "notifycfg.ini",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Configuration File Hashes (AOMEI .ini)"
+        }
+      ]
+    },
+    {
+      "value": "ple64.exe",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "title": "ShinyHunters Renewed Mass Exploitation Campaign Targeting Oracle PeopleSoft",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "date": "2026-09-25T14:00:00Z",
+          "section": "File Indicators"
+        }
+      ]
+    },
+    {
+      "value": "runtimecomponent.dll",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "tunnel.jsp",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "title": "ShinyHunters Renewed Mass Exploitation Campaign Targeting Oracle PeopleSoft",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "date": "2026-09-25T14:00:00Z",
+          "section": "File Indicators"
+        }
+      ]
+    },
+    {
+      "value": "u.jsp",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "title": "ShinyHunters Renewed Mass Exploitation Campaign Targeting Oracle PeopleSoft",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "date": "2026-09-25T14:00:00Z",
+          "section": "File Indicators"
+        }
+      ]
+    },
+    {
+      "value": "upgrade-now.exe",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "upgrade-now.zip",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Malicious File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "whitelist.ini",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Network Indicators"
+        }
+      ]
+    },
+    {
+      "value": "winlpcdl.dll",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Legitimate File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "winlpcdl2.dll",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "title": "Investigating Ephemeral Supply Chain Tampering",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
+          "date": "2026-10-15T11:00:00Z",
+          "section": "Legitimate File Hashes (SHA-256)"
+        }
+      ]
+    },
+    {
+      "value": "x.jsp",
+      "kind": "domain",
+      "reason": "looks like a file name",
+      "detail": "ends in a file-like suffix",
+      "sources": [
+        {
+          "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "title": "ShinyHunters Renewed Mass Exploitation Campaign Targeting Oracle PeopleSoft",
+          "url": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
+          "date": "2026-09-25T14:00:00Z",
+          "section": "File Indicators"
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "candidates": 329,
+    "kept": 302,
+    "dropped": 27
+  }
+}

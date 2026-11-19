@@ -20,6 +20,12 @@ import time
 from urllib.parse import urlsplit
 
 try:
+    from sandbox.ioc import load_from_env
+except Exception:                               # pragma: no cover - container fallback
+    def load_from_env(*a, **k):
+        return None
+
+try:
     from sandbox.allowlist import host_matches
 except Exception:                               # pragma: no cover - container fallback
     def host_matches(host, hosts):
@@ -43,6 +49,17 @@ CONNECT_TIMEOUT = 10
 
 def _declared():
     return [h for h in os.environ.get("ATP_DECLARED_HOSTS", "").split(",") if h.strip()]
+
+
+def decide(host, declared, ioc_list=None):
+    """(allowed, ioc record or None). A host on the approved known-bad list is blocked EVEN IF the
+    manifest declares it; otherwise only declared hosts are allowed (default deny)."""
+    hit = ioc_list.match(host) if ioc_list is not None else None
+    return (host_matches(host, declared) and hit is None), hit
+
+
+def ioc_tag(hit, ioc_list):
+    return {"ioc": {"value": hit["value"], "list_version": ioc_list.version}} if hit else {}
 
 
 def _log(rec):
@@ -88,7 +105,7 @@ def _pipe(a, b):
     t.join(timeout=CONNECT_TIMEOUT)
 
 
-def _handle(conn, addr, declared):
+def _handle(conn, addr, declared, ioc_list=None):
     client = addr[0]
     conn.settimeout(30)
     rfile = conn.makefile("rb")
@@ -104,9 +121,10 @@ def _handle(conn, addr, declared):
     if method.upper() == "CONNECT":
         host, _, port_s = target.partition(":")
         port = int(port_s or 443)
-        allowed = host_matches(host, declared)
+        allowed, hit = decide(host, declared, ioc_list)
         _log({"client": client, "method": "CONNECT", "host": host, "port": port,
-              "url": f"{host}:{port}", "action": "allow" if allowed else "block"})
+              "url": f"{host}:{port}", "action": "allow" if allowed else "block",
+              **ioc_tag(hit, ioc_list)})
         if not allowed:
             conn.sendall(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\nblocked\n")
             return
@@ -130,10 +148,11 @@ def _handle(conn, addr, declared):
         n = int(headers["content-length"])
         if n > 0:
             body = rfile.read(n)
-    allowed = host_matches(host, declared)
+    allowed, hit = decide(host, declared, ioc_list)
     _log({"client": client, "method": method, "host": host, "port": port, "url": target,
           "action": "allow" if allowed else "block", "headers": headers,
-          "body_b64": base64.b64encode(body[:MAX_BODY_LOG]).decode("ascii")})
+          "body_b64": base64.b64encode(body[:MAX_BODY_LOG]).decode("ascii"),
+          **ioc_tag(hit, ioc_list)})
     if not allowed:
         conn.sendall(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\nblocked\n")
         return
@@ -164,9 +183,10 @@ def _handle(conn, addr, declared):
                 break
 
 
-def serve(host="0.0.0.0", port=None, declared=None):
+def serve(host="0.0.0.0", port=None, declared=None, ioc_list=None):
     port = int(os.environ.get("ATP_PROXY_PORT", "3128")) if port is None else port
     declared = _declared() if declared is None else declared
+    ioc_list = load_from_env() if ioc_list is None else ioc_list
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind((host, port))
@@ -179,7 +199,7 @@ def serve(host="0.0.0.0", port=None, declared=None):
 
         def run(c=conn, a=addr):
             try:
-                _handle(c, a, declared)
+                _handle(c, a, declared, ioc_list)
             except Exception as exc:               # one bad request must not stop the proxy
                 sys.stderr.write(f"forward_proxy: {type(exc).__name__}\n")
             finally:

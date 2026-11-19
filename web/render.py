@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import html
 
-from report.phase2_view import build_view
+from report.phase2_view import build_view, ioc_line
 from report.report import (FINDING_ENGINES, JUDGE_LABEL, SUBSCORE_ORDER, judge_view, collapsed_label, disagreements,
                            finding_rows, fmt_value, grade_sentence, manifest_summary,
                            not_applicable_entries, not_evaluated_entries,
@@ -176,6 +176,22 @@ def _phase2_html(view) -> str:
     else:
         p.append("<p>No host was contacted.</p>")
 
+    ib = view["ioc"]
+    if ib["hits"]:
+        p += ["<h3>Known-bad hosts</h3>",
+              "<p>A contacted or declared host on the known-bad list is a hard gate (Blocked).</p>"]
+        rows = []
+        for hit in ib["hits"]:
+            posts = "; ".join(f"{q['title']} ({q['url']})" for q in hit["posts"]) or "no source post recorded"
+            dates = ", ".join(q["date"] for q in hit["posts"] if q["date"]) or "—"
+            rows.append([e(hit["host"]), e(hit["via"]), e(hit["ioc"]), e(posts), e(dates)])
+        p.append(_table(["host", "how", "IOC", "source post", "post date"], rows))
+    elif ib["list"]:
+        p.append(f"<p>No contacted or declared host is on the known-bad list (version "
+                 f"{e(ib['list']['version'])}).</p>")
+    else:
+        p.append("<p>No known-bad host list is in force.</p>")
+
     p += ["<h3>Canary result</h3>", f"<p>{e(c['sentence'])}</p>"]
     items = [f"{lk['canary']} left via {lk['channel']} to {lk['host']} ({lk['encoding']})"
              for lk in c["leaked"]]
@@ -243,6 +259,7 @@ def result(scan: dict, rubric: dict) -> str:
                  ("Overall SHA-256", sha), ("Scanned", scan["scanned_at"]),
                  ("Rubric", f"{score.get('rubric_version')} (Phase 1) + {eff.get('rubric_version')} (Phase 2)"
                   if p2v else score.get("rubric_version")),
+                 *([("IOC list", ioc_line(p2v["ioc"]["list"]))] if p2v else []),
                  ("Seller manifest", manifest_summary(intake))]
     parts.append('<table class="kv">' + "".join(
         f"<tr><th>{e(k)}</th><td><code>{e(v)}</code></td></tr>" if k == "Overall SHA-256"

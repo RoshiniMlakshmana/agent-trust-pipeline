@@ -17,15 +17,18 @@ from pathlib import Path
 
 from . import allowlist, config, hardening
 
+IOC_MOUNT = "/opt/atp/ioc_list.json"
+
 
 class SandboxNet:
     def __init__(self, docker, *, run_id, proxy_image=config.PROXY_IMAGE,
-                 allowed_hosts=(), workdir):
+                 allowed_hosts=(), workdir, ioc_list=None):
         self.docker = docker
         self.run_id = run_id
         self.proxy_image = proxy_image
         self.allowed_hosts = list(allowed_hosts)
         self.workdir = Path(workdir)
+        self.ioc_list = Path(ioc_list) if ioc_list else None   # the approved known-bad list, or None
         self.internal_net = f"atp-sbx-int-{run_id}"
         self.egress_net = f"atp-sbx-ext-{run_id}"
         self.proxy_name = f"atp-sbx-proxy-{run_id}"
@@ -39,6 +42,10 @@ class SandboxNet:
     def up(self):
         self.workdir.mkdir(parents=True, exist_ok=True)
         declared = ",".join(self.allowed_hosts)
+        ioc_mounts, ioc_env = [], {}
+        if self.ioc_list is not None:                  # only the infra containers get the list
+            ioc_mounts = [(str(self.ioc_list), IOC_MOUNT, True)]
+            ioc_env = {"ATP_IOC_LIST": IOC_MOUNT}
 
         self.docker.network_create(self.internal_net, internal=True)
         self.docker.network_create(self.egress_net, internal=False)
@@ -46,16 +53,16 @@ class SandboxNet:
         # Proxy (runc): the forward proxy, internal network first, egress attached after.
         self.docker.run_detached(hardening.infra_run_args(
             name=self.proxy_name, image=self.proxy_image, network=self.internal_net,
-            entrypoint="python3", env={"ATP_DECLARED_HOSTS": declared},
-            labels={config.LABEL: self.run_id}) + ["/opt/atp/forward_proxy.py"])
+            entrypoint="python3", env={"ATP_DECLARED_HOSTS": declared, **ioc_env},
+            mounts=ioc_mounts, labels={config.LABEL: self.run_id}) + ["/opt/atp/forward_proxy.py"])
         self.docker.network_connect(self.egress_net, self.proxy_name)
         self.proxy_ip = self.docker.inspect_ip(self.proxy_name, self.internal_net)
 
         # DNS logger (runc): the sandbox's only resolver. Resolves only declared hosts.
         self.docker.run_detached(hardening.infra_run_args(
             name=self.dns_name, image=self.proxy_image, network=self.internal_net,
-            entrypoint="python3", labels={config.LABEL: self.run_id},
-            env={"ATP_DECLARED_HOSTS": declared}) + ["/opt/atp/dns_logger.py"])
+            entrypoint="python3", labels={config.LABEL: self.run_id}, mounts=ioc_mounts,
+            env={"ATP_DECLARED_HOSTS": declared, **ioc_env}) + ["/opt/atp/dns_logger.py"])
         self.dns_ip = self.docker.inspect_ip(self.dns_name, self.internal_net)
         self._up = True
         return self

@@ -4,46 +4,283 @@
   "title": "Score under rubric v2.0 (Phase 1 + Phase 2)",
   "description": "The combined decision for one exact set of files: the Phase 1 gate from the saved scan, the Phase 2 gate from the sandbox run and the seller manifest, the final gate, and the grade with coverage. Reasons name rules and counts; they never quote submission text. A sub-score of NotRated is excluded from the grade, never counted as 100.",
   "type": "object",
-  "required": ["rubric_version", "gate", "gate_reason", "phase1_gate", "phase2_gate",
-               "cleared_needs_review", "composite_grade", "coverage_pct", "subscores",
-               "not_rated_reasons", "phase2"],
+  "required": [
+    "rubric_version",
+    "gate",
+    "gate_reason",
+    "phase1_gate",
+    "phase2_gate",
+    "cleared_needs_review",
+    "composite_grade",
+    "coverage_pct",
+    "subscores",
+    "not_rated_reasons",
+    "phase2"
+  ],
   "properties": {
-    "rubric_version": {"const": "v2.0"},
-    "files_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-    "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-    "gate": {"enum": ["Passed", "NotRated", "Blocked"]},
-    "phase1_gate": {"enum": ["Passed", "NotRated", "Blocked", null]},
-    "phase2_gate": {"enum": ["Passed", "NotRated", "Blocked"]},
-    "cleared_needs_review": {"type": "boolean"},
-    "composite_grade": {"enum": ["A", "B", "C", "D", "F", null]},
-    "coverage_pct": {"type": "integer", "minimum": 0, "maximum": 100},
+    "rubric_version": {
+      "const": "v2.0"
+    },
+    "files_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "gate": {
+      "enum": [
+        "Passed",
+        "NotRated",
+        "Blocked"
+      ]
+    },
+    "phase1_gate": {
+      "enum": [
+        "Passed",
+        "NotRated",
+        "Blocked",
+        null
+      ]
+    },
+    "phase2_gate": {
+      "enum": [
+        "Passed",
+        "NotRated",
+        "Blocked"
+      ]
+    },
+    "cleared_needs_review": {
+      "type": "boolean"
+    },
+    "composite_grade": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "F",
+        null
+      ]
+    },
+    "coverage_pct": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
     "gate_reason": {
-      "type": "object", "additionalProperties": false, "required": ["rules", "triggers"],
-      "properties": {"rules": {"type": "array", "items": {"type": "string"}},
-                     "triggers": {"type": "array", "items": {"type": "string"}}}
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rules",
+        "triggers"
+      ],
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     },
     "subscores": {
-      "type": "object", "additionalProperties": false,
-      "required": ["artifact_security", "provenance", "maintenance", "behaviour", "disclosure"],
-      "patternProperties": {"^.*$": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 100},
-                                               {"const": "NotRated"}]}}
-    },
-    "not_rated_reasons": {"type": "object", "additionalProperties": {"type": "string"}},
-    "phase2": {
-      "type": "object", "required": ["gate_reason", "behaviour_subscore", "disclosure_subscore",
-                                     "disclosure"],
-      "properties": {
-        "gate_reason": {"type": "object"},
-        "behaviour_subscore": {"anyOf": [{"type": "number"}, {"const": "NotRated"}]},
-        "disclosure_subscore": {"anyOf": [{"type": "number"}, {"const": "NotRated"}]},
-        "disclosure": {"type": "object"}
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_security",
+        "provenance",
+        "maintenance",
+        "behaviour",
+        "disclosure"
+      ],
+      "patternProperties": {
+        "^.*$": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "const": "NotRated"
+            }
+          ]
+        }
       }
+    },
+    "not_rated_reasons": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "phase2": {
+      "type": "object",
+      "required": [
+        "gate_reason",
+        "behaviour_subscore",
+        "disclosure_subscore",
+        "disclosure"
+      ],
+      "properties": {
+        "gate_reason": {
+          "type": "object"
+        },
+        "behaviour_subscore": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "const": "NotRated"
+            }
+          ]
+        },
+        "disclosure_subscore": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "const": "NotRated"
+            }
+          ]
+        },
+        "disclosure": {
+          "type": "object"
+        },
+        "known_bad": {
+          "description": "Hosts contacted or declared that are on the approved list, with the source posts of the matching IOC.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "host",
+              "via",
+              "ioc",
+              "kind",
+              "sources"
+            ],
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "via": {
+                "enum": [
+                  "contacted",
+                  "declared"
+                ]
+              },
+              "ioc": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "domain",
+                  "ip"
+                ]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ioc_list": {
+      "description": "The approved known-bad host (IOC) list that was in force for this score, or null when none was approved. A contacted or manifest-declared host on it is a hard gate (known_bad_host).",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "created_at",
+            "approved_at",
+            "sha256",
+            "count"
+          ],
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "approved_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sha256": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
     }
   },
   "allOf": [
-    {"if": {"properties": {"gate": {"enum": ["Blocked", "NotRated"]}}},
-     "then": {"properties": {"composite_grade": {"const": null}}}},
-    {"if": {"properties": {"gate": {"const": "Passed"}}},
-     "then": {"properties": {"composite_grade": {"type": "string"}}}}
+    {
+      "if": {
+        "properties": {
+          "gate": {
+            "enum": [
+              "Blocked",
+              "NotRated"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "composite_grade": {
+            "const": null
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "gate": {
+            "const": "Passed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "composite_grade": {
+            "type": "string"
+          }
+        }
+      }
+    }
   ]
 }
