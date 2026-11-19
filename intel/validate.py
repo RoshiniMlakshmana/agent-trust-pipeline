@@ -228,6 +228,8 @@ def main(argv=None) -> int:
     ap.add_argument("--drafts", default=str(DEFAULT_OUT))
     ap.add_argument("--out", default="out", help="saved pipeline and sandbox results")
     ap.add_argument("--image", default=rv.DEFAULT_IMAGE)
+    ap.add_argument("--no-cache", action="store_true",
+                    help="rescan every target and corpus repo (default: reuse scans keyed by tree hash, rule hash, semgrep version)")
     a = ap.parse_args(argv)
     drafts = Path(a.drafts)
     names = list(a.names)
@@ -249,7 +251,8 @@ def main(argv=None) -> int:
         if not (d / "meta.json").is_file():
             print(f"error: no draft {name} in {drafts}", file=sys.stderr)
             return 2
-        report = rv.validate_draft(d, image=a.image, out_dir=Path(a.out), iocs=None)
+        cache_dir = None if a.no_cache else Path(a.out) / ".validation_cache"
+        report = rv.validate_draft(d, image=a.image, out_dir=Path(a.out), iocs=None, cache_dir=cache_dir)
         rv.write_report(d, report)
         ok &= report["passed"]
         print(f"{name}: {'all checks passed' if report['passed'] else 'NOT PASSED'}")

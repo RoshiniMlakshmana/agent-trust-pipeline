@@ -144,6 +144,52 @@ def tree_manifest(path) -> dict:
     return out
 
 
+# ---- scan cache --------------------------------------------------------------------------------------------
+# One entry per (tree identity, rule hash, semgrep version). The tree identity is the SHA-256 of the
+# tree's file hashes (rule 3: scan by hash), which for a clean checkout is its pinned repo commit; the
+# commit, when known, is stored in the entry. Entries hold normalised findings only, never file contents.
+# Only "evaluated" results are stored: a failed or timed-out scan is never cached, so it cannot become a
+# pass later.
+
+def tree_identity(manifest: dict) -> str:
+    return hashlib.sha256(json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def _cache_key(identity: str, rule_sha: str, version: str) -> str:
+    return hashlib.sha256(json.dumps([identity, rule_sha, version]).encode("utf-8")).hexdigest()
+
+
+def cache_load(cache_dir, identity: str, rule_sha: str, version: str):
+    """The cached findings for this exact (tree, rule, semgrep version), or None."""
+    f = Path(cache_dir) / f"{_cache_key(identity, rule_sha, version)}.json"
+    try:
+        e = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(e, dict) or (e.get("identity"), e.get("rule_sha256"), e.get("semgrep")) != (identity, rule_sha, version) \
+            or not isinstance(e.get("findings"), list) or not all(isinstance(x, dict) for x in e["findings"]):
+        return None
+    return e["findings"]
+
+
+def cache_store(cache_dir, identity: str, rule_sha: str, version: str, findings: list, commit=None) -> None:
+    d = Path(cache_dir)
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"{_cache_key(identity, rule_sha, version)}.json"
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"identity": identity, "rule_sha256": rule_sha, "semgrep": version,
+                               "commit": commit, "findings": findings}, indent=1) + "\n", encoding="utf-8", newline="\n")
+    tmp.replace(f)
+
+
+def _commit_of(path):
+    m = Path(path) / ".atp-commit"
+    try:
+        return m.read_text(encoding="utf-8").strip() if m.is_file() else None
+    except OSError:
+        return None
+
+
 @contextlib.contextmanager
 def stage_volume(path, image=DEFAULT_IMAGE):
     """Copy a tree into a docker volume (the host bind mount is too slow for big trees) and check it
@@ -269,7 +315,7 @@ def _source_check(meta) -> dict:
 
 def validate_draft(draft_dir, *, scan_fn=docker_scan, image=DEFAULT_IMAGE, items=None, gate_fn=None,
                    behaviour_fn=None, live_rules_dir=DEFAULT_LIVE, image_id_fn=image_id,
-                   now=_now, out_dir=REPO / "out", iocs=None, stage=None) -> dict:
+                   now=_now, out_dir=REPO / "out", iocs=None, stage=None, cache_dir=None) -> dict:
     d = Path(draft_dir)
     meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
     kind = meta["type"]
@@ -330,20 +376,33 @@ def validate_draft(draft_dir, *, scan_fn=docker_scan, image=DEFAULT_IMAGE, items
                              "the evaluator also flags the variant" if hit else "the evaluator does not flag the variant"))
 
     # per item: the draft's findings on it
-    scanned = []
+    scanned, cache_stats = [], {"hits": 0, "scanned": 0}
+    rule_sha = hashlib.sha256((d / "rule.yaml").read_bytes()).hexdigest()
     for group, name, path in items:
         if kind == "behaviour" and group == "corpus":
             continue                       # the extra repos have no sandbox runs to evaluate
         if kind == "semgrep":
             tmo = CORPUS_TIMEOUT if group == "corpus" else SCAN_TIMEOUT
-            try:
-                if stage is None:
-                    r = _semgrep(path, d / "rule.yaml", image, scan_fn, tmo)
-                else:
-                    with stage(path) as vol:
-                        r = _semgrep(path, d / "rule.yaml", image, functools.partial(scan_fn, volume=vol), tmo)
-            except (ToolTimeout, ToolError) as exc:
-                r = {"status": "not_evaluated", "reason": f"could not stage: {exc}"}
+            version = engine.get("semgrep")
+            identity = cached = None
+            if cache_dir and version and version != "unknown":
+                identity = tree_identity(tree_manifest(path))
+                cached = cache_load(cache_dir, identity, rule_sha, version)
+            if cached is not None:
+                r = {"status": "evaluated", "semgrep": version, "findings": cached}
+                cache_stats["hits"] += 1
+            else:
+                cache_stats["scanned"] += 1
+                try:
+                    if stage is None:
+                        r = _semgrep(path, d / "rule.yaml", image, scan_fn, tmo)
+                    else:
+                        with stage(path) as vol:
+                            r = _semgrep(path, d / "rule.yaml", image, functools.partial(scan_fn, volume=vol), tmo)
+                except (ToolTimeout, ToolError) as exc:
+                    r = {"status": "not_evaluated", "reason": f"could not stage: {exc}"}
+                if identity and r["status"] == "evaluated" and r.get("semgrep") == version:
+                    cache_store(cache_dir, identity, rule_sha, version, r["findings"], _commit_of(path))
             if r["status"] == "evaluated":
                 engine.setdefault("semgrep", r["semgrep"])
                 new = [dict(f, rule_id=f["rule_id"]) for f in r["findings"]]
@@ -454,7 +513,7 @@ def validate_draft(draft_dir, *, scan_fn=docker_scan, image=DEFAULT_IMAGE, items
     order = list(CHECK_TITLES)
     checks.sort(key=lambda c: order.index(c["id"]))
     return {"rule_id": meta["rule_id"], "type": kind, "technique": meta.get("technique", ""),
-            "draft_sha256": draft_sha256(d), "validated_at": now(),
+            "draft_sha256": draft_sha256(d), "validated_at": now(), "cache": cache_stats,
             "passed": all(c["status"] == "pass" for c in checks), "checks": checks, "engine": engine,
             "source": meta.get("source"), "licence": meta.get("licence"),
             "items": [{"group": s["group"], "name": s["name"], "status": s["status"],
@@ -478,6 +537,10 @@ def render_markdown(r: dict) -> str:
     for c in r["checks"]:
         lines.append(f"| {c['title']} | {mark[c['status']]} | {c['detail']} |")
     nf = next((c.get("new_findings") for c in r["checks"] if c["id"] == "no_new_blocked_on_targets"), [])
+    cs = r.get("cache") or {}
+    if cs:
+        lines += ["", f"**Scan cache:** {cs.get('hits', 0)} of {cs.get('hits', 0) + cs.get('scanned', 0)} "
+                      "target/corpus scans reused (keyed by tree hash, rule hash and semgrep version)"]
     cm = next((c for c in r["checks"] if c["id"] == "no_corpus_flags"), {})
     if cm.get("matches"):
         lines += ["", f"**Corpus matches:** {cm.get('total_matches', len(cm['matches']))}"]
