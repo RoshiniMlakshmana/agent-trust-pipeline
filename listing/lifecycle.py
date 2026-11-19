@@ -1,0 +1,195 @@
+"""Listing lifecycle (P3-7): submit, scan, re-check, review.
+
+    submit  -> quarantine the upload, record its files hash                    (submitted)
+    scan    -> scanning; the gate decides: Blocked / NotRated / Passed          (blocked | needs_review | passed)
+    recheck -> a passed listing is scanned again; a Blocked result delists it   (delisted)
+    review  -> a reviewer decides a needs_review listing                        (passed | blocked)
+
+A runner is `runner(scan_dir) -> {"gate", "files_sha256", "manifest_key", "evidence"}`. The scan always
+runs on a verified copy made from the quarantine store, never on the upload itself. Anything that goes
+wrong (a crash, an unknown gate, a result for different files, a blob that changed) ends in needs_review,
+never in passed; and a gate is only honoured for the exact files hash that was submitted (rule 3).
+"""
+from __future__ import annotations
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from . import states
+from .quarantine import QuarantineError, SubmissionError  # noqa: F401  (re-exported)
+from .store import ListingStore, TransitionError  # noqa: F401  (re-exported)
+
+
+class ReviewError(ValueError):
+    pass
+
+
+def files_hash(directory) -> str:
+    """The pipeline's own hash of the exact files (intake overall_sha256)."""
+    from intake import run_intake
+    return run_intake(str(directory), validate=False).data["overall_sha256"]
+
+
+def _clip(value, limit=500):
+    """Keep evidence small: long strings cut, long lists shortened. Evidence is data, never file content."""
+    if isinstance(value, str):
+        return value if len(value) <= limit else value[:limit] + "..."
+    if isinstance(value, dict):
+        return {str(k): _clip(v, limit) for k, v in list(value.items())[:40]}
+    if isinstance(value, (list, tuple)):
+        return [_clip(v, limit) for v in list(value)[:20]]
+    return value if isinstance(value, (int, float, bool)) or value is None else str(value)[:limit]
+
+
+def submit(store: ListingStore, source_dir, *, name: str, seller: str | None = None) -> str:
+    name = " ".join(str(name or "").split())[:120]
+    if not name:
+        raise SubmissionError("a listing name is required")
+    src = Path(source_dir)
+    if not src.is_dir():
+        raise SubmissionError("the upload is not a directory")
+    sha = files_hash(src)
+    ev = {"files_sha256": sha}
+    if seller:
+        ev["seller"] = str(seller)[:120]
+    return store.create(name=name, source_dir=src, files_sha256=sha,
+                        reason="submission received; files quarantined", evidence=ev)
+
+
+def _evidence(rec, result, **extra) -> dict:
+    ev = _clip(result.get("evidence") if isinstance(result, dict) and isinstance(result.get("evidence"), dict) else {})
+    ev.update({"files_sha256": rec["files_sha256"]})
+    if isinstance(result, dict):
+        if result.get("gate") is not None:
+            ev["gate"] = str(result["gate"])[:40]
+        if result.get("manifest_key"):
+            ev["manifest_key"] = str(result["manifest_key"])[:80]
+    ev.update(_clip(extra))
+    return ev
+
+
+def _run(runner, scan_dir):
+    """-> (result, None) or (None, error evidence). A crash is a value, not an exception."""
+    try:
+        return runner(scan_dir), None
+    except Exception as exc:                                  # any scanner failure is "not completed"
+        return None, f"{type(exc).__name__}: {exc}"[:300]
+
+
+def scan(store: ListingStore, lid: str, runner) -> dict:
+    rec = store.get(lid)
+    if rec is None:
+        raise TransitionError("no such listing")
+    store.transition(lid, states.SCANNING, reason="scan started",
+                     evidence={"files_sha256": rec["files_sha256"]})
+    work = Path(tempfile.mkdtemp(prefix="atp-listing-scan-"))
+    try:
+        try:
+            store.quarantine.scan_copy(lid, work / "files")
+        except QuarantineError as exc:
+            return store.transition(lid, states.NEEDS_REVIEW, reason="integrity check failed; scan not completed",
+                                    evidence={"files_sha256": rec["files_sha256"], "error": str(exc)[:300]})
+        result, error = _run(runner, work / "files")
+        if error is not None:
+            return store.transition(lid, states.NEEDS_REVIEW, reason="scan not completed",
+                                    evidence={"files_sha256": rec["files_sha256"], "error": error})
+        if not isinstance(result, dict):
+            return store.transition(lid, states.NEEDS_REVIEW, reason="scan not completed: no usable result",
+                                    evidence={"files_sha256": rec["files_sha256"], "error": "runner returned no result"})
+        if result.get("files_sha256") != rec["files_sha256"]:
+            return store.transition(lid, states.NEEDS_REVIEW,
+                                    reason="the scan result is for different files (hash mismatch); not accepted",
+                                    evidence=_evidence(rec, result, result_files_sha256=str(result.get("files_sha256"))[:64]))
+        to = states.state_for_gate(result.get("gate"))
+        gate = result.get("gate")
+        if to == states.NEEDS_REVIEW and gate != "NotRated":
+            reason = f"gate not recognised ({str(gate)[:40]!r}); treated as not rated"
+        elif to == states.BLOCKED:
+            rules = ", ".join(str(r) for r in ((result.get("evidence") or {}).get("gate_reason") or {}).get("rules", [])[:6])
+            reason = "gate Blocked" + (f": {rules}" if rules else "")
+        elif to == states.PASSED:
+            reason = "gate Passed on the submitted files; listed"
+        else:
+            reason = "gate NotRated; needs review"
+        try:
+            return store.transition(lid, to, reason=reason, evidence=_evidence(rec, result))
+        except QuarantineError as exc:                         # a blob changed before it could be listed
+            return store.transition(lid, states.NEEDS_REVIEW, reason="integrity check failed; not listed",
+                                    evidence=_evidence(rec, result, error=str(exc)[:300]))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def recheck(store: ListingStore, lid: str, runner, *, reason: str) -> dict:
+    """Scan a PASSED listing again. Blocked (or files that no longer match their hashes) -> delisted.
+    Anything else leaves it listed and is logged as a re-check event."""
+    rec = store.get(lid)
+    if rec is None or rec["state"] != states.PASSED:
+        raise TransitionError("only passed listings can be re-checked")
+    why = " ".join(str(reason or "re-check").split())[:200]
+    work = Path(tempfile.mkdtemp(prefix="atp-listing-recheck-"))
+    try:
+        try:
+            store.listed.scan_copy(lid, work / "files")
+        except QuarantineError as exc:
+            return store.transition(lid, states.DELISTED,
+                                    reason=f"{why}; the listed files no longer match their recorded hashes",
+                                    evidence={"files_sha256": rec["files_sha256"], "error": str(exc)[:300]})
+        result, error = _run(runner, work / "files")
+        if error is not None or not isinstance(result, dict):
+            return store.record_event(lid, reason=f"{why}; re-check not completed (listing unchanged)",
+                                      evidence={"files_sha256": rec["files_sha256"], "gate": "not evaluated",
+                                                "error": error or "no usable result"})
+        if result.get("files_sha256") != rec["files_sha256"]:
+            return store.record_event(lid, reason=f"{why}; re-check result is for different files (not used)",
+                                      evidence=_evidence(rec, result, result_files_sha256=str(result.get("files_sha256"))[:64]))
+        if result.get("gate") == "Blocked":
+            rules = ", ".join(str(r) for r in ((result.get("evidence") or {}).get("gate_reason") or {}).get("rules", [])[:6])
+            return store.transition(lid, states.DELISTED,
+                                    reason=f"{why}; re-check gate Blocked" + (f": {rules}" if rules else ""),
+                                    evidence=_evidence(rec, result))
+        return store.record_event(lid, reason=f"{why}; re-check gate {str(result.get('gate'))[:20]}",
+                                  evidence=_evidence(rec, result))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def review(store: ListingStore, lid: str, *, decision: str, reviewer: str, reason: str) -> dict:
+    """A human decides a needs_review listing. Needs a reviewer name and a reason; recorded in the log."""
+    if decision not in (states.PASSED, states.BLOCKED):
+        raise ReviewError("decision must be 'passed' or 'blocked'")
+    if not str(reviewer or "").strip() or not str(reason or "").strip():
+        raise ReviewError("a reviewer and a reason are required")
+    rec = store.get(lid)
+    if rec is None:
+        raise TransitionError("no such listing")
+    return store.transition(lid, decision, reason=" ".join(str(reason).split())[:400],
+                            evidence={"files_sha256": rec["files_sha256"], "reviewer": str(reviewer)[:80],
+                                      "decision": decision})
+
+
+def pipeline_runner(out_root, *, run_pipeline=None, final_fn=None):
+    """A runner that calls the real pipeline (run.run_pipeline) on the scan copy.
+
+    The pipeline's gate is Phase 1. A Phase 1 pass is not enough to list: without final_fn (which supplies
+    the Phase 2 sandbox/behaviour result: final_fn(files_sha256, manifest_key, scan_dir) -> {"gate", "evidence"})
+    a Phase 1 Passed is reported as NotRated, so it goes to review. Blocked and NotRated pass through."""
+    def run(scan_dir):
+        runp = run_pipeline
+        if runp is None:
+            import run as pipeline
+            runp = pipeline.run_pipeline
+        out_dir, score = runp(str(scan_dir), out_root=str(out_root), source_name="listing")[:2]
+        sha, key, gate = out_dir.parent.name, out_dir.name, score.get("gate")
+        ev = {"gate_reason": score.get("gate_reason"), "phase1_gate": gate, "result": f"{sha}/{key}"}
+        if gate == "Passed":
+            if final_fn is None:
+                gate = "NotRated"
+                ev["phase2"] = "Phase 2 sandbox check was not run for this listing, so a Phase 1 pass is not enough"
+            else:
+                final = final_fn(sha, key, scan_dir)
+                gate = final.get("gate")
+                ev.update(final.get("evidence") or {})
+        return {"gate": gate, "files_sha256": sha, "manifest_key": key, "evidence": ev}
+    return run

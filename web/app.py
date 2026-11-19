@@ -4,7 +4,8 @@
 
 Pages: / (scan form), POST /scan, /scans/<job> (progress),
 /result/<files-sha256>/<manifest-sha256 or no-manifest>, /history,
-/evidence, /static/style.css. Scans run in a background queue, one at a time, through the
+/evidence, /listings and /listing/<id> (state + state log only; no route serves a submitted file),
+/static/style.css. Scans run in a background queue, one at a time, through the
 existing run.run_pipeline -- scanners and scoring are untouched, and submitted code is
 only read (CLAUDE.md rule 1).
 
@@ -24,6 +25,8 @@ from urllib.parse import parse_qs, urlsplit
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from listing.view import ListingView
 
 from . import render
 from .jobs import ScanJobs
@@ -67,12 +70,14 @@ def _same_origin(request: Request) -> bool:
 
 
 def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
-               manifests_root=None, allowed_hosts=LOCAL_HOSTS) -> FastAPI:
+               manifests_root=None, allowed_hosts=LOCAL_HOSTS, listings_root=None) -> FastAPI:
     repo_root = Path(repo_root).resolve()
     targets_root = Path(targets_root) if targets_root else repo_root / "targets"
     manifests_root = Path(manifests_root) if manifests_root else repo_root / "manifests"
     out_root = Path(out_root) if out_root else repo_root / "out"
     out_root.mkdir(parents=True, exist_ok=True)
+    # Listing records and state logs only (listing/view.py): the UI has no access to the quarantine store.
+    listings_view = ListingView(Path(listings_root) if listings_root else out_root / "listings")
 
     app = FastAPI(title="Agent Trust Pipeline", docs_url=None, redoc_url=None,
                   openapi_url=None)
@@ -146,6 +151,17 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
         if scan is None:
             return html(render.message("Not found", "No finished scan with that hash."), 404)
         return html(render.result(scan, rubric()))
+
+    @app.get("/listings", response_class=HTMLResponse)
+    def listings_page():
+        return html(render.listings(listings_view.list()))
+
+    @app.get("/listing/{lid}", response_class=HTMLResponse)
+    def listing_page(lid: str):
+        rec = listings_view.get(lid)
+        if rec is None:
+            return html(render.message("Not found", "No such listing."), 404)
+        return html(render.listing(rec, listings_view.log(lid), listings_view.log_ok(lid)))
 
     @app.get("/history", response_class=HTMLResponse)
     def history():

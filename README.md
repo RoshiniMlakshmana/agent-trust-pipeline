@@ -240,6 +240,7 @@ intake/             fetch, hash, file-type allowlist, unicode and padding checks
 scanners/           one adapter per tool -> normalised findings; runner, scan cache
 scoring/            gates, sub-scores, rubric_v1.yaml
 report/             evidence card (Markdown)
+listing/            listing states, quarantine store and state log (Phase 3, P3-7): docs/listings.md
 web/                local web UI (FastAPI + plain HTML, 127.0.0.1 only)
 intel/              threat-intel collector into SQLite (Phase 3, P3-1): `python -m intel.collect`; sources in intel/sources.yaml; everything fetched is untrusted data
 docker/             Dockerfile.scanners (+ collect_versions.py), Dockerfile.ui, Dockerfile.test, locks/

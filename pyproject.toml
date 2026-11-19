@@ -23,7 +23,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["intake", "scanners", "scoring", "report", "web"]
+packages = ["intake", "scanners", "scoring", "report", "web", "listing"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

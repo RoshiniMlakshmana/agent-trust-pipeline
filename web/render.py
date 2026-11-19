@@ -32,7 +32,7 @@ def page(title: str, body: str, *, refresh: int | None = None) -> str:
         f"{meta}<title>{e(title)} · Agent Trust Pipeline</title>"
         "<link rel=\"stylesheet\" href=\"/static/style.css\"></head><body>"
         "<header><nav><a class=\"brand\" href=\"/\">Agent Trust Pipeline</a>"
-        "<a href=\"/\">Scan</a><a href=\"/history\">History</a>"
+        "<a href=\"/\">Scan</a><a href=\"/history\">History</a><a href=\"/listings\">Listings</a>"
         "<a href=\"/evidence\">Evidence</a></nav></header>"
         f"<main>{body}</main>"
         "<footer>Static scanning reads submitted code and never runs it. The Phase 2 sandbox runs "
@@ -470,3 +470,67 @@ def evidence(rendered_md: str | None) -> str:
 
 def message(title: str, text: str) -> str:
     return page(title, f"<h1>{e(title)}</h1><p>{e(text)}</p>")
+
+
+# ---------------------------------------------------------------------------
+# listings (P3-7): state and log only -- never a file, a file name or a download link
+# ---------------------------------------------------------------------------
+
+_STATE_CLASS = {"submitted": "gate-notrated", "scanning": "gate-notrated", "blocked": "gate-blocked",
+                "needs_review": "gate-notrated", "passed": "gate-passed", "delisted": "gate-blocked"}
+_STATE_NOTE = {
+    "submitted": "Files are held in quarantine; the scan has not started.",
+    "scanning": "Files are held in quarantine while the scan runs.",
+    "blocked": "Blocked: the files stay in quarantine. They are isolated, not downloadable and not shown here.",
+    "needs_review": "Files stay in quarantine until a reviewer decides. They are not downloadable.",
+    "passed": "Passed the checks on the files with the hash shown; listed.",
+    "delisted": "Delisted after a later re-check; the files are back in quarantine and not downloadable.",
+}
+
+
+def _state_pill(state) -> str:
+    from listing.states import LABELS
+    return f"<span class=\"pill {_STATE_CLASS.get(state, '')}\">{e(LABELS.get(state, state))}</span>"
+
+
+def listings(rows) -> str:
+    if not rows:
+        return page("Listings", "<h1>Listings</h1><p>No listings yet.</p>")
+    body = "".join(
+        f"<tr><td><a href=\"/listing/{e(r['id'])}\">{e(r.get('name'))}</a></td>"
+        f"<td>{_state_pill(r.get('state'))}</td><td>{e(r.get('updated_at'))}</td>"
+        f"<td><code title=\"{e(r.get('files_sha256'))}\">{e(str(r.get('files_sha256', ''))[:12])}</code></td>"
+        f"<td><code>{e(r['id'])}</code></td></tr>" for r in rows)
+    return page("Listings", "<h1>Listings</h1><p class=\"muted\">Submitted files of every listing that is not "
+                "Passed are quarantined: isolated, never downloadable, never served by this UI.</p>"
+                "<table><thead><tr><th>name</th><th>state</th><th>updated</th><th>files hash</th><th>id</th>"
+                f"</tr></thead><tbody>{body}</tbody></table>")
+
+
+def _evidence_text(ev) -> str:
+    import json as _json
+    try:
+        text = _json.dumps(ev, sort_keys=True, separators=(", ", ": "))
+    except (TypeError, ValueError):
+        text = str(ev)
+    return text if len(text) <= 700 else text[:700] + " ..."
+
+
+def listing(rec, entries, log_ok: bool) -> str:
+    rows = "".join(
+        f"<tr><td>{e(x.get('seq'))}</td><td>{e(x.get('ts'))}</td><td>{e(x.get('kind'))}</td>"
+        f"<td>{e(x.get('from') or '—')} → {e(x.get('to'))}</td><td>{e(x.get('reason'))}</td>"
+        f"<td><code>{e(_evidence_text(x.get('evidence')))}</code></td></tr>" for x in entries)
+    state = rec.get("state")
+    integrity = ("intact" if log_ok else "BROKEN: the log was changed or truncated; do not rely on this page")
+    body = (f"<h1>{e(rec.get('name'))}</h1>"
+            f"<p>{_state_pill(state)} <span class=\"muted\">{e(_STATE_NOTE.get(state, ''))}</span></p>"
+            "<table><tbody>"
+            f"<tr><th>files hash</th><td><code>{e(rec.get('files_sha256'))}</code></td></tr>"
+            f"<tr><th>files</th><td>{e(rec.get('file_count'))} (names are not shown)</td></tr>"
+            f"<tr><th>submitted</th><td>{e(rec.get('created_at'))}</td></tr>"
+            f"<tr><th>last change</th><td>{e(rec.get('updated_at'))}</td></tr>"
+            f"<tr><th>state log</th><td>{e(integrity)}</td></tr></tbody></table>"
+            "<h2>State log</h2><table><thead><tr><th>#</th><th>time</th><th>kind</th><th>change</th>"
+            f"<th>reason</th><th>evidence</th></tr></thead><tbody>{rows}</tbody></table>")
+    return page(f"Listing {rec.get('name')}", body)
