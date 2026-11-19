@@ -1,0 +1,108 @@
+"""The full flow behind a listing (P3-8): Phase 1 -> AI judge (advisory) -> Phase 2 sandbox -> final gate.
+
+    full_runner(out_root, ...) -> runner(scan_dir) -> {"gate", "files_sha256", "manifest_key", "evidence", "reason"?}
+
+  1. Phase 1: run.run_pipeline on the verified scan copy (static scanners + scoring). With judge=True the
+     advisory AI judge runs inside it, AFTER the rated outputs are frozen, so it can only add notes to
+     judge.json; it never changes a gate (CLAUDE.md Phase 2 rule 5).
+  2. Phase 2: the sandbox exercises the files (gVisor, canary secrets only, default-deny network) and writes
+     behaviour.json. If Phase 1 is already Blocked the sandbox is NOT run: known-bad code is not executed
+     when there is nothing left to decide.
+  3. Final gate: scoring.phase2.final_score combines both (and the approved known-bad host list). The listing
+     state follows this gate, via listing.lifecycle.
+
+Rule 4 throughout: if the sandbox cannot run (engine down, runtime missing, crash) or its result is for other
+files, the gate is NotRated, the listing goes to needs_review with that reason, and it is never passed.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+
+def _read(path: Path, default=None):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _judge_stage(out_dir: Path, requested: bool) -> dict:
+    """What the advisory judge did, for the log. Never affects the gate."""
+    if not requested:
+        return {"stage": "judge", "advisory": True, "status": "not requested"}
+    doc = _read(out_dir / "judge.json")
+    if not isinstance(doc, dict):
+        return {"stage": "judge", "advisory": True, "status": "not run or no result"}
+    providers = [f"{j.get('provider')}: {j.get('status')}" for j in doc.get("judges", []) if isinstance(j, dict)]
+    return {"stage": "judge", "advisory": True, "status": "recorded", "providers": providers[:4],
+            "ai_flagged": len(doc.get("ai_flagged") or [])}
+
+
+def default_sandbox(scan_dir, files_sha256):
+    """Exercise the files in the gVisor sandbox (needs the native engine; see docs/sandbox-setup.md)."""
+    from sandbox import exercise
+    return exercise.exercise_target(Path(scan_dir), files_sha256, "auto")
+
+
+def _not_rated(sha, key, stages, ev, reason):
+    stages.append({"stage": "final", "gate": "NotRated"})
+    return {"gate": "NotRated", "files_sha256": sha, "manifest_key": key, "reason": reason[:300],
+            "evidence": {**ev, "stages": stages}}
+
+
+def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = True, iocs="approved"):
+    def run(scan_dir):
+        from scoring import phase2
+        from sandbox import exercise, ioc
+
+        runp = run_pipeline
+        if runp is None:
+            import run as pipeline
+            runp = pipeline.run_pipeline
+        out_dir, score = runp(str(scan_dir), out_root=str(out_root), source_name="listing", judge=judge)[:2]
+        out_dir = Path(out_dir)
+        sha, key, p1_gate = out_dir.parent.name, out_dir.name, score.get("gate")
+        stages = [{"stage": "phase1", "gate": p1_gate}, _judge_stage(out_dir, judge)]
+        ev = {"phase1_gate": p1_gate, "gate_reason": score.get("gate_reason"), "result": f"{sha}/{key}"}
+
+        if p1_gate == "Blocked":
+            stages += [{"stage": "phase2", "gate": None,
+                        "status": "not run: Phase 1 already Blocked, and known-bad code is not run"},
+                       {"stage": "final", "gate": "Blocked"}]
+            return {"gate": "Blocked", "files_sha256": sha, "manifest_key": key,
+                    "evidence": {**ev, "stages": stages}}
+
+        try:
+            behaviour = (sandbox_fn or default_sandbox)(scan_dir, sha)
+        except Exception as exc:                              # engine down, runtime missing, crash
+            stages.append({"stage": "phase2", "gate": None, "status": "sandbox could not run"})
+            return _not_rated(sha, key, stages, {**ev, "error": f"{type(exc).__name__}: {exc}"[:300]},
+                              f"sandbox could not run: {type(exc).__name__}: {exc}")
+        if not isinstance(behaviour, dict) or behaviour.get("files_sha256") != sha:
+            stages.append({"stage": "phase2", "gate": None, "status": "result for different files"})
+            return _not_rated(sha, key, stages, ev, "the sandbox result is for different files (hash mismatch); not used")
+
+        exercise.write_behaviour(behaviour, out_root)
+        inputs = {"findings": _read(out_dir / "findings.json", []), "intake": _read(out_dir / "intake.json", {}),
+                  "roles": (_read(out_dir / "meta.json", {}) or {}).get("roles") or {}}
+        final = phase2.final_score(score, inputs, behaviour, None, phase2.load_rubric_v2(),
+                                   ioc.load_approved() if iocs == "approved" else iocs)
+        final["files_sha256"] = sha
+        (out_dir / "score_v2.json").write_text(json.dumps(final, indent=2) + "\n", encoding="utf-8", newline="\n")
+        gate = final["gate"]
+        stages += [{"stage": "phase2", "gate": final.get("phase2_gate")}, {"stage": "final", "gate": gate}]
+        evidence = {**ev, "phase2_gate": final.get("phase2_gate"), "gate_reason": final.get("gate_reason"),
+                    "phase1_gate_reason": score.get("gate_reason"), "stages": stages,
+                    "behaviour": {"runs": len(behaviour.get("runs", [])), "hosts": len(behaviour.get("hosts", [])),
+                                  "not_evaluated": [n.get("item") for n in behaviour.get("not_evaluated", [])][:8]}}
+        out = {"gate": gate, "files_sha256": sha, "manifest_key": key, "evidence": evidence}
+        if gate == "NotRated":
+            down = [n for n in behaviour.get("not_evaluated", []) if n.get("item") in ("sandbox", "exerciser")]
+            if down:
+                out["reason"] = f"sandbox could not run: {down[0].get('reason', 'not evaluated')}"[:300]
+            else:
+                trig = (final.get("gate_reason") or {}).get("triggers") or []
+                out["reason"] = str(trig[0])[:300] if trig else "final gate NotRated"
+        return out
+    return run

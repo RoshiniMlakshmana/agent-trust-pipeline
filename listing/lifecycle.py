@@ -69,6 +69,14 @@ def _evidence(rec, result, **extra) -> dict:
     return ev
 
 
+def _workdir(prefix, work_root) -> Path:
+    """A fresh scratch directory for one scan copy. The scanners' docker engine must be able to see it, so
+    the caller can name a root (out/.work); the default is the system temp directory."""
+    if work_root is not None:
+        Path(work_root).mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=str(work_root) if work_root is not None else None))
+
+
 def _run(runner, scan_dir):
     """-> (result, None) or (None, error evidence). A crash is a value, not an exception."""
     try:
@@ -77,13 +85,27 @@ def _run(runner, scan_dir):
         return None, f"{type(exc).__name__}: {exc}"[:300]
 
 
-def scan(store: ListingStore, lid: str, runner) -> dict:
+def transition_reason(gate, result) -> str:
+    """The log reason for a scan outcome. A result may carry its own 'reason' (e.g. why the sandbox
+    could not run); it is appended so the log says exactly why a listing needs review."""
+    extra = result.get("reason") if isinstance(result, dict) and isinstance(result.get("reason"), str) else ""
+    if gate == "Blocked":
+        rules = ", ".join(str(r) for r in (((result.get("evidence") or {}).get("gate_reason") or {}).get("rules") or [])[:6])
+        return "gate Blocked" + (f": {rules}" if rules else "")
+    if gate == "Passed":
+        return "gate Passed on the submitted files; listed"
+    if gate == "NotRated":
+        return "gate NotRated; needs review" + (f": {extra[:300]}" if extra else "")
+    return f"gate not recognised ({str(gate)[:40]!r}); treated as not rated" + (f": {extra[:300]}" if extra else "")
+
+
+def scan(store: ListingStore, lid: str, runner, *, work_root=None) -> dict:
     rec = store.get(lid)
     if rec is None:
         raise TransitionError("no such listing")
     store.transition(lid, states.SCANNING, reason="scan started",
                      evidence={"files_sha256": rec["files_sha256"]})
-    work = Path(tempfile.mkdtemp(prefix="atp-listing-scan-"))
+    work = _workdir("atp-listing-scan-", work_root)
     try:
         try:
             store.quarantine.scan_copy(lid, work / "files")
@@ -102,16 +124,7 @@ def scan(store: ListingStore, lid: str, runner) -> dict:
                                     reason="the scan result is for different files (hash mismatch); not accepted",
                                     evidence=_evidence(rec, result, result_files_sha256=str(result.get("files_sha256"))[:64]))
         to = states.state_for_gate(result.get("gate"))
-        gate = result.get("gate")
-        if to == states.NEEDS_REVIEW and gate != "NotRated":
-            reason = f"gate not recognised ({str(gate)[:40]!r}); treated as not rated"
-        elif to == states.BLOCKED:
-            rules = ", ".join(str(r) for r in ((result.get("evidence") or {}).get("gate_reason") or {}).get("rules", [])[:6])
-            reason = "gate Blocked" + (f": {rules}" if rules else "")
-        elif to == states.PASSED:
-            reason = "gate Passed on the submitted files; listed"
-        else:
-            reason = "gate NotRated; needs review"
+        reason = transition_reason(result.get("gate"), result)
         try:
             return store.transition(lid, to, reason=reason, evidence=_evidence(rec, result))
         except QuarantineError as exc:                         # a blob changed before it could be listed
@@ -121,14 +134,14 @@ def scan(store: ListingStore, lid: str, runner) -> dict:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def recheck(store: ListingStore, lid: str, runner, *, reason: str) -> dict:
+def recheck(store: ListingStore, lid: str, runner, *, reason: str, work_root=None) -> dict:
     """Scan a PASSED listing again. Blocked (or files that no longer match their hashes) -> delisted.
     Anything else leaves it listed and is logged as a re-check event."""
     rec = store.get(lid)
     if rec is None or rec["state"] != states.PASSED:
         raise TransitionError("only passed listings can be re-checked")
     why = " ".join(str(reason or "re-check").split())[:200]
-    work = Path(tempfile.mkdtemp(prefix="atp-listing-recheck-"))
+    work = _workdir("atp-listing-recheck-", work_root)
     try:
         try:
             store.listed.scan_copy(lid, work / "files")

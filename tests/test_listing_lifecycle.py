@@ -307,3 +307,42 @@ def test_a_final_gate_function_supplies_the_phase2_result(env):
 
     r = lifecycle.pipeline_runner(tmp / "out", run_pipeline=fake_pipeline("Passed", tmp), final_fn=final)(up)
     assert r["gate"] == "Passed" and seen == ["a" * 64] and r["evidence"]["phase2_gate"] == "Passed"
+
+
+# ---- work directory and CLI (P3-8) -----------------------------------------------------------------------------------------------
+
+def test_scan_and_recheck_copy_into_the_given_work_root_and_clean_up(env):
+    store, up, tmp = env
+    work = tmp / "work"
+    seen = []
+
+    def run(scan_dir):
+        seen.append(Path(scan_dir))
+        return {**PASSED, "files_sha256": lifecycle.files_hash(scan_dir), "manifest_key": "no-manifest"}
+
+    lid = submit(store, up)
+    lifecycle.scan(store, lid, run, work_root=work)
+    lifecycle.recheck(store, lid, run, reason="weekly", work_root=work)
+    assert len(seen) == 2 and all(work in p.parents for p in seen)
+    assert list(work.iterdir()) == []                         # nothing left behind
+
+
+def test_cli_scans_a_directory_and_prints_the_state_and_log(env, monkeypatch, capsys):
+    from listing import __main__ as cli
+    store, up, tmp = env
+    monkeypatch.setattr(cli, "make_runner", lambda out, judge: runner_returning(BLOCKED))
+    rc = cli.main(["scan", str(up), "--name", "demo", "--store", str(tmp / "s2"), "--out", str(tmp / "o")])
+    out = capsys.readouterr().out
+    assert rc == 0 and "Blocked (quarantined)" in out and "gate Blocked" in out and "quarantined" in out.lower()
+    assert ListingStore(tmp / "s2").list()[0]["state"] == "blocked"
+
+
+def test_cli_exit_code_is_1_when_the_listing_is_not_passed_and_0_only_for_listed(env, monkeypatch, capsys):
+    from listing import __main__ as cli
+    store, up, tmp = env
+    monkeypatch.setattr(cli, "make_runner", lambda out, judge: runner_returning(PASSED))
+    assert cli.main(["scan", str(up), "--name", "ok", "--store", str(tmp / "s3"), "--out", str(tmp / "o"),
+                     "--expect", "passed"]) == 0
+    monkeypatch.setattr(cli, "make_runner", lambda out, judge: runner_returning(BLOCKED))
+    assert cli.main(["scan", str(up), "--name", "bad", "--store", str(tmp / "s4"), "--out", str(tmp / "o"),
+                     "--expect", "passed"]) == 1
