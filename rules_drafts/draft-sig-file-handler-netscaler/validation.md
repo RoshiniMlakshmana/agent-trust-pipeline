@@ -1,6 +1,6 @@
 # Validation: draft-sig-file-handler-netscaler
 
-**Result:** NOT PASSED (validated 2026-11-19T21:01:42Z, draft hash `122e63bd0d8aff81`)
+**Result:** NOT PASSED (validated 2026-11-19T21:56:57Z, draft hash `5695e5803b2e5cb4`)
 **Type:** behaviour  **Technique:** web shell persistence via .sig file handler
 **Source:** google-threat-intelligence / https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/ - Defending Against Active Exploitation of Citrix NetScaler ADC and Gateway Appliances <https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/>
 **Licence:** Apache-2.0 (authored here; the source report is only cited)
@@ -17,6 +17,8 @@
 | Technique is an agent/skill/MCP threat | FAIL | not relevant to agents: appliance- or OS-specific technique (matched 'netscaler') |
 | Source and licence recorded | pass | google-threat-intelligence / https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/; licence: Apache-2.0 (authored here; the source report is only cited) |
 | Checked by the real semgrep in the scanner image | pass | not applicable: behaviour rules run on behaviour.json, not semgrep |
+
+**Scan cache:** 0 of 0 target/corpus scans reused (keyed by tree hash, rule hash and semgrep version)
 
 **New findings on the real targets:** 0
 

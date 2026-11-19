@@ -1,0 +1,30 @@
+{
+  "rule_id": "draft-malicious-package-exec",
+  "type": "semgrep",
+  "status": "draft",
+  "technique": "malicious open source package execution",
+  "severity": "high",
+  "source": {
+    "source": "google-threat-intelligence",
+    "id": "https://cloud.google.com/blog/topics/threat-intelligence/mitigation-guidance-for-supply-chain-compromise/",
+    "title": "Batten Down Your Packages: Mitigation Guidance for Supply Chain Compromise",
+    "url": "https://cloud.google.com/blog/topics/threat-intelligence/mitigation-guidance-for-supply-chain-compromise/"
+  },
+  "item_hash": "689d80bed8610abf4f703a0f7e45f43a21f5ac3041129c10167da205454fcaef",
+  "fixture_filename": "skill.py",
+  "fixture_sha256": "7eb2575d00cee03750b17c50c904a112ee75425bbe3f8a225c0c5da4bafef706",
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "prompt_version": "p3-3-v1",
+  "prompt_sha256": "6c5159c21c4c2c4534c5f32fc31082da7ed4c6ba391956af7ac85c74aff04775",
+  "created_at": "2026-11-19T21:36:03Z",
+  "licence": "Apache-2.0 (authored here; the source report is only cited)",
+  "category": "malicious_install_exec",
+  "relevance_reason": "The technique targets the execution of a malicious open source package within agent skills, which falls under malicious installation and execution of agent dependencies.",
+  "variant_sha256": "c69be5bc9e633ec80777b839ef052549e2d5bfecd0a6290f65ee46ac2f0e3010",
+  "review": {
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "prompt_version": "p3-4c-v1",
+    "prompt_sha256": "fe8ca6914ffa19806542b2c7843ddb5d1f6dce74457023f5a37d445d12bc9763",
+    "reviewed_at": "2026-11-19T21:37:03Z"
+  }
+}

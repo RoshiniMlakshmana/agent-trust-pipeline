@@ -1,4 +1,8 @@
 {
+  "cache": {
+    "hits": 0,
+    "scanned": 0
+  },
   "checks": [
     {
       "detail": "the evaluator flags the fixture",
@@ -56,7 +60,7 @@
       "title": "Checked by the real semgrep in the scanner image"
     }
   ],
-  "draft_sha256": "122e63bd0d8aff81194f1424394556fc13a5c17405a2f7697d0e1ce1b2e4af0b",
+  "draft_sha256": "5695e5803b2e5cb467c68459d6d75f8ffb1b304147d20151100bbe947b66a9ec",
   "engine": {
     "image": "agent-trust-scanners:phase1",
     "image_id": "sha256:cf4df4d258ff7238297dc41dda31d2bfa5a7c064a519949ca81d031a4e836d4b"
@@ -236,5 +240,5 @@
   },
   "technique": "web shell persistence via .sig file handler",
   "type": "behaviour",
-  "validated_at": "2026-11-19T21:01:42Z"
+  "validated_at": "2026-11-19T21:56:57Z"
 }

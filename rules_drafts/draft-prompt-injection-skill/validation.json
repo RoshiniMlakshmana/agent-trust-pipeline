@@ -1,4 +1,8 @@
 {
+  "cache": {
+    "hits": 0,
+    "scanned": 32
+  },
   "checks": [
     {
       "detail": "semgrep flags the fixture",
@@ -7,9 +11,9 @@
       "title": "Catches its own fixture"
     },
     {
-      "detail": "semgrep also flags the variant",
+      "detail": "semgrep does not flag the variant",
       "id": "catches_variant",
-      "status": "pass",
+      "status": "fail",
       "title": "Catches a differently written variant"
     },
     {
@@ -55,7 +59,7 @@
       "title": "Every malicious fixture stays Blocked"
     },
     {
-      "detail": "category prompt_injection: The technique targets AI agent skills, which are the core components where prompt injection attacks are executed.",
+      "detail": "category prompt_injection: The technique targets AI agent skills, specifically the content of skill files that can be manipulated to inject malicious prompts.",
       "id": "relevant_to_agents",
       "status": "pass",
       "title": "Technique is an agent/skill/MCP threat"
@@ -73,7 +77,7 @@
       "title": "Checked by the real semgrep in the scanner image"
     }
   ],
-  "draft_sha256": "d308b9029473dfffe7a03654efdff907d21bf5720c8eea563e409a1c861c4e5a",
+  "draft_sha256": "cf906024338af081f4e34f637108ecf540e27e5b768a7af05ce68fd18a30b6d9",
   "engine": {
     "image": "agent-trust-scanners:phase1",
     "image_id": "sha256:cf4df4d258ff7238297dc41dda31d2bfa5a7c064a519949ca81d031a4e836d4b",
@@ -284,5 +288,5 @@
   },
   "technique": "prompt injection in agent skills",
   "type": "semgrep",
-  "validated_at": "2026-11-19T21:01:37Z"
+  "validated_at": "2026-11-19T21:56:49Z"
 }

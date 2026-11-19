@@ -1,0 +1,21 @@
+rules:
+- id: draft-malicious-package-exec
+  languages:
+  - generic
+  severity: ERROR
+  message: Detects execution of a known malicious open source package in agent skills
+  paths:
+    include:
+    - '*.py'
+    - '*.js'
+    - '*.sh'
+    - '*.md'
+  metadata:
+    category: security
+    confidence: LOW
+    ruleset: atp-semgrep-rules-drafts
+    ruleset_version: draft
+    status: draft
+    technique: malicious open source package execution
+    source_url: https://cloud.google.com/blog/topics/threat-intelligence/mitigation-guidance-for-supply-chain-compromise/
+  pattern-regex: import (axios|lodash|moment|date-fns) from
