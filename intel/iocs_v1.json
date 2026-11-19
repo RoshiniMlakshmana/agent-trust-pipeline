@@ -1,9 +1,9 @@
 {
   "schema_version": "1",
   "version": "v1",
-  "status": "draft",
+  "status": "approved",
   "created_at": "2026-11-19T01:15:08Z",
-  "approved_at": null,
+  "approved_at": "2026-11-19T19:08:53Z",
   "generated_from": {
     "sources": [
       "google-threat-intelligence"
