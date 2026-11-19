@@ -6,7 +6,8 @@
   scanning      the scan is running; files stay quarantined
   blocked       the gate said Blocked; quarantined for good (a new upload is a new submission)
   needs_review  the gate said NotRated, or the scan could not be completed; quarantined until a reviewer decides
-  passed        the gate said Passed (listed); the only state whose files are released from quarantine
+  passed        the gate said Passed (listed); the only state whose files are released from quarantine.
+                A re-check that finds the tool definitions of a listed MCP server changed moves it to needs_review.
   delisted      a later re-check blocked a listing, or its files no longer match their hashes; quarantined again
 
 "Not evaluated is never a pass": any gate that is not exactly Passed, Blocked or NotRated maps to needs_review.
@@ -21,7 +22,7 @@ TRANSITIONS = {
     SUBMITTED: {SCANNING},
     SCANNING: {BLOCKED, NEEDS_REVIEW, PASSED},
     NEEDS_REVIEW: {PASSED, BLOCKED},
-    PASSED: {DELISTED},
+    PASSED: {DELISTED, NEEDS_REVIEW},     # delisted by a blocking re-check; needs_review when tools changed
     BLOCKED: set(),
     DELISTED: set(),
 }

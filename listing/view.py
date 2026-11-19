@@ -39,6 +39,23 @@ class ListingView:
         rows.sort(key=lambda r: (r.get("created_at", ""), r.get("id", "")), reverse=True)
         return rows
 
+    def _json(self, lid, name):
+        if self.get(lid) is None:
+            return None
+        try:
+            doc = json.loads((self._rec_dir(lid) / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return doc if isinstance(doc, dict) else None
+
+    def tools(self, lid):
+        """The tool-definition snapshot stored when this MCP server was listed, or None."""
+        return self._json(lid, "tools.json")
+
+    def tool_change(self, lid):
+        """The last detected change of the tool definitions after listing (with its diff), or None."""
+        return self._json(lid, "tool_change.json")
+
     def log(self, lid) -> list:
         return StateLog(self._rec_dir(lid) / "log.jsonl").read() if self.get(lid) else []
 

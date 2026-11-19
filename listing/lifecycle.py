@@ -16,7 +16,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from . import states
+from . import states, tooldiff
 from .quarantine import QuarantineError, SubmissionError  # noqa: F401  (re-exported)
 from .store import ListingStore, TransitionError  # noqa: F401  (re-exported)
 
@@ -65,6 +65,10 @@ def _evidence(rec, result, **extra) -> dict:
             ev["gate"] = str(result["gate"])[:40]
         if result.get("manifest_key"):
             ev["manifest_key"] = str(result["manifest_key"])[:80]
+    tools = result.get("tools") if isinstance(result, dict) else None
+    if isinstance(tools, dict) and tools.get("tools_hash"):
+        ev["tools_hash"] = str(tools["tools_hash"])[:64]
+        ev["tool_count"] = len(tools.get("tools") or [])
     ev.update(_clip(extra))
     return ev
 
@@ -126,10 +130,13 @@ def scan(store: ListingStore, lid: str, runner, *, work_root=None) -> dict:
         to = states.state_for_gate(result.get("gate"))
         reason = transition_reason(result.get("gate"), result)
         try:
-            return store.transition(lid, to, reason=reason, evidence=_evidence(rec, result))
+            done = store.transition(lid, to, reason=reason, evidence=_evidence(rec, result))
         except QuarantineError as exc:                         # a blob changed before it could be listed
             return store.transition(lid, states.NEEDS_REVIEW, reason="integrity check failed; not listed",
                                     evidence=_evidence(rec, result, error=str(exc)[:300]))
+        if to == states.PASSED and isinstance(result.get("tools"), dict):
+            store.save_tools(lid, result["tools"])             # baseline for MCP tool-definition re-checks
+        return done
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -162,10 +169,37 @@ def recheck(store: ListingStore, lid: str, runner, *, reason: str, work_root=Non
             return store.transition(lid, states.DELISTED,
                                     reason=f"{why}; re-check gate Blocked" + (f": {rules}" if rules else ""),
                                     evidence=_evidence(rec, result))
+        base = store.tools(lid)
+        if base is not None:                                   # an MCP server: compare its tool definitions
+            new = result.get("tools")
+            if not isinstance(new, dict) or not new.get("tools_hash"):
+                return store.record_event(
+                    lid, reason=f"{why}; could not compare tool definitions (the re-check returned none); listing unchanged",
+                    evidence=_evidence(rec, result, tools_hash_before=str(base.get("tools_hash"))[:64]))
+            if tooldiff.changed(base, new):
+                return _tools_changed(store, lid, rec, base, new, result)
         return store.record_event(lid, reason=f"{why}; re-check gate {str(result.get('gate'))[:20]}",
                                   evidence=_evidence(rec, result))
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def _tools_changed(store, lid, rec, base, new, result) -> dict:
+    """The server's tool definitions differ from those recorded at listing, with no new submission (same files):
+    log a "changed after listing" event, keep the diff for the listing page, and move to needs_review."""
+    from datetime import datetime, timezone
+    diff = tooldiff.diff_tools(base["tools"], new["tools"])
+    before, after = str(base["tools_hash"])[:64], str(new["tools_hash"])[:64]
+    store.save_tool_change(lid, {"detected_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                 "tools_hash_before": before, "tools_hash_after": after, "diff": diff, "after": new})
+    store.record_event(lid, kind="changed_after_listing", reason=f"changed after listing: {diff['summary']}",
+                       evidence={"files_sha256": rec["files_sha256"], "tools_hash_before": before,
+                                 "tools_hash_after": after, "changed": [c["name"] for c in diff["changed"]][:20],
+                                 "added": diff["added"][:20], "removed": diff["removed"][:20]})
+    return store.transition(
+        lid, states.NEEDS_REVIEW,
+        reason="tool definitions changed after listing without a new submission; files quarantined until reviewed",
+        evidence=_evidence(rec, result, tools_hash_before=before, tools_hash_after=after, summary=diff["summary"]))
 
 
 def review(store: ListingStore, lid: str, *, decision: str, reviewer: str, reason: str) -> dict:
@@ -177,9 +211,12 @@ def review(store: ListingStore, lid: str, *, decision: str, reviewer: str, reaso
     rec = store.get(lid)
     if rec is None:
         raise TransitionError("no such listing")
-    return store.transition(lid, decision, reason=" ".join(str(reason).split())[:400],
+    done = store.transition(lid, decision, reason=" ".join(str(reason).split())[:400],
                             evidence={"files_sha256": rec["files_sha256"], "reviewer": str(reviewer)[:80],
                                       "decision": decision})
+    if decision == states.PASSED:
+        store.accept_tool_change(lid, reviewer)               # changed tools the reviewer passed become the baseline
+    return done
 
 
 def pipeline_runner(out_root, *, run_pipeline=None, final_fn=None):

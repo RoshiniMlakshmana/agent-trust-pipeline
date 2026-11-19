@@ -14,7 +14,8 @@ submitted -> scanning -> Blocked (quarantined) | Needs review | Passed (listed) 
 | delisted | a later re-check blocked it, or its listed files no longer match their hashes | quarantined again |
 
 Allowed changes are exactly: submitted->scanning; scanning->blocked/needs_review/passed;
-needs_review->passed/blocked (a named reviewer with a reason); passed->delisted. Anything else raises.
+needs_review->passed/blocked (a named reviewer with a reason); passed->delisted (blocking re-check) or
+passed->needs_review (tool definitions changed, below). Anything else raises.
 
 **Quarantine** (`listing/quarantine.py`): files are stored as blobs named by their SHA-256 (original names
 exist only inside `manifest.json`), owner-only on POSIX, symlinks refused. Nothing runs, imports or installs
@@ -43,6 +44,17 @@ sandbox is not run. If the sandbox cannot run (engine down, runtime missing, cra
 the gate is NotRated and the listing goes to needs_review with that reason in the log, never passed. Run it from
 the Ubuntu WSL distro (the native gVisor engine; see sandbox-setup.md): from plain Windows the sandbox is
 unavailable and every listing ends in needs_review. Every log entry carries the per-stage gates.
+
+## MCP tool definitions after listing (P3-9)
+
+When an MCP server is listed, the sandbox run's tool definitions (names, descriptions, schemas) and their hash
+are stored with the listing (`records/<id>/tools.json`). On every re-check the sandbox lists the tools again. If
+the hash differs while the files are the same (no new submission; a "rug pull"), the listing logs a
+`changed_after_listing` event, moves **passed -> needs_review** (files back into quarantine), and keeps the diff
+(`tool_change.json`: tools added, removed, and per-field before/after for descriptions and schemas) for the
+listing page. A blocking re-check still delists. A re-check that returns no tools cannot compare and is logged,
+not treated as a change. A reviewer who passes the listing again makes the new tools the baseline; blocking it
+leaves the baseline alone. Tool text comes from the server, so it is size-capped and HTML-escaped on the page.
 
 Code: `listing/` (`states`, `log`, `quarantine`, `store`, `view`, `lifecycle`). Tests: `tests/test_listing_*.py`,
 `tests/test_web_listings.py`. The marketplace's own upload form and download service are not part of this task.

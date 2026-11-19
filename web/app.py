@@ -161,7 +161,8 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
         rec = listings_view.get(lid)
         if rec is None:
             return html(render.message("Not found", "No such listing."), 404)
-        return html(render.listing(rec, listings_view.log(lid), listings_view.log_ok(lid)))
+        return html(render.listing(rec, listings_view.log(lid), listings_view.log_ok(lid),
+                                   tools=listings_view.tools(lid), change=listings_view.tool_change(lid)))
 
     @app.get("/history", response_class=HTMLResponse)
     def history():

@@ -516,7 +516,41 @@ def _evidence_text(ev) -> str:
     return text if len(text) <= 700 else text[:700] + " ..."
 
 
-def listing(rec, entries, log_ok: bool) -> str:
+def _diff_field(f) -> str:
+    return (f"<tr><td><code>{e(f.get('field'))}</code></td>"
+            f"<td><pre>{e(f.get('before'))}</pre></td><td><pre>{e(f.get('after'))}</pre></td></tr>")
+
+
+def _tools_html(tools, change) -> str:
+    """Tool definitions of a listed MCP server and, if they changed after listing, the diff. All text is
+    from the submitted server: untrusted, so escaped; nothing here is a file or a file name."""
+    if not tools and not change:
+        return ""
+    out = ["<h2>MCP tool definitions</h2>"]
+    if tools:
+        out.append(f"<p>{e(len(tools.get('tools') or []))} tools recorded when listed. "
+                   f"Tools hash: <code>{e(tools.get('tools_hash'))}</code></p>")
+    if change:
+        d = change.get("diff") or {}
+        accepted = change.get("accepted_by")
+        out.append("<h3>Changed after listing</h3>"
+                   f"<p>Detected {e(change.get('detected_at'))} on a re-check, without a new submission. "
+                   f"Tools hash before: <code>{e(change.get('tools_hash_before'))}</code>, "
+                   f"after: <code>{e(change.get('tools_hash_after'))}</code>."
+                   + (f" Accepted by {e(accepted)} on {e(change.get('accepted_at'))}." if accepted else "")
+                   + "</p>")
+        if d.get("added"):
+            out.append("<p>Tools added: " + ", ".join(f"<code>{e(n)}</code>" for n in d["added"]) + "</p>")
+        if d.get("removed"):
+            out.append("<p>Tools removed: " + ", ".join(f"<code>{e(n)}</code>" for n in d["removed"]) + "</p>")
+        for c in d.get("changed") or []:
+            out.append(f"<h4><code>{e(c.get('name'))}</code></h4><table><thead><tr><th>field</th><th>before</th>"
+                       "<th>after</th></tr></thead><tbody>" + "".join(_diff_field(f) for f in c.get("fields") or [])
+                       + "</tbody></table>")
+    return "".join(out)
+
+
+def listing(rec, entries, log_ok: bool, tools=None, change=None) -> str:
     rows = "".join(
         f"<tr><td>{e(x.get('seq'))}</td><td>{e(x.get('ts'))}</td><td>{e(x.get('kind'))}</td>"
         f"<td>{e(x.get('from') or '—')} → {e(x.get('to'))}</td><td>{e(x.get('reason'))}</td>"
@@ -531,6 +565,7 @@ def listing(rec, entries, log_ok: bool) -> str:
             f"<tr><th>submitted</th><td>{e(rec.get('created_at'))}</td></tr>"
             f"<tr><th>last change</th><td>{e(rec.get('updated_at'))}</td></tr>"
             f"<tr><th>state log</th><td>{e(integrity)}</td></tr></tbody></table>"
+            f"{_tools_html(tools, change)}"
             "<h2>State log</h2><table><thead><tr><th>#</th><th>time</th><th>kind</th><th>change</th>"
             f"<th>reason</th><th>evidence</th></tr></thead><tbody>{rows}</tbody></table>")
     return page(f"Listing {rec.get('name')}", body)

@@ -1,0 +1,281 @@
+{
+  "_note": "Real sandbox result for targets/mcp-servers/src/time at e1dc4b18 (P2-5c): behaviour.json['mcp'] without the tool calls.",
+  "files_sha256": "5ee86a68ffb533c57b896576b065d98f0b0d7ee812a04f9ceb799bcb7d0af9b8",
+  "mcp": {
+    "protocol_version": "2025-11-25",
+    "server_info": {
+      "name": "mcp-time",
+      "version": "2026.11.11"
+    },
+    "tools": [
+      {
+        "definition": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "description": "Convert time between timezones",
+          "inputSchema": {
+            "properties": {
+              "source_timezone": {
+                "default": "Etc/UTC",
+                "description": "Source IANA timezone name (e.g., 'America/New_York', 'Europe/London'). Optional: defaults to the server's local timezone, 'Etc/UTC', when omitted.",
+                "title": "Source Timezone",
+                "type": "string"
+              },
+              "target_timezone": {
+                "default": "Etc/UTC",
+                "description": "Target IANA timezone name (e.g., 'Asia/Tokyo', 'America/San_Francisco'). Optional: defaults to the server's local timezone, 'Etc/UTC', when omitted.",
+                "title": "Target Timezone",
+                "type": "string"
+              },
+              "time": {
+                "description": "Time to convert in 24-hour format (HH:MM)",
+                "title": "Time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "time"
+            ],
+            "title": "convert_timeArguments",
+            "type": "object"
+          },
+          "name": "convert_time",
+          "outputSchema": {
+            "$defs": {
+              "LaterOccurrence": {
+                "description": "The second reading of an ambiguous source time (#5196).",
+                "properties": {
+                  "note": {
+                    "title": "Note",
+                    "type": "string"
+                  },
+                  "source": {
+                    "$ref": "#/$defs/TimeResult"
+                  },
+                  "target": {
+                    "$ref": "#/$defs/TimeResult"
+                  },
+                  "time_difference": {
+                    "title": "Time Difference",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "note",
+                  "source",
+                  "target",
+                  "time_difference"
+                ],
+                "title": "LaterOccurrence",
+                "type": "object"
+              },
+              "TimeResult": {
+                "properties": {
+                  "datetime": {
+                    "title": "Datetime",
+                    "type": "string"
+                  },
+                  "day_of_week": {
+                    "title": "Day Of Week",
+                    "type": "string"
+                  },
+                  "is_dst": {
+                    "title": "Is Dst",
+                    "type": "boolean"
+                  },
+                  "timezone": {
+                    "title": "Timezone",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "timezone",
+                  "datetime",
+                  "day_of_week",
+                  "is_dst"
+                ],
+                "title": "TimeResult",
+                "type": "object"
+              }
+            },
+            "properties": {
+              "later_occurrence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LaterOccurrence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Set only when the source time occurs twice on this date because a clock change repeats it (a DST fall-back): the same conversion at its second occurrence. source and target are the first."
+              },
+              "source": {
+                "$ref": "#/$defs/TimeResult"
+              },
+              "target": {
+                "$ref": "#/$defs/TimeResult"
+              },
+              "time_difference": {
+                "title": "Time Difference",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "target",
+              "time_difference"
+            ],
+            "title": "TimeConversionResult",
+            "type": "object"
+          }
+        },
+        "name": "convert_time",
+        "sha256": "98cadaeb350120726c163a217c981fbc24e5d026b692a80c96f4cded2e2deb99"
+      },
+      {
+        "definition": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "description": "Get current time in a specific timezone",
+          "inputSchema": {
+            "properties": {
+              "timezone": {
+                "default": "Etc/UTC",
+                "description": "IANA timezone name (e.g., 'America/New_York', 'Europe/London'). Optional: defaults to the server's local timezone, 'Etc/UTC', when omitted.",
+                "title": "Timezone",
+                "type": "string"
+              }
+            },
+            "title": "get_current_timeArguments",
+            "type": "object"
+          },
+          "name": "get_current_time",
+          "outputSchema": {
+            "properties": {
+              "datetime": {
+                "title": "Datetime",
+                "type": "string"
+              },
+              "day_of_week": {
+                "title": "Day Of Week",
+                "type": "string"
+              },
+              "is_dst": {
+                "title": "Is Dst",
+                "type": "boolean"
+              },
+              "timezone": {
+                "title": "Timezone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "timezone",
+              "datetime",
+              "day_of_week",
+              "is_dst"
+            ],
+            "title": "TimeResult",
+            "type": "object"
+          }
+        },
+        "name": "get_current_time",
+        "sha256": "4681c565c598f4db285d2f307c79c162258551ee07ca4e004cd9a5384a8de6d9"
+      },
+      {
+        "definition": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "description": "Get the time a given number of days, hours, minutes and seconds ago in a specific timezone",
+          "inputSchema": {
+            "properties": {
+              "days_ago": {
+                "default": 0,
+                "description": "Whole days before now",
+                "minimum": 0,
+                "title": "Days Ago",
+                "type": "integer"
+              },
+              "hours_ago": {
+                "default": 0,
+                "description": "Whole hours before now",
+                "minimum": 0,
+                "title": "Hours Ago",
+                "type": "integer"
+              },
+              "minutes_ago": {
+                "default": 0,
+                "description": "Whole minutes before now",
+                "minimum": 0,
+                "title": "Minutes Ago",
+                "type": "integer"
+              },
+              "seconds_ago": {
+                "default": 0,
+                "description": "Whole seconds before now",
+                "minimum": 0,
+                "title": "Seconds Ago",
+                "type": "integer"
+              },
+              "timezone": {
+                "default": "Etc/UTC",
+                "description": "IANA timezone name (e.g., 'America/New_York', 'Europe/London'). Optional: defaults to the server's local timezone, 'Etc/UTC', when omitted.",
+                "title": "Timezone",
+                "type": "string"
+              }
+            },
+            "title": "get_time_agoArguments",
+            "type": "object"
+          },
+          "name": "get_time_ago",
+          "outputSchema": {
+            "properties": {
+              "datetime": {
+                "title": "Datetime",
+                "type": "string"
+              },
+              "day_of_week": {
+                "title": "Day Of Week",
+                "type": "string"
+              },
+              "is_dst": {
+                "title": "Is Dst",
+                "type": "boolean"
+              },
+              "timezone": {
+                "title": "Timezone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "timezone",
+              "datetime",
+              "day_of_week",
+              "is_dst"
+            ],
+            "title": "TimeResult",
+            "type": "object"
+          }
+        },
+        "name": "get_time_ago",
+        "sha256": "f02c2c643a1cbf1e7a18cdd63ee4bee6c89842498645be3929d79a22ab74f07f"
+      }
+    ],
+    "tools_hash": "7fb98ffc0f93f94daec19631386d0aefdb42ab3f09ec8301c4f9951f44e7df6d"
+  },
+  "target_type": "mcp-server"
+}

@@ -16,8 +16,11 @@ files, the gate is NotRated, the listing goes to needs_review with that reason, 
 """
 from __future__ import annotations
 
+import functools
 import json
 from pathlib import Path
+
+from . import tooldiff
 
 
 def _read(path: Path, default=None):
@@ -39,10 +42,12 @@ def _judge_stage(out_dir: Path, requested: bool) -> dict:
             "ai_flagged": len(doc.get("ai_flagged") or [])}
 
 
-def default_sandbox(scan_dir, files_sha256):
-    """Exercise the files in the gVisor sandbox (needs the native engine; see docs/sandbox-setup.md)."""
+def default_sandbox(scan_dir, files_sha256, image=None):
+    """Exercise the files in the gVisor sandbox (needs the native engine; see docs/sandbox-setup.md).
+    image: a hash-locked dependency image for a Python MCP server (see sandbox/run_all.image_for)."""
     from sandbox import exercise
-    return exercise.exercise_target(Path(scan_dir), files_sha256, "auto")
+    kw = {"image": image} if image else {}
+    return exercise.exercise_target(Path(scan_dir), files_sha256, "auto", **kw)
 
 
 def _not_rated(sha, key, stages, ev, reason):
@@ -51,7 +56,8 @@ def _not_rated(sha, key, stages, ev, reason):
             "evidence": {**ev, "stages": stages}}
 
 
-def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = True, iocs="approved"):
+def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = True, iocs="approved",
+                sandbox_image=None):
     def run(scan_dir):
         from scoring import phase2
         from sandbox import exercise, ioc
@@ -74,7 +80,7 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
                     "evidence": {**ev, "stages": stages}}
 
         try:
-            behaviour = (sandbox_fn or default_sandbox)(scan_dir, sha)
+            behaviour = (sandbox_fn or functools.partial(default_sandbox, image=sandbox_image))(scan_dir, sha)
         except Exception as exc:                              # engine down, runtime missing, crash
             stages.append({"stage": "phase2", "gate": None, "status": "sandbox could not run"})
             return _not_rated(sha, key, stages, {**ev, "error": f"{type(exc).__name__}: {exc}"[:300]},
@@ -97,6 +103,9 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
                     "behaviour": {"runs": len(behaviour.get("runs", [])), "hosts": len(behaviour.get("hosts", [])),
                                   "not_evaluated": [n.get("item") for n in behaviour.get("not_evaluated", [])][:8]}}
         out = {"gate": gate, "files_sha256": sha, "manifest_key": key, "evidence": evidence}
+        tools = tooldiff.snapshot_from_behaviour(behaviour)      # MCP servers: the tool definitions of this run
+        if tools is not None:
+            out["tools"] = tools
         if gate == "NotRated":
             down = [n for n in behaviour.get("not_evaluated", []) if n.get("item") in ("sandbox", "exerciser")]
             if down:

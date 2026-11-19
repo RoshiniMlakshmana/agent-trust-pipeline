@@ -23,7 +23,7 @@ def test_the_state_machine_is_exactly_the_specified_one():
         "submitted": {"scanning"},
         "scanning": {"blocked", "needs_review", "passed"},
         "needs_review": {"passed", "blocked"},
-        "passed": {"delisted"},
+        "passed": {"delisted", "needs_review"},
         "blocked": set(),
         "delisted": set(),
     }

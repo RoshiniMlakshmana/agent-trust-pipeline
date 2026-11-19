@@ -74,15 +74,32 @@ class ListingStore(ListingView):
                 raise
             return rec
 
-    def record_event(self, lid: str, *, reason: str, evidence: dict) -> dict:
-        """Log a re-check that did not change the state (kind "recheck")."""
+    def record_event(self, lid: str, *, reason: str, evidence: dict, kind: str = "recheck") -> dict:
+        """Log an event that did not change the state (kind "recheck" or "changed_after_listing")."""
         with self._lock:
             rec = self._need(lid)
-            entry = self._log(lid).append(kind="recheck", frm=rec["state"], to=rec["state"],
+            entry = self._log(lid).append(kind=kind, frm=rec["state"], to=rec["state"],
                                           reason=reason, evidence=evidence)
             rec.update(updated_at=_now(), log_head=[entry["seq"], entry["hash"]])
             self._write(rec)
             return rec
+
+    def save_tools(self, lid: str, snapshot: dict) -> None:
+        """Keep the tool definitions of a listed MCP server (the baseline for later re-checks)."""
+        self._need(lid)
+        self._write_json(lid, "tools.json", {**snapshot, "saved_at": _now()})
+
+    def save_tool_change(self, lid: str, change: dict) -> None:
+        self._need(lid)
+        self._write_json(lid, "tool_change.json", change)
+
+    def accept_tool_change(self, lid: str, reviewer: str) -> None:
+        """A reviewer accepted the changed tools: they become the baseline."""
+        with self._lock:
+            ch = self.tool_change(lid)
+            if ch and not ch.get("accepted_by") and isinstance(ch.get("after"), dict):
+                self._write_json(lid, "tools.json", {**ch["after"], "saved_at": _now()})
+                self._write_json(lid, "tool_change.json", {**ch, "accepted_by": str(reviewer)[:80], "accepted_at": _now()})
 
     def listed_path(self, lid: str) -> Path:
         """Where a PASSED listing's files are. Any other state: the files are quarantined and not available."""
@@ -97,6 +114,13 @@ class ListingStore(ListingView):
         if rec is None:
             raise TransitionError("no such listing")
         return rec
+
+    def _write_json(self, lid, name, doc) -> None:
+        d = self._rec_dir(lid)
+        d.mkdir(parents=True, exist_ok=True)
+        tmp = d / (name + ".tmp")
+        tmp.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        tmp.replace(d / name)
 
     def _log(self, lid) -> StateLog:
         return StateLog(self._rec_dir(lid) / "log.jsonl")
