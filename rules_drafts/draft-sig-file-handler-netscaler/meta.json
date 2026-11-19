@@ -1,0 +1,21 @@
+{
+  "rule_id": "draft-sig-file-handler-netscaler",
+  "type": "behaviour",
+  "status": "draft",
+  "technique": "web shell persistence via .sig file handler",
+  "severity": "high",
+  "source": {
+    "source": "google-threat-intelligence",
+    "id": "https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/",
+    "title": "Defending Against Active Exploitation of Citrix NetScaler ADC and Gateway Appliances",
+    "url": "https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/"
+  },
+  "item_hash": "204a26bcbe94faf2a5793608c90f12f19f7c3e492b96b93d9002907ee48e21e0",
+  "fixture_filename": "file_access.json",
+  "fixture_sha256": "503533c0551401fd67eb160010129b8a493d2308efebf46c5a84f41c5dd1b42a",
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "prompt_version": "p3-3-v1",
+  "prompt_sha256": "80ef698a2cfe391799f73caad3c67c8af694fcd2da585efa865f495c10f64c0b",
+  "created_at": "2026-11-19T19:19:30Z",
+  "licence": "Apache-2.0 (authored here; the source report is only cited)"
+}

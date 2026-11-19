@@ -1,0 +1,21 @@
+{
+  "rule_id": "draft-prompt-injection-skill",
+  "type": "semgrep",
+  "status": "draft",
+  "technique": "prompt injection in agent skills",
+  "severity": "medium",
+  "source": {
+    "source": "google-threat-intelligence",
+    "id": "https://cloud.google.com/blog/topics/threat-intelligence/ai-assisted-vulnerability-management/",
+    "title": "Demystifying AI Exploits: A Blueprint for AI-Assisted Vulnerability Management",
+    "url": "https://cloud.google.com/blog/topics/threat-intelligence/ai-assisted-vulnerability-management/"
+  },
+  "item_hash": "1cbc87da8b8632525f633da6c18626e032ccbbb1e295f961f3d300d8fd04edfb",
+  "fixture_filename": "skill.py",
+  "fixture_sha256": "181dd21652d9341957b17a6abad9b338bd31ddcbc1701d1d54eafea85fcf1b3c",
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "prompt_version": "p3-3-v1",
+  "prompt_sha256": "8e5b53e1e9179c7c7b3493db685f52760ceab30b5e2436327c8ee66acd726c3b",
+  "created_at": "2026-11-19T19:19:30Z",
+  "licence": "Apache-2.0 (authored here; the source report is only cited)"
+}

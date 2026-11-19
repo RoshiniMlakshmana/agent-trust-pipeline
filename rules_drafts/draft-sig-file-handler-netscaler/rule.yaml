@@ -1,0 +1,10 @@
+id: draft-sig-file-handler-netscaler
+type: behaviour
+technique: web shell persistence via .sig file handler
+severity: high
+message: Agent configures Apache to execute .sig files as PHP scripts for web shell
+  persistence
+when:
+  event: file_accessed
+  path_regex: /etc/httpd\.conf
+  access: any
