@@ -216,3 +216,35 @@ def test_report_lists_all_nine_checks_matches_and_reason(world):
     assert "repoB" in md and "tool.sh" in md and "not relevant to agents" in md
     for word in ("safe", "secure", "approved"):
         assert not re.search(rf"\b{word}\b", md, re.I)
+
+
+# ---- "no independent variant" (P3-4c) ----------------------------------------------------------------------------
+
+def _mark_no_variant(d):
+    meta = json.loads((d / "meta.json").read_text())
+    meta["variant_status"] = "no independent variant"
+    meta["variant_failure"] = "variant is too similar to the fixture"
+    (d / "meta.json").write_text(json.dumps(meta))
+
+
+def test_a_draft_with_no_independent_variant_fails_with_that_reason(world):
+    tmp, items, gates = world
+    d = make_semgrep_draft(tmp / "d", variant=None)
+    _mark_no_variant(d)
+    r = validate(tmp, d, items, gates)
+    c = _check(r, "catches_variant")
+    assert c["status"] == "fail" and "no independent variant" in c["detail"] and r["passed"] is False
+
+
+def test_no_independent_variant_also_fails_behaviour_drafts(world):
+    tmp, items, gates = world
+    d = make_behaviour_draft(tmp / "d", variant=None)
+    _mark_no_variant(d)
+    r = validate(tmp, d, items, gates, behaviour_fn=lambda g, n, p: {"files": {"read": []}})
+    assert _status(r, "catches_variant") == "fail"
+
+
+def test_missing_variant_without_the_marker_is_still_not_evaluated(world):
+    tmp, items, gates = world
+    r = validate(tmp, make_semgrep_draft(tmp / "d", variant=None), items, gates)
+    assert _status(r, "catches_variant") == "not_evaluated"

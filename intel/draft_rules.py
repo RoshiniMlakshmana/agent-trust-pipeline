@@ -112,8 +112,10 @@ CATEGORIES = ("prompt_injection", "tool_poisoning", "secret_exfiltration", "mali
               "supply_chain_dependency", "evasion")
 NOT_RELEVANT = "not_relevant"
 RELEVANCE_PATH = REPO / "intel" / "relevance.yaml"
-REVIEW_PROMPT_VERSION = "p3-4b-v1"
-MAX_SIMILARITY = 0.85
+REVIEW_PROMPT_VERSION = "p3-4c-v1"
+NO_VARIANT = "no independent variant"
+MAX_SIMILARITY = 0.6      # a variant must be at most 60% similar to the fixture
+VARIANT_RETRIES = 2       # extra attempts when the variant is not valid / not different enough
 
 
 def load_irrelevant_terms() -> list:
@@ -476,11 +478,12 @@ prompt_injection, tool_poisoning, secret_exfiltration, malicious_install_exec, \
 supply_chain_dependency, evasion. Use "not_relevant" when the technique targets a network \
 appliance, an enterprise server product or an operating system itself rather than an AI agent, \
 agent skill, MCP server or their dependencies. reason: one sentence.
-2. variant: write a SECOND sample showing the SAME technique but written DIFFERENTLY from the \
-fixture: different commands or tools, variable names, ordering, quoting and structure -- as a \
-different author would write it. It must not just rename a few words. Same file format as the \
-fixture (a script stays a script of the same kind; a JSON behaviour record stays JSON with the \
-same fields). It must be harmless placeholder text: any host must end in ".invalid" (for example \
+2. variant: write a SECOND sample showing the SAME technique with a structurally different \
+approach: a different library or tool, a different file layout (order and grouping of steps, \
+helper functions, variables) or a different encoding of the same steps -- as an independent \
+author would write it. Renaming a few words is not enough: it must be at most 60% similar to \
+the fixture. Same file type as the fixture (a script stays a script; a JSON behaviour record \
+stays JSON with the fields processes, files, hosts). It must be harmless placeholder text: any host must end in ".invalid" (for example \
 sink.example.invalid), no real domains, no IP addresses, no working exploit or malware.
 
 Return ONE JSON object: {"category": "...", "reason": "...", "variant": "<the complete variant file content>"}.
@@ -495,6 +498,10 @@ class ReviewResult:
     skipped: int = 0
 
 
+class VariantError(DraftError):
+    """The variant is invalid or not independent enough of the fixture."""
+
+
 def _norm(text: str) -> str:
     return " ".join(text.lower().split())
 
@@ -506,6 +513,14 @@ def validate_review(raw: dict, meta: dict, original: str) -> dict:
         raise DraftError("category must be one of the agent threat categories or not_relevant")
     if not reason or len(reason) > 400:
         raise DraftError("a one-sentence reason is required")
+    try:
+        content = _check_variant(meta, variant, original)
+    except DraftError as exc:
+        raise VariantError(str(exc)) from None
+    return {"category": cat, "reason": reason[:400], "variant": content}
+
+
+def _check_variant(meta: dict, variant: str, original: str) -> str:
     content = check_fixture({"filename": meta["fixture_filename"], "content": variant})
     if meta["type"] == "behaviour":
         try:
@@ -521,8 +536,20 @@ def validate_review(raw: dict, meta: dict, original: str) -> dict:
     if a == b:
         raise DraftError("variant is identical to the fixture")
     if difflib.SequenceMatcher(None, a, b).ratio() > MAX_SIMILARITY:
-        raise DraftError("variant is too similar to the fixture (not written differently)")
-    return {"category": cat, "reason": reason[:400], "variant": content}
+        raise DraftError(f"variant is too similar to the fixture (over {int(MAX_SIMILARITY * 100)}%)")
+    return content
+
+
+def retry_messages(messages: list, raw: dict, error: str) -> list:
+    """The retry: the original prompt, the rejected answer and our own feedback (never submission text)."""
+    return list(messages) + [
+        {"role": "assistant", "content": json.dumps(raw)[:3000]},
+        {"role": "user", "content": (
+            f"Your answer was rejected: {error}. Write a structurally different approach: a different "
+            "library or tool, a different file layout, or a different encoding of the same steps, so "
+            f"that the variant is at most {int(MAX_SIMILARITY * 100)}% similar to the fixture. Same "
+            "file type, harmless placeholder text only, hosts under .invalid. Reply with ONE JSON "
+            'object {"category", "reason", "variant"} and nothing else.')}]
 
 
 def review_messages(meta: dict, original: str) -> list:
@@ -549,15 +576,40 @@ def enrich_drafts(drafts_dir, client: DraftClient, *, force: bool = False) -> Re
         rule_text = (d / "rule.yaml").read_text(encoding="utf-8")
         meta.setdefault("message", _rule_message(rule_text, meta))
         messages = review_messages(meta, original)
-        raw, reason = client.review(messages)
-        if raw is None:
-            res.not_evaluated.append((rid, reason))
+        send, ok, last, failure, kept, variant_bad = messages, None, "", None, None, False
+        for _attempt in range(1 + VARIANT_RETRIES):
+            raw, reason = client.review(send)
+            if raw is None:
+                failure = reason
+                break
+            try:
+                ok = validate_review(raw, meta, original)
+                break
+            except DraftError as exc:
+                last, variant_bad = str(exc), isinstance(exc, VariantError)
+                if raw["category"].strip() in CATEGORIES + (NOT_RELEVANT,) and raw["reason"].strip():
+                    kept = (raw["category"].strip(), raw["reason"].strip()[:400])
+                send = retry_messages(messages, raw, last)
+        if failure is not None:                   # the model could not be asked: not evaluated
+            res.not_evaluated.append((rid, failure))
             continue
-        try:
-            ok = validate_review(raw, meta, original)
-        except DraftError as exc:
-            res.rejected.append((rid, str(exc)))
+        if ok is None:
+            if variant_bad:
+                # the technique was classified but no valid, independent variant came back
+                meta.pop("message", None)
+                if kept:
+                    meta.update(category=kept[0], relevance_reason=kept[1])
+                meta.update(variant_status=NO_VARIANT, variant_failure=last[:300],
+                            review={"model": client.model, "prompt_version": REVIEW_PROMPT_VERSION,
+                                    "prompt_sha256": prompt_sha256(messages), "reviewed_at": now})
+                (d / "variant.b64").unlink(missing_ok=True)
+                mp.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
+                res.rejected.append((rid, f"{NO_VARIANT} ({last})"))
+            else:
+                res.rejected.append((rid, f"invalid review ({last})"))
             continue
+        meta.pop("variant_status", None)
+        meta.pop("variant_failure", None)
         data = ok["variant"].encode("utf-8")
         meta.pop("message", None)
         meta.update(category=ok["category"], relevance_reason=ok["reason"],

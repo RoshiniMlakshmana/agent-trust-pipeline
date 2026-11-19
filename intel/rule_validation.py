@@ -306,7 +306,10 @@ def validate_draft(draft_dir, *, scan_fn=docker_scan, image=DEFAULT_IMAGE, items
                              "the evaluator flags the fixture" if hit else "the evaluator does not flag the fixture"))
 
     # 2. catches a differently written variant of the same technique
-    if kind == "semgrep":
+    if meta.get("variant_status") == "no independent variant" and not (d / "variant.b64").is_file():
+        checks.append(_check("catches_variant", "fail",
+                             "no independent variant: " + str(meta.get("variant_failure") or "none was produced")[:200]))
+    elif kind == "semgrep":
         vr = run_semgrep_on_fixture(d, image=image, scan_fn=scan_fn, variant=True)
         if vr["status"] != "evaluated":
             checks.append(_check("catches_variant", "not_evaluated", vr["reason"]))
