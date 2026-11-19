@@ -34,7 +34,8 @@ EVENTS = {
 }
 CONDITIONS = {"path_regex", "argv_regex", "host_regex"}
 ACCESS = ("read", "written", "any")
-ID_RE = re.compile(r"draft-[a-z0-9][a-z0-9-]{0,60}")
+ID_RE = re.compile(r"draft-[a-z0-9][a-z0-9-]{0,60}")           # a draft
+LIVE_ID_RE = re.compile(r"atp-[a-z0-9][a-z0-9-]{0,60}")        # after approval (intel.approve-rule)
 MAX_REGEX = 200
 _NESTED_QUANT = re.compile(r"\([^()]*[+*][^()]*\)\s*[+*{]")
 
@@ -55,16 +56,18 @@ def check_regex(pattern, where="regex") -> re.Pattern:
         raise RuleError(f"{where}: does not compile ({exc})") from None
 
 
-def load_rule(doc) -> dict:
-    """Validate one rule document; return it with compiled regexes under "_re"."""
+def load_rule(doc, live: bool = False) -> dict:
+    """Validate one rule document; return it with compiled regexes under "_re".
+    live=False accepts only draft ids; live=True only approved (atp-) ids."""
     if not isinstance(doc, dict):
         raise RuleError("rule must be a mapping")
     allowed = {"id", "type", "technique", "severity", "message", "when"}
     extra = set(doc) - allowed
     if extra:
         raise RuleError(f"unknown keys: {sorted(extra)}")
-    if not isinstance(doc.get("id"), str) or not ID_RE.fullmatch(doc["id"]):
-        raise RuleError("id must match draft-[a-z0-9-]{1,61}")
+    id_re = LIVE_ID_RE if live else ID_RE
+    if not isinstance(doc.get("id"), str) or not id_re.fullmatch(doc["id"]):
+        raise RuleError("id must match " + ("atp-" if live else "draft-") + "[a-z0-9-]{1,61}")
     if doc.get("type") != "behaviour":
         raise RuleError("type must be 'behaviour'")
     if doc.get("severity") not in SEVERITIES:
@@ -85,12 +88,12 @@ def load_rule(doc) -> dict:
     return {**doc, "_re": compiled, "_access": access}
 
 
-def load_rule_file(path) -> dict:
+def load_rule_file(path, live: bool = False) -> dict:
     try:
         doc = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         raise RuleError(f"cannot read rule: {type(exc).__name__}") from None
-    return load_rule(doc)
+    return load_rule(doc, live)
 
 
 def _strs(seq):

@@ -108,6 +108,17 @@ def _inspect_labels(image: str) -> dict:
     return labels if isinstance(labels, dict) else {}
 
 
+def image_id(image: str) -> str:
+    """The image's content id (sha256:...) via `docker image inspect`, or "unknown"."""
+    try:
+        proc = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", image],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=INSPECT_TIMEOUT)
+    except (subprocess.TimeoutExpired, OSError, ValueError):
+        return "unknown"
+    return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else "unknown"
+
+
 def image_metadata(image: str) -> dict | None:
     """The version metadata recorded in the image at build time, or None."""
     if image in _IMAGE_META:

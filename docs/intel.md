@@ -65,6 +65,30 @@ approved list is never overwritten by `intel.iocs`; build `--version v2` instead
   "none in force"), plus a "Known-bad hosts" table (host, how, IOC, source post, post date) on a hit.
   `python -m scoring.rescore` picks the approved list up from `intel/approved.json`.
 
+## Draft rules: draft, validate, approve (P3-3, P3-4)
+
+New detections never go live automatically.
+
+1. `python -m intel.draft_rules` -- Nemotron drafts Semgrep (`generic` + `pattern-regex`) and
+   behaviour rules from the technique reports into `rules_drafts/<id>/` (`rule.yaml`, base64
+   `fixture.b64`, `meta.json` with the source post and licence). Report text is untrusted data.
+2. `python -m intel.validate <draft-id> | --all | iocs_v1` -- the gate. A draft passes only if:
+   it catches its own fixture; flags no benign fixture; adds no new Blocked on the 8 real targets
+   (new findings are listed); every malicious fixture stays Blocked; source and licence are
+   recorded; and, for Semgrep drafts, the **real semgrep in the scanner image** ran it
+   (`--network none`, read-only, a rules folder holding only the draft). Each target is staged
+   into a docker volume first and checked against intake's hashes. "Not evaluated" (timeout,
+   missing saved result) is never a pass. Output: `validation.json` and `validation.md` beside
+   the draft, tied to the draft's hash; editing the draft voids the report. The gate reads saved
+   results in `out/` (run `sandbox.run_all` and the pipeline first). It takes about ten minutes
+   per Semgrep draft because every target is staged and scanned in a container.
+3. `python -m intel.approve-rule <draft-id>` -- only you run it. It refuses unless the validation
+   passed for the draft's current bytes. Semgrep drafts become `atp-<name>` in
+   `scanners/semgrep/rules/intel.yaml` and the ruleset minor version is bumped; behaviour drafts
+   go to `sandbox/rules/` (version in `sandbox/rules/VERSION`). Behaviour rules are not yet read
+   by the scoring pipeline. After approving, rescan listed agents (P3-6) and rebuild nothing: the
+   rules are mounted from the repo.
+
 ## Limits
 
 IPv4 only (no IPv6 IOCs yet); the GTIG feed carries the 20 newest posts; an IOC that is a domain

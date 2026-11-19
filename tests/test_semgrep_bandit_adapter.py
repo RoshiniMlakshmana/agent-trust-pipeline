@@ -16,7 +16,8 @@ from scanners.runner import ScanResult, ToolError, ToolRun, ToolTimeout
 REPO = Path(__file__).resolve().parent.parent
 GOLDEN = REPO / "tests" / "golden"
 FINDING_SCHEMA = json.loads((REPO / "schemas" / "finding.schema.json").read_text(encoding="utf-8"))
-RULESET = "atp-semgrep-rules 0.2.0"
+RULESET = (Path(__file__).resolve().parent.parent / "scanners" / "semgrep" / "rules" / "VERSION"
+           ).read_text(encoding="utf-8").strip()      # follows the live ruleset (intel.approve-rule bumps it)
 
 
 def _v():

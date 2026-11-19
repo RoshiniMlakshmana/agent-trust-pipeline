@@ -13,10 +13,12 @@ list. Pure data in, data out.
 """
 from __future__ import annotations
 
+import argparse
 import ipaddress
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 import yaml
@@ -195,3 +197,67 @@ def collect_used_hosts(manifests_dir, targets, results_dir) -> dict:
     if results_dir and Path(results_dir).is_dir():
         _observed_hosts(Path(results_dir), used)
     return used
+
+
+# ---- command line: python -m intel.validate <draft-id ... | --all | iocs_vN> ---------------------------------
+
+def _validate_iocs(name: str, intel_dir, out_dir) -> bool:
+    from sandbox import ioc as ioc_list, run_all
+    from . import rule_validation as rv
+    root = Path(__file__).resolve().parent.parent
+    lst = ioc_list.load_list_file(Path(intel_dir) / f"{name}.json")
+    targets = [(n, root / p) for n, p in run_all.parse_targets((root / "targets" / "TARGETS.md").read_text(encoding="utf-8"))]
+    used = collect_used_hosts(root / "manifests", targets, out_dir)
+    res = rv.validate_ioc_entries(lst.entries(), allowlist=load_allowlist(), used_hosts=used)
+    out_file = Path(intel_dir) / f"validation_{name}.json"
+    out_file.write_text(json.dumps(res, indent=2) + chr(10), encoding="utf-8", newline=chr(10))
+    print(f"{name}: {'all checks passed' if res['passed'] else 'NOT PASSED'} - {res['checked']} indicators checked, "
+          f"{len(res['problems'])} problem(s)")
+    for p in res["problems"][:5]:
+        print(f"  {p['value']}: {p['reason']} ({p['detail']})")
+    return res["passed"]
+
+
+def main(argv=None) -> int:
+    from . import rule_validation as rv
+    from .draft_rules import DEFAULT_OUT
+    ap = argparse.ArgumentParser(prog="python -m intel.validate",
+                                 description="Validation gate for draft rules and IOC lists.")
+    ap.add_argument("names", nargs="*", help="draft ids (draft-...) and/or IOC lists (iocs_v1)")
+    ap.add_argument("--all", action="store_true", help="every draft in the drafts folder")
+    ap.add_argument("--drafts", default=str(DEFAULT_OUT))
+    ap.add_argument("--out", default="out", help="saved pipeline and sandbox results")
+    ap.add_argument("--image", default=rv.DEFAULT_IMAGE)
+    a = ap.parse_args(argv)
+    drafts = Path(a.drafts)
+    names = list(a.names)
+    if a.all:
+        names += sorted(p.parent.name for p in drafts.glob("*/meta.json"))
+    if not names:
+        print("error: name a draft, an IOC list, or use --all", file=sys.stderr)
+        return 2
+    ok = True
+    for name in names:
+        if name.startswith("iocs_"):
+            try:
+                ok &= _validate_iocs(name, Path(__file__).resolve().parent, Path(a.out))
+            except (OSError, ValueError):
+                print(f"error: {name} is missing or is not a valid IOC list", file=sys.stderr)
+                return 2
+            continue
+        d = drafts / name
+        if not (d / "meta.json").is_file():
+            print(f"error: no draft {name} in {drafts}", file=sys.stderr)
+            return 2
+        report = rv.validate_draft(d, image=a.image, out_dir=Path(a.out), iocs=None)
+        rv.write_report(d, report)
+        ok &= report["passed"]
+        print(f"{name}: {'all checks passed' if report['passed'] else 'NOT PASSED'}")
+        for c in report["checks"]:
+            if c["status"] != "pass":
+                print(f"  {c['status']}: {c['title']} - {c['detail'][:150]}")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
