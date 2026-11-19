@@ -241,6 +241,7 @@ scanners/           one adapter per tool -> normalised findings; runner, scan ca
 scoring/            gates, sub-scores, rubric_v1.yaml
 report/             evidence card (Markdown)
 web/                local web UI (FastAPI + plain HTML, 127.0.0.1 only)
+intel/              threat-intel collector into SQLite (Phase 3, P3-1): `python -m intel.collect`; sources in intel/sources.yaml; everything fetched is untrusted data
 docker/             Dockerfile.scanners (+ collect_versions.py), Dockerfile.ui, Dockerfile.test, locks/
 scripts/            build_scanner_image.sh, start_ui.sh, run_tests.sh, check_tools.sh
 fixtures/benign/

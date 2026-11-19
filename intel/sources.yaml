@@ -1,0 +1,24 @@
+# Intel sources for `python -m intel.collect`. Add a source here (and a source kind in
+# intel/sources/ if it needs new parsing). Everything fetched is untrusted data.
+sources:
+  # Google Threat Intelligence (Mandiant) blog. This is the feed URL advertised on
+  # https://cloud.google.com/blog/topics/threat-intelligence (RSS 2.0).
+  - name: google-threat-intelligence
+    kind: rss
+    url: https://feeds.feedburner.com/threatintelligence/pvexyqv7v0v
+    item_type: blog
+    enabled: true
+
+  # OSV.dev malicious-package entries (MAL- ids). OSV's bucket lists ids newest-first per
+  # ecosystem; max_items caps how many of the newest are looked at per run.
+  - name: osv-malicious-pypi
+    kind: osv_mal
+    ecosystem: PyPI
+    max_items: 200
+    enabled: true
+
+  - name: osv-malicious-npm
+    kind: osv_mal
+    ecosystem: npm
+    max_items: 200
+    enabled: true
