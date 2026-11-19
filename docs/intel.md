@@ -69,7 +69,7 @@ approved list is never overwritten by `intel.iocs`; build `--version v2` instead
 
 New detections never go live automatically.
 
-1. `python -m intel.draft_rules` -- Nemotron drafts Semgrep (`generic` + `pattern-regex`) and
+1. `python -m intel.draft_rules` -- first a topic filter: only items about AI/LLMs/agents, MCP, skills/plugins, the package supply chain or developer tooling are sent on (keyword prefilter from `intel/relevance.yaml`, then a Nemotron relevance check cached in `out/intel/topic_relevance.json`; a failed check excludes the item). `--filter-only` shows how many pass without drafting. Then Nemotron drafts Semgrep (`generic` + `pattern-regex`) and
    behaviour rules from the technique reports into `rules_drafts/<id>/` (`rule.yaml`, base64
    `fixture.b64`, `meta.json` with the source post and licence). Report text is untrusted data.
 2. `python -m intel.draft_rules --enrich` -- Nemotron classifies each draft's technique (prompt_injection, tool_poisoning, secret_exfiltration, malicious_install_exec, supply_chain_dependency, evasion, or not_relevant) and writes a second, differently written variant fixture (`variant.b64`). It is never shown the rule, so the variant is not tuned to it.

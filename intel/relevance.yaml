@@ -28,3 +28,68 @@ appliance_os_terms:
   - domain controller
   - kerberos
   - lsass
+
+# Topic prefilter for drafting (P3-5a): only intel items that mention one of these topics are sent to
+# Nemotron for a relevance check, and only relevant ones are used to draft rules. Matching is
+# whole-word, case-insensitive on the item's title and text, except the case-sensitive list (short
+# acronyms that are ordinary words in lower case).
+topic_keywords:
+  ai_agents:
+    - large language model
+    - llm
+    - generative ai
+    - agentic
+    - ai agent
+    - ai assistant
+    - ai-assisted
+    - prompt injection
+    - jailbreak
+    - copilot
+    - chatgpt
+    - openai
+    - anthropic
+    - claude
+    - gemini
+    - machine learning
+    - autonomous agent
+  mcp:
+    - model context protocol
+    - mcp server
+  skills_plugins:
+    - agent skill
+    - claude skill
+    - skill.md
+    - plugin
+    - browser extension
+    - vs code extension
+    - extension marketplace
+  supply_chain:
+    - supply chain
+    - npm
+    - pypi
+    - package manager
+    - malicious package
+    - typosquat
+    - dependency
+    - dependencies
+    - github actions
+    - ci/cd
+    - software repository
+  developer_tooling:
+    - developer tool
+    - developer
+    - vs code
+    - visual studio code
+    - github
+    - gitlab
+    - docker
+    - container image
+    - sdk
+    - jenkins
+    - build pipeline
+    - ide
+topic_keywords_case_sensitive:
+  - AI
+  - MCP
+  - LLM
+  - LLMs

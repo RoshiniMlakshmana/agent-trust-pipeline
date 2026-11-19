@@ -81,7 +81,7 @@ def key(monkeypatch):
 def run(tmp_path, drafts, text="A report about clipboard theft.", **kw):
     t = Transport(chat(drafts))
     res = dr.draft_from_store(store_with(("post-1", "Clipboard theft", text)), client(t),
-                              out_dir=tmp_path / "rules_drafts", live_rules_dir=LIVE, **kw)
+                              out_dir=tmp_path / "rules_drafts", live_rules_dir=LIVE, topic_filter=False, **kw)
     return res, t
 
 
@@ -186,14 +186,14 @@ def test_malformed_drafts_are_rejected(tmp_path, patch):
 def test_invalid_json_or_http_failure_means_no_drafts_not_evaluated(tmp_path):
     t = Transport(HttpResponse(200, {}, json.dumps({"choices": [{"message": {"content": "not json"}}]})),
                   HttpResponse(200, {}, json.dumps({"choices": [{"message": {"content": "still not"}}]})))
-    res = dr.draft_from_store(store_with(("p", "t", "x")), client(t), out_dir=tmp_path / "d", live_rules_dir=LIVE)
+    res = dr.draft_from_store(store_with(("p", "t", "x")), client(t), out_dir=tmp_path / "d", live_rules_dir=LIVE, topic_filter=False)
     assert res.written == [] and res.not_evaluated
 
 
 def test_no_key_is_not_evaluated(tmp_path, monkeypatch):
     monkeypatch.delenv("NVIDIA_API_KEY")
     t = Transport()
-    res = dr.draft_from_store(store_with(("p", "t", "x")), client(t), out_dir=tmp_path / "d", live_rules_dir=LIVE)
+    res = dr.draft_from_store(store_with(("p", "t", "x")), client(t), out_dir=tmp_path / "d", live_rules_dir=LIVE, topic_filter=False)
     assert res.written == [] and res.not_evaluated and t.calls == []
 
 
@@ -217,7 +217,7 @@ def test_live_ruleset_is_untouched(tmp_path):
 def test_refuses_to_write_into_live_locations(tmp_path, where):
     with pytest.raises(ValueError):
         dr.draft_from_store(store_with(("p", "t", "x")), client(Transport()),
-                            out_dir=REPO / where, live_rules_dir=LIVE)
+                            out_dir=REPO / where, live_rules_dir=LIVE, topic_filter=False)
 
 
 def test_default_output_dir_is_rules_drafts():
