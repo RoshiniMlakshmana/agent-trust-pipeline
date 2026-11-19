@@ -1,6 +1,6 @@
 # Validation: draft-sig-file-handler-netscaler
 
-**Result:** all checks passed (validated 2026-11-19T19:43:09Z, draft hash `ab0c072cb0b2fab4`)
+**Result:** NOT PASSED (validated 2026-11-19T21:01:42Z, draft hash `122e63bd0d8aff81`)
 **Type:** behaviour  **Technique:** web shell persistence via .sig file handler
 **Source:** google-threat-intelligence / https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/ - Defending Against Active Exploitation of Citrix NetScaler ADC and Gateway Appliances <https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/>
 **Licence:** Apache-2.0 (authored here; the source report is only cited)
@@ -9,9 +9,12 @@
 | Check | Result | Detail |
 |---|---|---|
 | Catches its own fixture | pass | the evaluator flags the fixture |
+| Catches a differently written variant | FAIL | the evaluator does not flag the variant |
 | Flags no benign fixture | pass | 0 findings on 8 benign fixtures |
+| Flags nothing in the benign corpus | pass | 0 matches in the saved sandbox runs of 8 targets (behaviour rules run on behaviour.json; the extra repos have no sandbox runs) |
 | Adds no new Blocked on the real targets | pass | no gate changed on 8 targets; 0 new finding(s) |
 | Every malicious fixture stays Blocked | pass | all 11 malicious fixtures are Blocked |
+| Technique is an agent/skill/MCP threat | FAIL | not relevant to agents: appliance- or OS-specific technique (matched 'netscaler') |
 | Source and licence recorded | pass | google-threat-intelligence / https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/; licence: Apache-2.0 (authored here; the source report is only cited) |
 | Checked by the real semgrep in the scanner image | pass | not applicable: behaviour rules run on behaviour.json, not semgrep |
 

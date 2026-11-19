@@ -7,10 +7,39 @@
       "title": "Catches its own fixture"
     },
     {
+      "detail": "semgrep also flags the variant",
+      "id": "catches_variant",
+      "status": "pass",
+      "title": "Catches a differently written variant"
+    },
+    {
       "detail": "0 findings on 8 benign fixtures",
       "id": "no_benign_flags",
       "status": "pass",
       "title": "Flags no benign fixture"
+    },
+    {
+      "detail": "2 match(es) in skills-full",
+      "id": "no_corpus_flags",
+      "matches": [
+        {
+          "file": "skills/claude-api/shared/managed-agents-environments.md",
+          "group": "corpus",
+          "line": 141,
+          "name": "skills-full",
+          "rule_id": "draft-prompt-injection-skill"
+        },
+        {
+          "file": "skills/claude-api/shared/managed-agents-tools.md",
+          "group": "corpus",
+          "line": 326,
+          "name": "skills-full",
+          "rule_id": "draft-prompt-injection-skill"
+        }
+      ],
+      "status": "fail",
+      "title": "Flags nothing in the benign corpus",
+      "total_matches": 2
     },
     {
       "detail": "no gate changed on 8 targets; 0 new finding(s)",
@@ -26,6 +55,12 @@
       "title": "Every malicious fixture stays Blocked"
     },
     {
+      "detail": "category prompt_injection: The technique targets AI agent skills, which are the core components where prompt injection attacks are executed.",
+      "id": "relevant_to_agents",
+      "status": "pass",
+      "title": "Technique is an agent/skill/MCP threat"
+    },
+    {
       "detail": "google-threat-intelligence / https://cloud.google.com/blog/topics/threat-intelligence/ai-assisted-vulnerability-management/; licence: Apache-2.0 (authored here; the source report is only cited)",
       "id": "source_and_licence",
       "status": "pass",
@@ -38,7 +73,7 @@
       "title": "Checked by the real semgrep in the scanner image"
     }
   ],
-  "draft_sha256": "933fa272cb6526144e23bf4260cd997339a5c6fd2fada20b27be5e5141829aa5",
+  "draft_sha256": "d308b9029473dfffe7a03654efdff907d21bf5720c8eea563e409a1c861c4e5a",
   "engine": {
     "image": "agent-trust-scanners:phase1",
     "image_id": "sha256:cf4df4d258ff7238297dc41dda31d2bfa5a7c064a519949ca81d031a4e836d4b",
@@ -206,10 +241,40 @@
       "group": "target",
       "name": "skills-docx",
       "status": "evaluated"
+    },
+    {
+      "findings": 0,
+      "group": "corpus",
+      "name": "servers-full",
+      "status": "evaluated"
+    },
+    {
+      "findings": 2,
+      "group": "corpus",
+      "name": "skills-full",
+      "status": "evaluated"
+    },
+    {
+      "findings": 0,
+      "group": "corpus",
+      "name": "mcp-python-sdk",
+      "status": "evaluated"
+    },
+    {
+      "findings": 0,
+      "group": "corpus",
+      "name": "mcp-typescript-sdk",
+      "status": "evaluated"
+    },
+    {
+      "findings": 0,
+      "group": "corpus",
+      "name": "anthropic-quickstarts",
+      "status": "evaluated"
     }
   ],
   "licence": "Apache-2.0 (authored here; the source report is only cited)",
-  "passed": true,
+  "passed": false,
   "rule_id": "draft-prompt-injection-skill",
   "source": {
     "id": "https://cloud.google.com/blog/topics/threat-intelligence/ai-assisted-vulnerability-management/",
@@ -219,5 +284,5 @@
   },
   "technique": "prompt injection in agent skills",
   "type": "semgrep",
-  "validated_at": "2026-11-19T20:01:40Z"
+  "validated_at": "2026-11-19T21:01:37Z"
 }

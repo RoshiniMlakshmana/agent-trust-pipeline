@@ -1,0 +1,8 @@
+# Benign false-positive corpus (P3-4b). name <TAB> repo URL <TAB> pinned commit.
+# Fetched by scripts/fetch_corpus.sh into corpus/<name>/ (git-ignored). Read-only data: never run, imported or installed.
+# All public, benign projects. Pinned by full commit SHA.
+servers-full	https://github.com/modelcontextprotocol/servers.git	e1dc4b18dbb948921da37f3d4224a628730b43b0
+skills-full	https://github.com/anthropics/skills.git	1780c5e5a552fd4d1c9d6a7b0cab26b0c2bef064
+mcp-python-sdk	https://github.com/modelcontextprotocol/python-sdk.git	77001c96f9507be0f4d009b83210a384a5e08bda
+mcp-typescript-sdk	https://github.com/modelcontextprotocol/typescript-sdk.git	5ee54ee30ddc00a914a3d981880f87fdce0e6246
+anthropic-quickstarts	https://github.com/anthropics/anthropic-quickstarts.git	4a4224bdf0e9cfb3332167b69c90457403813625

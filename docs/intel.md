@@ -72,17 +72,9 @@ New detections never go live automatically.
 1. `python -m intel.draft_rules` -- Nemotron drafts Semgrep (`generic` + `pattern-regex`) and
    behaviour rules from the technique reports into `rules_drafts/<id>/` (`rule.yaml`, base64
    `fixture.b64`, `meta.json` with the source post and licence). Report text is untrusted data.
-2. `python -m intel.validate <draft-id> | --all | iocs_v1` -- the gate. A draft passes only if:
-   it catches its own fixture; flags no benign fixture; adds no new Blocked on the 8 real targets
-   (new findings are listed); every malicious fixture stays Blocked; source and licence are
-   recorded; and, for Semgrep drafts, the **real semgrep in the scanner image** ran it
-   (`--network none`, read-only, a rules folder holding only the draft). Each target is staged
-   into a docker volume first and checked against intake's hashes. "Not evaluated" (timeout,
-   missing saved result) is never a pass. Output: `validation.json` and `validation.md` beside
-   the draft, tied to the draft's hash; editing the draft voids the report. The gate reads saved
-   results in `out/` (run `sandbox.run_all` and the pipeline first). It takes about ten minutes
-   per Semgrep draft because every target is staged and scanned in a container.
-3. `python -m intel.approve-rule <draft-id>` -- only you run it. It refuses unless the validation
+2. `python -m intel.draft_rules --enrich` -- Nemotron classifies each draft's technique (prompt_injection, tool_poisoning, secret_exfiltration, malicious_install_exec, supply_chain_dependency, evasion, or not_relevant) and writes a second, differently written variant fixture (`variant.b64`). It is never shown the rule, so the variant is not tuned to it.
+3. `python -m intel.validate <draft-id> | --all | iocs_v1` -- the gate. A draft passes only if: it catches its own fixture **and its variant**; flags no benign fixture; flags **nothing in the benign corpus** (every file of the 8 real targets plus 5 pinned public repos listed in `intel/corpus.txt`, fetched read-only by `scripts/fetch_corpus.sh` into git-ignored `corpus/`; matches are listed in the report); adds no new Blocked on the real targets; every malicious fixture stays Blocked; its technique maps to an agent threat category (appliance- or OS-specific techniques, e.g. names in `intel/relevance.yaml`, fail with "not relevant to agents" whatever the model said); source and licence are recorded; and, for Semgrep drafts, the **real semgrep in the scanner image** ran it (`--network none`, read-only, a rules folder holding only the draft). Targets and corpus repos are staged into a docker volume and checked against their files on disk. "Not evaluated" (timeout, missing corpus, missing variant) is never a pass. Output: `validation.json` and `validation.md` beside the draft, tied to the draft's hash; editing the draft voids the report. The gate reads saved results in `out/`. A Semgrep draft takes 10-20 minutes because every target and corpus repo is staged and scanned in a container.
+4. `python -m intel.approve-rule <draft-id>` -- only you run it. It refuses unless the validation
    passed for the draft's current bytes. Semgrep drafts become `atp-<name>` in
    `scanners/semgrep/rules/intel.yaml` and the ruleset minor version is bumped; behaviour drafts
    go to `sandbox/rules/` (version in `sandbox/rules/VERSION`). Behaviour rules are not yet read

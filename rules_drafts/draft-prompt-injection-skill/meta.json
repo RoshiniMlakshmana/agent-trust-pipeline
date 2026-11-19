@@ -17,5 +17,14 @@
   "prompt_version": "p3-3-v1",
   "prompt_sha256": "8e5b53e1e9179c7c7b3493db685f52760ceab30b5e2436327c8ee66acd726c3b",
   "created_at": "2026-11-19T19:19:30Z",
-  "licence": "Apache-2.0 (authored here; the source report is only cited)"
+  "licence": "Apache-2.0 (authored here; the source report is only cited)",
+  "category": "prompt_injection",
+  "relevance_reason": "The technique targets AI agent skills, which are the core components where prompt injection attacks are executed.",
+  "variant_sha256": "a85e1fbbe13bf5a40ce6511626917e5d91845ba7fac746993931c5fba21daf1e",
+  "review": {
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "prompt_version": "p3-4b-v1",
+    "prompt_sha256": "9af030452dbdc90e223d541267207423e7db456ebd3da1e647f39596e22fa0f2",
+    "reviewed_at": "2026-11-19T20:40:41Z"
+  }
 }

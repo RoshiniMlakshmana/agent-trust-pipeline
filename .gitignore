@@ -33,3 +33,7 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Benign false-positive corpus (scripts/fetch_corpus.sh; pinned in intel/corpus.txt)
+corpus/*
+!corpus/.gitkeep

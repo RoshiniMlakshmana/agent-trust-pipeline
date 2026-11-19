@@ -17,5 +17,14 @@
   "prompt_version": "p3-3-v1",
   "prompt_sha256": "80ef698a2cfe391799f73caad3c67c8af694fcd2da585efa865f495c10f64c0b",
   "created_at": "2026-11-19T19:19:30Z",
-  "licence": "Apache-2.0 (authored here; the source report is only cited)"
+  "licence": "Apache-2.0 (authored here; the source report is only cited)",
+  "category": "evasion",
+  "relevance_reason": "The technique targets Apache web server configuration to execute unintended file types, subverting the agent's execution environment for persistence.",
+  "variant_sha256": "0e0d9b11ca3a94df6a3aca9d3e64324580ae4963eed9b6da64f59c40093e9a65",
+  "review": {
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "prompt_version": "p3-4b-v1",
+    "prompt_sha256": "bcf7591161fd9266bb4042824a13724846f27f782b6bf2e047d8bc54e026f392",
+    "reviewed_at": "2026-11-19T20:40:41Z"
+  }
 }

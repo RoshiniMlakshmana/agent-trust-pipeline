@@ -1,0 +1,30 @@
+# Deterministic backstop for the relevance check (P3-4b).
+#
+# A draft's technique must map to an agent/skill/MCP threat category: prompt_injection,
+# tool_poisoning, secret_exfiltration, malicious_install_exec, supply_chain_dependency, evasion.
+# The model proposes the category; this list catches techniques that are specific to network
+# appliances, enterprise servers or an operating system, whatever category the model chose.
+# Any term below (whole word / phrase, case-insensitive) in a draft's technique, message, rule or
+# fixtures fails the draft with "not relevant to agents".
+appliance_os_terms:
+  - netscaler
+  - citrix
+  - fortinet
+  - fortigate
+  - ivanti
+  - palo alto
+  - cisco ios
+  - vpn appliance
+  - load balancer
+  - httpd.conf
+  - web shell
+  - webshell
+  - peoplesoft
+  - sharepoint
+  - exchange server
+  - windows registry
+  - active directory
+  - group policy
+  - domain controller
+  - kerberos
+  - lsass

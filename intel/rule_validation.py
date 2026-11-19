@@ -3,11 +3,16 @@
 A draft passes only if ALL of these hold:
 
   1 catches_own_fixture           its inert fixture is flagged (semgrep drafts: by the real semgrep)
-  2 no_benign_flags               zero findings on every benign fixture
-  3 no_new_blocked_on_targets     no real target's final gate becomes Blocked; new findings listed
-  4 malicious_stay_blocked        every malicious fixture is still Blocked with the draft's findings
-  5 source_and_licence            the post it came from and its licence are recorded
-  6 real_semgrep                  semgrep drafts were run by the semgrep binary in the scanner
+  2 catches_variant               a second, differently written fixture of the same technique is flagged too
+  3 no_benign_flags               zero findings on every benign fixture
+  4 no_corpus_flags               zero findings anywhere in the benign corpus: every file of the 8 real
+                                  targets plus 5 pinned public repos (intel/corpus.txt); matches listed
+  5 no_new_blocked_on_targets     no real target's final gate becomes Blocked; new findings listed
+  6 malicious_stay_blocked        every malicious fixture is still Blocked with the draft's findings
+  7 relevant_to_agents            the technique maps to an agent/skill/MCP threat category; appliance-
+                                  or OS-specific techniques fail with "not relevant to agents"
+  8 source_and_licence            the post it came from and its licence are recorded
+  9 real_semgrep                  semgrep drafts were run by the semgrep binary in the scanner
                                   image (no network, read-only), not a Python approximation
 
 "Not evaluated" is never a pass (CLAUDE.md rule 4): a scanner timeout, a missing saved result,
@@ -24,6 +29,8 @@ import contextlib
 import functools
 import hashlib
 import json
+import os
+import re
 import shutil
 import tempfile
 from datetime import datetime, timezone
@@ -39,13 +46,17 @@ REPO = Path(__file__).resolve().parent.parent
 DEFAULT_LIVE = REPO / "scanners" / "semgrep" / "rules"
 SCAN_TIMEOUT = 120.0     # a semgrep run takes ~3 s; a stalled container is retried once
 SCAN_ATTEMPTS = 2
-DRAFT_FILES = ("rule.yaml", "fixture.b64", "meta.json")      # what a draft IS (reports are not part of it)
+CORPUS_TIMEOUT = 300.0   # whole repos are bigger than a skill
+DRAFT_FILES = ("rule.yaml", "fixture.b64", "variant.b64", "meta.json")      # what a draft IS (reports are not part of it)
 
 CHECK_TITLES = {
     "catches_own_fixture": "Catches its own fixture",
+    "catches_variant": "Catches a differently written variant",
     "no_benign_flags": "Flags no benign fixture",
+    "no_corpus_flags": "Flags nothing in the benign corpus",
     "no_new_blocked_on_targets": "Adds no new Blocked on the real targets",
     "malicious_stay_blocked": "Every malicious fixture stays Blocked",
+    "relevant_to_agents": "Technique is an agent/skill/MCP threat",
     "source_and_licence": "Source and licence recorded",
     "real_semgrep": "Checked by the real semgrep in the scanner image",
 }
@@ -66,7 +77,7 @@ def draft_sha256(draft_dir) -> str:
 
 # ---- semgrep ---------------------------------------------------------------------------------------
 
-def _semgrep(target_dir, rule_file: Path, image: str, scan_fn) -> dict:
+def _semgrep(target_dir, rule_file: Path, image: str, scan_fn, timeout: float = SCAN_TIMEOUT) -> dict:
     """Run real semgrep with ONLY this rule file on target_dir. -> {"status", "semgrep", "findings"}
     or {"status": "not_evaluated", "reason"}."""
     rules_tmp = Path(tempfile.mkdtemp(prefix="atp-draft-rule-"))
@@ -77,7 +88,7 @@ def _semgrep(target_dir, rule_file: Path, image: str, scan_fn) -> dict:
         run = None
         for attempt in range(SCAN_ATTEMPTS):
             try:
-                run = scan_fn(argv, target_dir, SCAN_TIMEOUT, image=image, network="none",
+                run = scan_fn(argv, target_dir, timeout, image=image, network="none",
                               mount=TARGET_MOUNT, extra_mounts=[(str(rules_tmp), semgrep_adapter.RULES_MOUNT)])
                 break
             except ToolTimeout as exc:
@@ -101,28 +112,43 @@ def _semgrep(target_dir, rule_file: Path, image: str, scan_fn) -> dict:
         shutil.rmtree(rules_tmp, ignore_errors=True)
 
 
-def run_semgrep_on_fixture(draft_dir, *, image=DEFAULT_IMAGE, scan_fn=docker_scan) -> dict:
-    """Decode the fixture into a temp dir (never executed; read by the scanner container only)
-    and run real semgrep with the draft rule on it."""
+def run_semgrep_on_fixture(draft_dir, *, image=DEFAULT_IMAGE, scan_fn=docker_scan, variant=False) -> dict:
+    """Decode the fixture (or, with variant=True, the second differently written variant) into a
+    temp dir (never executed; read by the scanner container only) and run real semgrep with the
+    draft rule on it."""
     d = Path(draft_dir)
     meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    src = d / ("variant.b64" if variant else "fixture.b64")
+    if not src.is_file():
+        return {"status": "not_evaluated",
+                "reason": "no variant fixture; run python -m intel.draft_rules --enrich"}
     tmp = Path(tempfile.mkdtemp(prefix="atp-draft-fixture-"))
     try:
-        (tmp / meta["fixture_filename"]).write_bytes(
-            base64.b64decode((d / "fixture.b64").read_text(encoding="ascii")))
+        (tmp / meta["fixture_filename"]).write_bytes(base64.b64decode(src.read_text(encoding="ascii")))
         return _semgrep(tmp, d / "rule.yaml", image, scan_fn)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def tree_manifest(path) -> dict:
+    """{relative posix path: sha256} of every file under path, by the same rules as the in-container
+    manifest (runner.MANIFEST_SCRIPT): skip `.git`, never follow symlinks, hash a symlink by its target."""
+    root = Path(path)
+    out = {}
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = sorted(x for x in dirnames if x != ".git")
+        for name in sorted(filenames):
+            f = Path(dirpath) / name
+            data = os.readlink(f).encode("utf-8") if f.is_symlink() else f.read_bytes()
+            out[f.relative_to(root).as_posix()] = hashlib.sha256(data).hexdigest()
+    return out
+
+
 @contextlib.contextmanager
 def stage_volume(path, image=DEFAULT_IMAGE):
-    """Copy a target into a docker volume (the host bind mount is too slow for big trees) and
-    check it holds exactly the files intake hashed, so an empty copy is never scanned as clean."""
-    from intake import run_intake
-    data = run_intake(str(path), validate=False).data
-    expected = {e["path"]: e["sha256"] for e in data["files"] + data["rejected_files"]}
-    vol = stage_target_volume(path, image=image, expected=expected)
+    """Copy a tree into a docker volume (the host bind mount is too slow for big trees) and check it
+    holds exactly the files on disk, so an empty or partial copy is never scanned as clean."""
+    vol = stage_target_volume(path, image=image, expected=tree_manifest(path))
     try:
         yield vol
     finally:
@@ -193,6 +219,44 @@ def _why(row) -> str:
     return f"{row['name']} ({str(row.get('reason') or 'not evaluated')[:120]})"
 
 
+def _terms_in(text: str):
+    from .draft_rules import load_irrelevant_terms
+    low = text.lower()
+    for t in load_irrelevant_terms():
+        if re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", low):
+            return t
+    return None
+
+
+def _relevance_check(d: Path, meta: dict) -> dict:
+    """The technique must map to an agent/skill/MCP threat category. The model proposes the category
+    (python -m intel.draft_rules --enrich); a fixed list of appliance/OS terms overrides it."""
+    from .draft_rules import CATEGORIES
+    texts = [meta.get("technique", ""), meta.get("message", "")]
+    for name in ("rule.yaml", "fixture.b64", "variant.b64"):
+        f = d / name
+        if f.is_file():
+            raw = f.read_text(encoding="utf-8", errors="ignore")
+            if name != "rule.yaml":
+                try:
+                    raw = base64.b64decode(raw).decode("utf-8", "ignore")
+                except ValueError:
+                    raw = ""
+            texts.append(raw)
+    term = _terms_in("\n".join(texts))
+    if term:
+        return _check("relevant_to_agents", "fail",
+                      f"not relevant to agents: appliance- or OS-specific technique (matched '{term}')")
+    if "category" not in meta:
+        return _check("relevant_to_agents", "not_evaluated",
+                      "not classified yet; run python -m intel.draft_rules --enrich")
+    cat, why = meta.get("category"), str(meta.get("relevance_reason") or "")[:200]
+    if cat not in CATEGORIES:
+        return _check("relevant_to_agents", "fail",
+                      f"not relevant to agents (category: {cat or 'none'}; {why or 'no reason given'})")
+    return _check("relevant_to_agents", "pass", f"category {cat}: {why}")
+
+
 def _source_check(meta) -> dict:
     s, lic = meta.get("source"), meta.get("licence")
     need = ("source", "id", "title", "url")
@@ -209,9 +273,13 @@ def validate_draft(draft_dir, *, scan_fn=docker_scan, image=DEFAULT_IMAGE, items
     d = Path(draft_dir)
     meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
     kind = meta["type"]
+    corpus_problems = []
     if items is None:
         from sandbox import run_all
+        from . import corpus
         items = [i for i in run_all.collect() if i[2].is_dir()]
+        corpus_items, corpus_problems = corpus.load_items()
+        items += corpus_items
     gate_fn = gate_fn or (lambda g, n, p, nf: saved_gate_check(g, n, p, nf, out_dir=out_dir, iocs=iocs))
     behaviour_fn = behaviour_fn or (lambda g, n, p: saved_behaviour(g, n, p, out_dir))
     if stage is None and scan_fn is docker_scan:
@@ -237,16 +305,40 @@ def validate_draft(draft_dir, *, scan_fn=docker_scan, image=DEFAULT_IMAGE, items
         checks.append(_check("catches_own_fixture", "pass" if hit else "fail",
                              "the evaluator flags the fixture" if hit else "the evaluator does not flag the fixture"))
 
+    # 2. catches a differently written variant of the same technique
+    if kind == "semgrep":
+        vr = run_semgrep_on_fixture(d, image=image, scan_fn=scan_fn, variant=True)
+        if vr["status"] != "evaluated":
+            checks.append(_check("catches_variant", "not_evaluated", vr["reason"]))
+        else:
+            engine.setdefault("semgrep", vr["semgrep"])
+            hit = any(f["rule_id"] == meta["rule_id"] for f in vr["findings"])
+            checks.append(_check("catches_variant", "pass" if hit else "fail",
+                                 "semgrep also flags the variant" if hit else "semgrep does not flag the variant"))
+    elif not (d / "variant.b64").is_file():
+        checks.append(_check("catches_variant", "not_evaluated",
+                             "no variant fixture; run python -m intel.draft_rules --enrich"))
+    else:
+        try:
+            hit = bool(br.evaluate([rule], json.loads(base64.b64decode((d / "variant.b64").read_text()))))
+        except ValueError:
+            hit = False
+        checks.append(_check("catches_variant", "pass" if hit else "fail",
+                             "the evaluator also flags the variant" if hit else "the evaluator does not flag the variant"))
+
     # per item: the draft's findings on it
     scanned = []
     for group, name, path in items:
+        if kind == "behaviour" and group == "corpus":
+            continue                       # the extra repos have no sandbox runs to evaluate
         if kind == "semgrep":
+            tmo = CORPUS_TIMEOUT if group == "corpus" else SCAN_TIMEOUT
             try:
                 if stage is None:
-                    r = _semgrep(path, d / "rule.yaml", image, scan_fn)
+                    r = _semgrep(path, d / "rule.yaml", image, scan_fn, tmo)
                 else:
                     with stage(path) as vol:
-                        r = _semgrep(path, d / "rule.yaml", image, functools.partial(scan_fn, volume=vol))
+                        r = _semgrep(path, d / "rule.yaml", image, functools.partial(scan_fn, volume=vol), tmo)
             except (ToolTimeout, ToolError) as exc:
                 r = {"status": "not_evaluated", "reason": f"could not stage: {exc}"}
             if r["status"] == "evaluated":
@@ -281,7 +373,34 @@ def validate_draft(draft_dir, *, scan_fn=docker_scan, image=DEFAULT_IMAGE, items
     else:
         checks.append(_check("no_benign_flags", "pass", f"0 findings on {len(benign)} benign fixtures"))
 
-    # 3 and 4 need the final gate before/after
+    # 4. the benign corpus: every file of the real targets plus the pinned public repos
+    cs = of("corpus")
+    ts = of("target")
+    scope = f"{len(cs)} corpus repos ({', '.join(s['name'] for s in cs)}) and {len(ts)} targets ({', '.join(s['name'] for s in ts)})"
+    rows = (ts if kind == "behaviour" else ts + cs)
+    matches = [{"group": s["group"], "name": s["name"], "rule_id": f["rule_id"], "file": f.get("file", ""),
+                "line": f.get("line")} for s in rows for f in (s["findings"] or [])]
+    unk = [_why(s) for s in rows if s["status"] != "evaluated"]
+    if matches:
+        names = sorted({m["name"] for m in matches})
+        checks.append(_check("no_corpus_flags", "fail",
+                             f"{len(matches)} match(es) in " + ", ".join(names), matches=matches[:100],
+                             total_matches=len(matches)))
+    elif kind == "behaviour":
+        if unk or not ts:
+            checks.append(_check("no_corpus_flags", "not_evaluated",
+                                 "not evaluated: " + (", ".join(unk) if unk else "no targets found")))
+        else:
+            checks.append(_check("no_corpus_flags", "pass",
+                                 f"0 matches in the saved sandbox runs of {len(ts)} targets (behaviour rules "
+                                 "run on behaviour.json; the extra repos have no sandbox runs)"))
+    elif corpus_problems or not cs or unk:
+        why = corpus_problems + unk if (corpus_problems or unk) else ["no corpus repos found (run scripts/fetch_corpus.sh)"]
+        checks.append(_check("no_corpus_flags", "not_evaluated", "not evaluated: " + "; ".join(why)))
+    else:
+        checks.append(_check("no_corpus_flags", "pass", "0 matches in " + scope))
+
+    # 5 and 6 need the final gate before/after
     def gates(group):
         out = []
         for s in of(group):
@@ -316,6 +435,7 @@ def validate_draft(draft_dir, *, scan_fn=docker_scan, image=DEFAULT_IMAGE, items
         status, detail = "pass", f"all {len(mg)} malicious fixtures are Blocked"
     checks.append(_check("malicious_stay_blocked", status, detail))
 
+    checks.append(_relevance_check(d, meta))
     checks.append(_source_check(meta))
 
     # 6
@@ -355,6 +475,10 @@ def render_markdown(r: dict) -> str:
     for c in r["checks"]:
         lines.append(f"| {c['title']} | {mark[c['status']]} | {c['detail']} |")
     nf = next((c.get("new_findings") for c in r["checks"] if c["id"] == "no_new_blocked_on_targets"), [])
+    cm = next((c for c in r["checks"] if c["id"] == "no_corpus_flags"), {})
+    if cm.get("matches"):
+        lines += ["", f"**Corpus matches:** {cm.get('total_matches', len(cm['matches']))}"]
+        lines += [f"- {m['name']}: {m['file']}:{m['line']} ({m['rule_id']})" for m in cm["matches"][:50]]
     lines += ["", f"**New findings on the real targets:** {len(nf)}"]
     lines += [f"- {f['name']}: {f['rule_id']} at {f['file']}:{f['line']} ({f['severity']})" for f in nf[:30]]
     lines += ["", "A passing draft is still inert until you run `python -m intel.approve-rule "
