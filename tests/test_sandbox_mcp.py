@@ -424,6 +424,7 @@ def test_client_advertises_roots_and_answers_roots_list_with_the_sample_dir(sess
     s = sess("roots", log)
     s.initialize()
     s.list_tools()                                    # the server's roots/list is answered here
+    s.close()                                         # EOF: the server has read everything we sent
     lines = _log_lines(log)
     assert '# caps {"roots": {}}' in lines
     assert '# roots-reply {"roots": [{"name": "inputs", "uri": "file:///inputs"}]}' in lines
@@ -435,6 +436,7 @@ def test_other_server_requests_are_still_refused(sess, tmp_path):
     s = sess("sampling", log)
     s.initialize()
     s.list_tools()
+    s.close()
     assert "# sampling-reply -32601" in _log_lines(log)
 
 
@@ -444,6 +446,7 @@ def test_a_custom_roots_list_can_be_configured(tmp_path):
     try:
         s.initialize()
         s.list_tools()
+        s.close()
         assert ('# roots-reply {"roots": [{"name": "a", "uri": "file:///data/a"}, '
                 '{"name": "b", "uri": "file:///data/b"}]}') in _log_lines(log)
     finally:

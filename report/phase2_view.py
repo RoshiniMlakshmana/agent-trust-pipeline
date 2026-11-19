@@ -250,6 +250,8 @@ def ioc_line(lst) -> str:
     if lst.get("since"):
         parts.append(f"in force since {lst['since']}")
     parts.append(f"{lst['count']} indicators")
+    if lst.get("expired"):
+        parts.append(f"{lst['expired']} expired, not enforced")
     return ", ".join(parts)
 
 
@@ -260,11 +262,12 @@ def _ioc_block(final: dict) -> dict:
     lst = None
     if isinstance(meta, dict):
         lst = {"version": clean(meta.get("version"), 32), "created": _date(meta.get("created_at")),
-               "since": _date(meta.get("approved_at")), "count": int(meta.get("count", 0))}
+               "since": _date(meta.get("approved_at")), "count": int(meta.get("count", 0)),
+               "expired": int(meta.get("expired", 0)), "by_class": meta.get("by_class") or {}}
     hits = []
     for h in (final.get("phase2") or {}).get("known_bad", []):
         hits.append({"host": clean(h.get("host")), "via": h.get("via"), "ioc": clean(h.get("ioc")),
-                     "kind": h.get("kind"),
+                     "kind": h.get("kind"), "class": clean(h.get("class") or "attacker_infra", 40),
                      "posts": [{"title": clean(s.get("title"), 160), "url": clean(s.get("url"), 200),
                                 "date": _date(s.get("date")), "section": clean(s.get("section"), 80)}
                                for s in h.get("sources", [])[:3] if isinstance(s, dict)]})

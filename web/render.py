@@ -179,13 +179,15 @@ def _phase2_html(view) -> str:
     ib = view["ioc"]
     if ib["hits"]:
         p += ["<h3>Known-bad hosts</h3>",
-              "<p>A contacted or declared host on the known-bad list is a hard gate (Blocked).</p>"]
+              "<p>A contacted or declared host of class attacker_infra is a hard gate (Blocked). The other "
+              "classes (abused_service, compromised_site, ip) need review (NotRated) and are never "
+              "cleared automatically.</p>"]
         rows = []
         for hit in ib["hits"]:
             posts = "; ".join(f"{q['title']} ({q['url']})" for q in hit["posts"]) or "no source post recorded"
             dates = ", ".join(q["date"] for q in hit["posts"] if q["date"]) or "—"
-            rows.append([e(hit["host"]), e(hit["via"]), e(hit["ioc"]), e(posts), e(dates)])
-        p.append(_table(["host", "how", "IOC", "source post", "post date"], rows))
+            rows.append([e(hit["host"]), e(hit["via"]), e(hit["ioc"]), e(hit["class"]), e(posts), e(dates)])
+        p.append(_table(["host", "how", "IOC", "class", "source post", "post date"], rows))
     elif ib["list"]:
         p.append(f"<p>No contacted or declared host is on the known-bad list (version "
                  f"{e(ib['list']['version'])}).</p>")

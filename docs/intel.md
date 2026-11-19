@@ -27,6 +27,23 @@ registering a kind in `intel/sources/` and a config entry.
   (a note-sharing site, a proxyware service, a municipal website): they are real indicators in a
   post but blocking them is a policy choice. Edit the allowlist and rebuild, or remove entries.
 
+### Classes and expiry
+
+Each indicator has a class (`intel/classes.yaml` holds the curated overrides; the default for a
+domain from an IOC section is `attacker_infra`, an IP is `ip`):
+
+| class | meaning | when contacted or declared |
+|---|---|---|
+| `attacker_infra` | infrastructure the attacker controls | **Blocked** (`known_bad_host`) |
+| `abused_service` | a legitimate service attackers use (dontpad.com, traffmonetizer.com, earn.fm) | **NotRated**, "needs review: known-abused host" |
+| `compromised_site` | a legitimate site that was compromised (`*.gov.br`) | **NotRated**, same |
+| `ip` | an IP address | **NotRated**, same |
+
+A "needs review: known-abused host" result is never cleared automatically. Expiry: an `ip`
+indicator expires 90 days after the newest post that listed it, everything else 365 days (a
+re-sighting in a newer post extends it). Expired indicators stay in the file but are not enforced
+(the proxy, DNS logger and gate skip them); the report header says how many are expired.
+
 ## 3. Approve (only you)
 
 `python -m intel.approve iocs_v1` prints counts, asks for `yes`, marks the file `approved` and
@@ -36,12 +53,14 @@ approved list is never overwritten by `intel.iocs`; build `--version v2` instead
 
 ## 4. What an approved list does
 
-- **Sandbox proxy and DNS logger** get the file read-only (`/opt/atp/ioc_list.json`). A listed host
-  (or a subdomain of a listed domain) is blocked **even if the manifest declares it**, and the log
-  record carries `ioc` and the list version.
-- **Hard gate `known_bad_host` (Blocked):** contacting a listed host, or declaring one in the
-  manifest (also `*.listed.com`), is Blocked; a needs-review clearance cannot lift it. The IOC's
-  source post is in `score_v2.json` (`phase2.known_bad`), the report and the web page.
+- **Sandbox proxy and DNS logger** get the file read-only (`/opt/atp/ioc_list.json`). A live
+  `attacker_infra` host (or a subdomain of a listed domain) is blocked **even if the manifest
+  declares it**; hosts of the other classes follow the normal declared-hosts rule. Every record for
+  a listed host carries `ioc` (value, list version, class).
+- **Hard gate `known_bad_host` (Blocked):** contacting an `attacker_infra` host, or declaring one in
+  the manifest (also `*.listed.com`), is Blocked; a needs-review clearance cannot lift it. The other
+  classes give NotRated `known_abused_host`. The IOC's source post is in `score_v2.json`
+  (`phase2.known_bad`), the report and the web page.
 - **Report:** header line "IOC list: version v1, dated …, in force since …, N indicators" (or
   "none in force"), plus a "Known-bad hosts" table (host, how, IOC, source post, post date) on a hit.
   `python -m scoring.rescore` picks the approved list up from `intel/approved.json`.

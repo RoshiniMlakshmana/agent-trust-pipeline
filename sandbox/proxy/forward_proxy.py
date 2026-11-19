@@ -52,14 +52,18 @@ def _declared():
 
 
 def decide(host, declared, ioc_list=None):
-    """(allowed, ioc record or None). A host on the approved known-bad list is blocked EVEN IF the
-    manifest declares it; otherwise only declared hosts are allowed (default deny)."""
+    """(allowed, ioc record or None). A live attacker_infra host on the approved list is blocked EVEN
+    IF the manifest declares it; a host of another class (abused service, compromised site, ip) follows
+    the normal declared-hosts rule but is still reported, so scoring can mark it for review. Otherwise
+    only declared hosts are allowed (default deny)."""
     hit = ioc_list.match(host) if ioc_list is not None else None
-    return (host_matches(host, declared) and hit is None), hit
+    blocked = hit is not None and hit.get("class", "attacker_infra") == "attacker_infra"
+    return (host_matches(host, declared) and not blocked), hit
 
 
 def ioc_tag(hit, ioc_list):
-    return {"ioc": {"value": hit["value"], "list_version": ioc_list.version}} if hit else {}
+    return {"ioc": {"value": hit["value"], "list_version": ioc_list.version,
+                    "class": hit.get("class", "attacker_infra")}} if hit else {}
 
 
 def _log(rec):

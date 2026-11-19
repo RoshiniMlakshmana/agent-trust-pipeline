@@ -21,8 +21,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from sandbox.ioc import SCHEMA_VERSION, parse_list
-from . import validate
+from sandbox.ioc import CLASSES, SCHEMA_VERSION, compute_expiry, fmt_ts, last_seen, parse_list
+from . import classify, validate
 from .store import IntelStore
 from .tlds import AMBIGUOUS_CC_TLDS, FILE_LIKE_TLDS, KNOWN_TLDS, SECOND_LEVEL_LABELS
 
@@ -186,7 +186,30 @@ def extract_from_item(item):
     return cands, rejected
 
 
-def build_draft(store: IntelStore, *, sources, allowlist, used_hosts, version, now) -> dict:
+def _describe(kept: list, rules, now) -> list:
+    """Add each kept indicator's class (with the reason for a curated one), last_seen and expiry."""
+    out = []
+    for k in kept:
+        cls, reason = classify.classify(k["kind"], k["value"], rules)
+        ls = last_seen(k["sources"])
+        e = {"value": k["value"], "kind": k["kind"], "class": cls}
+        if reason:
+            e["class_reason"] = reason
+        e["last_seen"] = fmt_ts(ls) if ls else None
+        e["expires_at"] = compute_expiry(k["kind"], k["sources"], now)
+        e["sources"] = k["sources"]
+        out.append(e)
+    return out
+
+
+def class_counts(entries) -> dict:
+    counts = dict.fromkeys(CLASSES, 0)
+    for e in entries:
+        counts[e["class"]] += 1
+    return counts
+
+
+def build_draft(store: IntelStore, *, sources, allowlist, used_hosts, version, now, class_rules=None) -> dict:
     items = [it for src in sources for it in store.items(src) if it["type"] == "blog"]
     candidates, rejected = [], []
     for it in items:
@@ -194,6 +217,7 @@ def build_draft(store: IntelStore, *, sources, allowlist, used_hosts, version, n
         candidates += c
         rejected += r
     kept, dropped = validate.validate(candidates, allowlist, used_hosts)
+    kept = _describe(kept, class_rules if class_rules is not None else classify.load_class_rules(), now)
     seen = {}
     for r in rejected:                                     # file-like names: merge their posts
         d = seen.setdefault(r["value"], {"value": r["value"], "kind": "domain", "reason": r["reason"],
@@ -205,7 +229,8 @@ def build_draft(store: IntelStore, *, sources, allowlist, used_hosts, version, n
             "generated_from": {"sources": list(sources), "items_considered": len(items),
                                "kind": "Mandiant/GTIG blog IOC sections"},
             "iocs": kept, "dropped": dropped,
-            "stats": {"candidates": len(kept) + len(dropped), "kept": len(kept), "dropped": len(dropped)}}
+            "stats": {"candidates": len(kept) + len(dropped), "kept": len(kept), "dropped": len(dropped),
+                      "by_class": class_counts(kept)}}
 
 
 def doc_bytes(doc: dict) -> bytes:
@@ -271,6 +296,9 @@ def main(argv=None, now=None) -> int:
     print("\nDropped before use (value, reason, detail):")
     for d in doc["dropped"]:
         print(f"  {d['value']:<44} {d['reason']:<24} {d['detail']}")
+    print("\nIndicators by class:")
+    for cls in CLASSES:
+        print(f"  {cls}: {s['by_class'][cls]}")
     print(f"\nKept {s['kept']} indicators. This is a DRAFT: nothing uses it yet. Review {out}, then "
           f"approve with:  python -m intel.approve iocs_{args.version}")
     return 0

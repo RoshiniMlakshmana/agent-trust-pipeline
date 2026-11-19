@@ -54,6 +54,9 @@ def main(argv=None, now=None) -> int:
     posts = {s["item_id"] for e in entries for s in e.get("sources", [])}
     print(f"{path.name}: {len(lst)} indicators ({len(entries) - ips} domains, {ips} IPs) from "
           f"{len(posts)} posts; {len(doc.get('dropped', []))} candidates were dropped by validation.")
+    c = lst.counts()
+    print("classes: " + ", ".join(f"{k}: {n}" for k, n in c["by_class"].items())
+          + f"; {c['expired']} expired (kept, not enforced)")
     if not args.yes:
         if input(f"Approve {name} for use by the sandbox proxy, DNS logger and scoring? Type 'yes': ").strip() != "yes":
             print("not approved")

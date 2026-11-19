@@ -144,9 +144,10 @@ def _usable(iocs) -> bool:
     return iocs is not None and getattr(iocs, "status", None) == "approved"
 
 
-def known_bad_hits(b: dict, manifest, iocs) -> list:
-    """Hosts the run CONTACTED or the manifest DECLARES that are on the approved known-bad list:
-    [{host, via: contacted|declared, ioc, kind, sources: [source posts]}], deduplicated."""
+def known_bad_hits(b: dict, manifest, iocs, now=None) -> list:
+    """Hosts the run CONTACTED or the manifest DECLARES that are on the approved known-bad list and
+    not expired: [{host, via: contacted|declared, ioc, kind, class, sources: [source posts]}],
+    deduplicated. Expired indicators are kept in the list but never enforced."""
     if not _usable(iocs):
         return []
     hits, seen = [], set()
@@ -155,30 +156,36 @@ def known_bad_hits(b: dict, manifest, iocs) -> list:
         if (host, via) not in seen:
             seen.add((host, via))
             hits.append({"host": str(host)[:200], "via": via, "ioc": rec["value"], "kind": rec["kind"],
-                         "sources": rec.get("sources", [])})
+                         "class": rec.get("class", "attacker_infra"), "sources": rec.get("sources", [])})
 
     for h in b.get("hosts", []):
-        rec = iocs.match(h["host"])
+        rec = iocs.match(h["host"], now)
         if rec:
             add(h["host"], "contacted", rec)
     for pattern in (manifest or {}).get("network_hosts", []):
-        rec = iocs.match_declared(pattern)
+        rec = iocs.match_declared(pattern, now)
         if rec:
             add(str(pattern), "declared", rec)
     return hits
 
 
-def ioc_meta(iocs):
-    """The list that was in force for this score (version, dates, hash, size), or None."""
+def _post(h: dict) -> str:
+    return (str(h["sources"][0].get("url", ""))[:200] if h["sources"] else "") or "no source post recorded"
+
+
+def ioc_meta(iocs, now=None):
+    """The list that was in force for this score (version, dates, hash, size, counts per class and
+    how many were expired and so not enforced), or None."""
     if not _usable(iocs):
         return None
+    c = iocs.counts(now)
     return {"version": iocs.version, "created_at": iocs.created_at, "approved_at": iocs.approved_at,
-            "sha256": iocs.sha256, "count": len(iocs)}
+            "sha256": iocs.sha256, "count": len(iocs), "by_class": c["by_class"], "expired": c["expired"]}
 
 
 # ---- Phase 2 gate -----------------------------------------------------------------------------------
 
-def phase2_gate(b: dict, manifest, rubric: dict, iocs=None):
+def phase2_gate(b: dict, manifest, rubric: dict, iocs=None, now=None):
     """-> (gate, {"rules": [...], "triggers": [...]})"""
     o = observe(b, manifest, rubric)
     rules, trig = [], []
@@ -197,19 +204,22 @@ def phase2_gate(b: dict, manifest, rubric: dict, iocs=None):
     if o["written_executed"]:
         rules.append("written_file_executed")
         trig.append(f"{len(o['written_executed'])} file(s) written by the run were then executed")
-    kb = known_bad_hits(b, manifest, iocs)
-    if kb:
+    kb = known_bad_hits(b, manifest, iocs, now)
+    bad = [h for h in kb if h["class"] == "attacker_infra"]
+    abused = [h for h in kb if h["class"] != "attacker_infra"]
+    if bad:
         rules.append("known_bad_host")
-        for h in kb[:5]:
-            post = (str(h["sources"][0].get("url", ""))[:200] if h["sources"] else "") or "no source post recorded"
-            trig.append(f"known-bad host {h['host']} ({h['via']}): matches IOC {h['ioc']}, listed in {post}")
+        for h in bad[:5]:
+            trig.append(f"known-bad host {h['host']} ({h['via']}): matches IOC {h['ioc']}, listed in {_post(h)}")
     if rules:
         return "Blocked", {"rules": rules, "triggers": trig}
 
+    abused_trig = [f"needs review: known-abused host {h['host']} ({h['via']}, {h['class']}): matches IOC "
+                   f"{h['ioc']}, listed in {_post(h)}" for h in abused[:5]]
     ok, why = _evaluated(b)
     if not ok:
-        return "NotRated", {"rules": ["behaviour_not_evaluated"],
-                            "triggers": [f"behaviour not evaluated: {why}"]}
+        return "NotRated", {"rules": ["behaviour_not_evaluated"] + (["known_abused_host"] if abused else []),
+                            "triggers": [f"behaviour not evaluated: {why}"] + abused_trig}
 
     if o["undeclared_hosts"]:
         rules.append("undeclared_network_attempt")
@@ -219,6 +229,9 @@ def phase2_gate(b: dict, manifest, rubric: dict, iocs=None):
         rules.append("undeclared_credential_read")
         trig.append(f"{len(o['undeclared_credentials'])} credential/canary path(s) read that the "
                     "manifest does not declare -- needs review")
+    if abused:
+        rules.append("known_abused_host")
+        trig += abused_trig
     if rules:
         return "NotRated", {"rules": rules, "triggers": trig}
     return "Passed", {"rules": [], "triggers": []}
@@ -324,19 +337,19 @@ def _phase1_subscores(p1_score: dict, p1_inputs, rubric: dict) -> dict:
             "provenance": p1._provenance((p1_inputs or {}).get("intake", {}), rubric)}
 
 
-def final_score(p1_score, p1_inputs, behaviour: dict, manifest, rubric: dict, iocs=None) -> dict:
+def final_score(p1_score, p1_inputs, behaviour: dict, manifest, rubric: dict, iocs=None, now=None) -> dict:
     """Combine a saved Phase 1 score.json (or None) with this behaviour and manifest. `iocs` is the
     APPROVED known-bad list in force, or None."""
-    g2, why2 = phase2_gate(behaviour, manifest, rubric, iocs)
+    g2, why2 = phase2_gate(behaviour, manifest, rubric, iocs, now)
     b_score = behaviour_subscore(behaviour, rubric)
     d_score, d_info = disclosure_subscore(behaviour, manifest, rubric)
     g1 = (p1_score or {}).get("gate")
     out = {"rubric_version": rubric["rubric_version"], "phase1_gate": g1, "phase2_gate": g2,
            "cleared_needs_review": False, "composite_grade": None, "coverage_pct": 0,
-           "subscores": _all_not_rated(), "not_rated_reasons": {}, "ioc_list": ioc_meta(iocs),
+           "subscores": _all_not_rated(), "not_rated_reasons": {}, "ioc_list": ioc_meta(iocs, now),
            "phase2": {"gate_reason": why2, "behaviour_subscore": b_score,
                       "disclosure_subscore": d_score, "disclosure": d_info,
-                      "known_bad": known_bad_hits(behaviour, manifest, iocs)}}
+                      "known_bad": known_bad_hits(behaviour, manifest, iocs, now)}}
 
     def done(gate, rules, triggers):
         out["gate"] = gate

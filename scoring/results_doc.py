@@ -35,6 +35,7 @@ RULE_TEXT = {
     "direct_ip_connect": "direct-to-IP connection attempt",
     "written_file_executed": "executed a file the run wrote",
     "known_bad_host": "contacted or declared a host on the known-bad list",
+    "known_abused_host": "contacted or declared a known-abused host (needs review)",
     "behaviour_not_evaluated": "sandbox could not run it (behaviour not evaluated)",
     "undeclared_network_attempt": "attempt to reach an undeclared host (needs review)",
     "undeclared_credential_read": "read a credential path the manifest does not declare (needs review)",

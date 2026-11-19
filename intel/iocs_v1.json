@@ -2,7 +2,7 @@
   "schema_version": "1",
   "version": "v1",
   "status": "draft",
-  "created_at": "2026-11-19T00:47:34Z",
+  "created_at": "2026-11-19T01:02:05Z",
   "approved_at": null,
   "generated_from": {
     "sources": [
@@ -15,6 +15,9 @@
     {
       "value": "104.194.159.150",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2026-11-18T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -28,6 +31,9 @@
     {
       "value": "104.219.234.138",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-09-25T14:00:00Z",
+      "expires_at": "2026-12-24T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
@@ -41,6 +47,9 @@
     {
       "value": "107.128.45.122",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -54,6 +63,9 @@
     {
       "value": "107.189.18.7",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2026-11-18T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -67,6 +79,9 @@
     {
       "value": "143.198.7.94",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-09-29T14:00:00Z",
+      "expires_at": "2026-12-28T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/",
@@ -80,6 +95,9 @@
     {
       "value": "157.254.167.12",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-09-29T14:00:00Z",
+      "expires_at": "2026-12-28T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/defending-against-active-exploitation-of-citrix-netscaler-adc-and-gateway-appliances/",
@@ -93,6 +111,9 @@
     {
       "value": "162.219.30.165",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-09-25T14:00:00Z",
+      "expires_at": "2026-12-24T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
@@ -106,6 +127,9 @@
     {
       "value": "185.178.208.153",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -119,6 +143,9 @@
     {
       "value": "193.34.212.132",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -132,6 +159,9 @@
     {
       "value": "195.140.213.114",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -145,6 +175,9 @@
     {
       "value": "195.140.213.115",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -158,6 +191,9 @@
     {
       "value": "196.251.107.171",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2026-11-18T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -171,6 +207,9 @@
     {
       "value": "219.134.163.210",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-01-31T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -184,6 +223,9 @@
     {
       "value": "219.134.163.211",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-01-31T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -197,6 +239,9 @@
     {
       "value": "23.234.75.84",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -210,6 +255,9 @@
     {
       "value": "23.94.49.57",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-01-31T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -223,6 +271,9 @@
     {
       "value": "31.57.243.154",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2026-11-18T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -236,6 +287,9 @@
     {
       "value": "31.7.56.52",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -249,6 +303,9 @@
     {
       "value": "31.7.56.61",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -262,6 +319,9 @@
     {
       "value": "38.145.197.135",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-01-31T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -275,6 +335,9 @@
     {
       "value": "38.146.28.75",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2026-11-18T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -288,6 +351,9 @@
     {
       "value": "38.42.59.171",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -301,6 +367,9 @@
     {
       "value": "47.218.103.146",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -314,6 +383,9 @@
     {
       "value": "47.239.60.117",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-10-15T11:00:00Z",
+      "expires_at": "2027-01-13T11:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
@@ -327,6 +399,9 @@
     {
       "value": "5.199.162.157",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-09-25T14:00:00Z",
+      "expires_at": "2026-12-24T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
@@ -340,6 +415,9 @@
     {
       "value": "76.103.148.180",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2026-11-04T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -353,6 +431,9 @@
     {
       "value": "8.210.84.56",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-10-15T11:00:00Z",
+      "expires_at": "2027-01-13T11:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
@@ -366,6 +447,9 @@
     {
       "value": "8.218.65.184",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-10-15T11:00:00Z",
+      "expires_at": "2027-01-13T11:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
@@ -379,6 +463,9 @@
     {
       "value": "96.126.191.98",
       "kind": "ip",
+      "class": "ip",
+      "last_seen": "2026-10-15T11:00:00Z",
+      "expires_at": "2027-01-13T11:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
@@ -392,6 +479,9 @@
     {
       "value": "absolut.fit",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -405,6 +495,9 @@
     {
       "value": "activatemypasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -418,6 +511,9 @@
     {
       "value": "activatepasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -431,6 +527,9 @@
     {
       "value": "activatepasskeyportal.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -444,6 +543,9 @@
     {
       "value": "add-passkey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -457,6 +559,9 @@
     {
       "value": "addmypasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -470,6 +575,9 @@
     {
       "value": "addoktapasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -483,6 +591,9 @@
     {
       "value": "addpasskey2fa.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -496,6 +607,9 @@
     {
       "value": "addssopasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -509,6 +623,9 @@
     {
       "value": "addyourpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -522,6 +639,9 @@
     {
       "value": "alpivara.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -535,6 +655,9 @@
     {
       "value": "alptk.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -548,6 +671,9 @@
     {
       "value": "amhib.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -561,6 +687,9 @@
     {
       "value": "analysis.shixunsuda.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -574,6 +703,9 @@
     {
       "value": "anyevonline.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -587,6 +719,9 @@
     {
       "value": "aomei.storage-data.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-10-15T11:00:00Z",
+      "expires_at": "2027-10-15T11:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
@@ -600,6 +735,9 @@
     {
       "value": "assignpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -613,6 +751,9 @@
     {
       "value": "auqee.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -626,6 +767,9 @@
     {
       "value": "bd-devmetrics.net",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -639,6 +783,9 @@
     {
       "value": "beepityping.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -652,6 +799,9 @@
     {
       "value": "beezlepongmad.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -665,6 +815,9 @@
     {
       "value": "bestipip.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -678,6 +831,9 @@
     {
       "value": "bkdomain.cn",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -691,6 +847,9 @@
     {
       "value": "bloopondle.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -704,6 +863,9 @@
     {
       "value": "blustpong.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -717,6 +879,9 @@
     {
       "value": "braigwshat.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -730,6 +895,9 @@
     {
       "value": "brisping.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -743,6 +911,9 @@
     {
       "value": "bronglepong.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -756,6 +927,9 @@
     {
       "value": "chamber-ua.org",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -769,6 +943,9 @@
     {
       "value": "checkpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -782,6 +959,9 @@
     {
       "value": "clapslpist.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -795,6 +975,9 @@
     {
       "value": "clapslport.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -808,6 +991,9 @@
     {
       "value": "cloudbrokerapi.xyz",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -821,6 +1007,10 @@
     {
       "value": "cmgovernadorluizrocha.ma.gov.br",
       "kind": "domain",
+      "class": "compromised_site",
+      "class_reason": "Brazilian government sites that were compromised and abused",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -834,6 +1024,9 @@
     {
       "value": "collection.shixunsuda.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -847,6 +1040,9 @@
     {
       "value": "columbus2024.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -860,6 +1056,10 @@
     {
       "value": "conseg.ssp.go.gov.br",
       "kind": "domain",
+      "class": "compromised_site",
+      "class_reason": "Brazilian government sites that were compromised and abused",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -873,6 +1073,9 @@
     {
       "value": "craipivolta.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -886,6 +1089,9 @@
     {
       "value": "creapslpinut.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -899,6 +1105,9 @@
     {
       "value": "createmfa.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -912,6 +1121,9 @@
     {
       "value": "createmypasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -925,6 +1137,9 @@
     {
       "value": "createpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -938,6 +1153,9 @@
     {
       "value": "createssopasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -951,6 +1169,9 @@
     {
       "value": "credeb.gov.gn",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -964,6 +1185,9 @@
     {
       "value": "crodipolis.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -977,6 +1201,9 @@
     {
       "value": "dddlink.link",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -990,6 +1217,9 @@
     {
       "value": "delpiverno.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1003,6 +1233,9 @@
     {
       "value": "deploypasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -1016,6 +1249,9 @@
     {
       "value": "depomancy.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1029,6 +1265,9 @@
     {
       "value": "dewswyra.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1042,6 +1281,9 @@
     {
       "value": "dgjm.online",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1055,6 +1297,9 @@
     {
       "value": "disview.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1068,6 +1313,9 @@
     {
       "value": "dmurdce.xyz",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1081,6 +1329,10 @@
     {
       "value": "dontpad.com",
       "kind": "domain",
+      "class": "abused_service",
+      "class_reason": "public note-sharing site abused to host payload or configuration text",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -1094,6 +1346,9 @@
     {
       "value": "dosportal.app",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -1107,6 +1362,9 @@
     {
       "value": "drackpingcare.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1120,6 +1378,9 @@
     {
       "value": "dramapi.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1133,6 +1394,9 @@
     {
       "value": "drapithon.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1146,6 +1410,9 @@
     {
       "value": "drgdj.top",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1159,6 +1426,9 @@
     {
       "value": "drive.google.verify-drive.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -1172,6 +1442,10 @@
     {
       "value": "earn.fm",
       "kind": "domain",
+      "class": "abused_service",
+      "class_reason": "bandwidth-sharing (proxyware) service abused for monetisation",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1185,6 +1459,9 @@
     {
       "value": "edisajalsjfdfh.shop",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1198,6 +1475,9 @@
     {
       "value": "enablepasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -1211,6 +1491,9 @@
     {
       "value": "enablepasskey2fa.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -1224,6 +1507,9 @@
     {
       "value": "enrollpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -1237,6 +1523,9 @@
     {
       "value": "fawsilver.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1250,6 +1539,9 @@
     {
       "value": "fawsindra.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1263,6 +1555,9 @@
     {
       "value": "fecebbbk.xyz",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1276,6 +1571,9 @@
     {
       "value": "fewfwfwfwfwf.info",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -1289,6 +1587,9 @@
     {
       "value": "finishoperations.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -1302,6 +1603,9 @@
     {
       "value": "finishoperations.org",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -1315,6 +1619,9 @@
     {
       "value": "fizzlepong.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1328,6 +1635,9 @@
     {
       "value": "flaigwern.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1341,6 +1651,9 @@
     {
       "value": "flapilo.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1354,6 +1667,9 @@
     {
       "value": "flapslwstorm.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1367,6 +1683,9 @@
     {
       "value": "flawsino.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1380,6 +1699,9 @@
     {
       "value": "flewsnark.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1393,6 +1715,9 @@
     {
       "value": "floporin.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1406,6 +1731,9 @@
     {
       "value": "floppipple.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1419,6 +1747,9 @@
     {
       "value": "flumpipoodle.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1432,6 +1763,9 @@
     {
       "value": "foc-share.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -1445,6 +1779,9 @@
     {
       "value": "foc-share.org",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -1458,6 +1795,9 @@
     {
       "value": "foreignrelations.us",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -1471,6 +1811,9 @@
     {
       "value": "frosping.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1484,6 +1827,9 @@
     {
       "value": "fshuaons2.online",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1497,6 +1843,9 @@
     {
       "value": "fuioahsdoa3.store",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1510,6 +1859,9 @@
     {
       "value": "fuisans1.online",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1523,6 +1875,9 @@
     {
       "value": "gapslpinch.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1536,6 +1891,9 @@
     {
       "value": "gapslwsbor.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1549,6 +1907,10 @@
     {
       "value": "gcm.setelagoas.mg.gov.br",
       "kind": "domain",
+      "class": "compromised_site",
+      "class_reason": "Brazilian government sites that were compromised and abused",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -1562,6 +1924,9 @@
     {
       "value": "geo-loadbalanced.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1575,6 +1940,9 @@
     {
       "value": "glapoton.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1588,6 +1956,9 @@
     {
       "value": "glewsnap.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1601,6 +1972,9 @@
     {
       "value": "glippinger.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1614,6 +1988,9 @@
     {
       "value": "globsec.net",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -1627,6 +2004,9 @@
     {
       "value": "gloobfnatch.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1640,6 +2020,9 @@
     {
       "value": "gloopong.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1653,6 +2036,9 @@
     {
       "value": "glowspar.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1666,6 +2052,9 @@
     {
       "value": "grasplpond.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1679,6 +2068,9 @@
     {
       "value": "grinapslpocal.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1692,6 +2084,9 @@
     {
       "value": "gtxvdqvuweqs.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1705,6 +2100,9 @@
     {
       "value": "guangzhouroot.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1718,6 +2116,9 @@
     {
       "value": "haimnsgsjhansj.shop",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1731,6 +2132,9 @@
     {
       "value": "hawsith.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1744,6 +2148,9 @@
     {
       "value": "hiddeninplainsight.top",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1757,6 +2164,9 @@
     {
       "value": "hubpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -1770,6 +2180,9 @@
     {
       "value": "intermedia-arts.tv",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1783,6 +2196,9 @@
     {
       "value": "internal-share.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -1796,6 +2212,9 @@
     {
       "value": "ishano456.sbs",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1809,6 +2228,9 @@
     {
       "value": "ishuoabh3years.online",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1822,6 +2244,9 @@
     {
       "value": "jaguar-distributor.logreporter.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1835,6 +2260,9 @@
     {
       "value": "jaguar-distributor.syslogcollector.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1848,6 +2276,9 @@
     {
       "value": "jet-night.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/llmjacking-monetizing-compromised-cloud-models/",
@@ -1861,6 +2292,9 @@
     {
       "value": "jmcov.gov.py",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -1874,6 +2308,9 @@
     {
       "value": "keyokta.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -1887,6 +2324,9 @@
     {
       "value": "keysyncos.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -1900,6 +2340,9 @@
     {
       "value": "lapslponze.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1913,6 +2356,9 @@
     {
       "value": "leisurepuz.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1926,6 +2372,9 @@
     {
       "value": "lepovia.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1939,6 +2388,9 @@
     {
       "value": "limpingcare.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1952,6 +2404,9 @@
     {
       "value": "linkfog.cn",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1965,6 +2420,9 @@
     {
       "value": "lorapslpifyx.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1978,6 +2436,9 @@
     {
       "value": "lowswyn.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -1991,6 +2452,9 @@
     {
       "value": "lunapiris.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2004,6 +2468,9 @@
     {
       "value": "m365-owa.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -2017,6 +2484,9 @@
     {
       "value": "mail.kiis.co.uk",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -2030,6 +2500,9 @@
     {
       "value": "makepasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2043,6 +2516,9 @@
     {
       "value": "mfiny.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2056,6 +2532,10 @@
     {
       "value": "minacu.go.gov.br",
       "kind": "domain",
+      "class": "compromised_site",
+      "class_reason": "Brazilian government sites that were compromised and abused",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -2069,6 +2549,9 @@
     {
       "value": "mioisiskwowiwjowuwjwolab.club",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -2082,6 +2565,9 @@
     {
       "value": "miov2iaiaoubqosiqoiajwowiwjso.online",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -2095,6 +2581,9 @@
     {
       "value": "mopith.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2108,6 +2597,9 @@
     {
       "value": "mqtt.szbboys.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2121,6 +2613,9 @@
     {
       "value": "ms365-device.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -2134,6 +2629,9 @@
     {
       "value": "ms365-live.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -2147,6 +2645,9 @@
     {
       "value": "mspasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2160,6 +2661,9 @@
     {
       "value": "mudponger.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2173,6 +2677,9 @@
     {
       "value": "my-invite.org",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -2186,6 +2693,9 @@
     {
       "value": "myaccountsecurity.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2199,6 +2709,9 @@
     {
       "value": "myconnectkey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2212,6 +2725,9 @@
     {
       "value": "mynewpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2225,6 +2741,9 @@
     {
       "value": "myoktasso.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2238,6 +2757,9 @@
     {
       "value": "mypasskeyid.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2251,6 +2773,9 @@
     {
       "value": "mypasskeysso.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2264,6 +2789,9 @@
     {
       "value": "myssopasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2277,6 +2805,9 @@
     {
       "value": "nepiral.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2290,6 +2821,9 @@
     {
       "value": "newapi.pro",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/llmjacking-monetizing-compromised-cloud-models/",
@@ -2303,6 +2837,9 @@
     {
       "value": "newpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2316,6 +2853,9 @@
     {
       "value": "oktaenroll.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2329,6 +2869,9 @@
     {
       "value": "oktaportalsso.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2342,6 +2885,9 @@
     {
       "value": "opostra.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2355,6 +2901,9 @@
     {
       "value": "oskeyconnect.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2368,6 +2917,9 @@
     {
       "value": "oskeysync.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2381,6 +2933,9 @@
     {
       "value": "ott.szbboys.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2394,6 +2949,9 @@
     {
       "value": "owa-ms365.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -2407,6 +2965,9 @@
     {
       "value": "passkey-check.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2420,6 +2981,9 @@
     {
       "value": "passkey-connect.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2433,6 +2997,9 @@
     {
       "value": "passkey-enable.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2446,6 +3013,9 @@
     {
       "value": "passkey-portal.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2459,6 +3029,9 @@
     {
       "value": "passkey-setup.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2472,6 +3045,9 @@
     {
       "value": "passkeyactivation.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2485,6 +3061,9 @@
     {
       "value": "passkeyadd.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2498,6 +3077,9 @@
     {
       "value": "passkeycenter.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2511,6 +3093,9 @@
     {
       "value": "passkeycreate.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2524,6 +3109,9 @@
     {
       "value": "passkeycreator.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2537,6 +3125,9 @@
     {
       "value": "passkeydeploy.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2550,6 +3141,9 @@
     {
       "value": "passkeyenable.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2563,6 +3157,9 @@
     {
       "value": "passkeyenroll.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2576,6 +3173,9 @@
     {
       "value": "passkeyhelpdesk.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2589,6 +3189,9 @@
     {
       "value": "passkeymfa.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2602,6 +3205,9 @@
     {
       "value": "passkeyokta.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2615,6 +3221,9 @@
     {
       "value": "passkeyportal.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2628,6 +3237,9 @@
     {
       "value": "passkeyportalsetup.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2641,6 +3253,9 @@
     {
       "value": "passkeyregister.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2654,6 +3269,9 @@
     {
       "value": "passkeyregistration.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2667,6 +3285,9 @@
     {
       "value": "passkeyrollout.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2680,6 +3301,9 @@
     {
       "value": "passkeyset.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2693,6 +3317,9 @@
     {
       "value": "passkeystatus.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2706,6 +3333,9 @@
     {
       "value": "passkeysupport.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2719,6 +3349,9 @@
     {
       "value": "passkeyuser.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2732,6 +3365,9 @@
     {
       "value": "pibberflop.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2745,6 +3381,9 @@
     {
       "value": "pikaroodle.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2758,6 +3397,9 @@
     {
       "value": "pipe.ma",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2771,6 +3413,9 @@
     {
       "value": "ploponix.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2784,6 +3429,9 @@
     {
       "value": "portalpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2797,6 +3445,9 @@
     {
       "value": "portalsetuphub.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2810,6 +3461,9 @@
     {
       "value": "prataw.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2823,6 +3477,10 @@
     {
       "value": "procon.go.gov.br",
       "kind": "domain",
+      "class": "compromised_site",
+      "class_reason": "Brazilian government sites that were compromised and abused",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -2836,6 +3494,9 @@
     {
       "value": "promotion.storage-data.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-10-15T11:00:00Z",
+      "expires_at": "2027-10-15T11:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
@@ -2849,6 +3510,9 @@
     {
       "value": "qepoth.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2862,6 +3526,9 @@
     {
       "value": "rapinel.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2875,6 +3542,9 @@
     {
       "value": "rapslpine.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2888,6 +3558,9 @@
     {
       "value": "rapslponic.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2901,6 +3574,9 @@
     {
       "value": "rapslwsweave.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2914,6 +3590,9 @@
     {
       "value": "raspongle.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2927,6 +3606,9 @@
     {
       "value": "registerpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -2940,6 +3622,9 @@
     {
       "value": "ripotus.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2953,6 +3638,9 @@
     {
       "value": "rowswyn.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2966,6 +3654,9 @@
     {
       "value": "scapslwshell.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2979,6 +3670,9 @@
     {
       "value": "sdoisanadf.shop",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -2992,6 +3686,9 @@
     {
       "value": "secure-passkey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -3005,6 +3702,9 @@
     {
       "value": "secureauthpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -3018,6 +3718,10 @@
     {
       "value": "servicos.salto.sp.gov.br",
       "kind": "domain",
+      "class": "compromised_site",
+      "class_reason": "Brazilian government sites that were compromised and abused",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -3031,6 +3735,9 @@
     {
       "value": "setpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -3044,6 +3751,9 @@
     {
       "value": "setupssopasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -3057,6 +3767,9 @@
     {
       "value": "shaiosjdaln.shop",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3070,6 +3783,9 @@
     {
       "value": "share-foc.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -3083,6 +3799,9 @@
     {
       "value": "shopinvite.org",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -3096,6 +3815,9 @@
     {
       "value": "shsuanalsjai.shop",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3109,6 +3831,9 @@
     {
       "value": "sit.baer.gob.ve",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -3122,6 +3847,9 @@
     {
       "value": "smrtai.cc",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3135,6 +3863,9 @@
     {
       "value": "snarpong.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3148,6 +3879,9 @@
     {
       "value": "snorpdoodle.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3161,6 +3895,9 @@
     {
       "value": "sofpilan.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3174,6 +3911,9 @@
     {
       "value": "soporth.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3187,6 +3927,9 @@
     {
       "value": "spiritlib.cyou",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3200,6 +3943,9 @@
     {
       "value": "spopel.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3213,6 +3959,9 @@
     {
       "value": "sqfepjvmrd.xyz",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -3226,6 +3975,9 @@
     {
       "value": "ssopasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -3239,6 +3991,9 @@
     {
       "value": "startpasskey.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -3252,6 +4007,9 @@
     {
       "value": "startpasskeysetup.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-06T14:00:00Z",
+      "expires_at": "2027-08-06T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/unc6671-targets-financial-services-and-enterprise-cloud-environments/",
@@ -3265,6 +4023,9 @@
     {
       "value": "statistic-ms.live",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -3278,6 +4039,9 @@
     {
       "value": "storage-data.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-10-15T11:00:00Z",
+      "expires_at": "2027-10-15T11:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/investigating-ephemeral-supply-chain-tampering/",
@@ -3291,6 +4055,10 @@
     {
       "value": "suporte.camaratunapolis.sc.gov.br",
       "kind": "domain",
+      "class": "compromised_site",
+      "class_reason": "Brazilian government sites that were compromised and abused",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -3304,6 +4072,10 @@
     {
       "value": "suporte.ourinhos.sp.gov.br",
       "kind": "domain",
+      "class": "compromised_site",
+      "class_reason": "Brazilian government sites that were compromised and abused",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -3317,6 +4089,9 @@
     {
       "value": "szbboys.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3330,6 +4105,9 @@
     {
       "value": "tawserin.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3343,6 +4121,9 @@
     {
       "value": "tawswizzle.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3356,6 +4137,9 @@
     {
       "value": "teowsmera.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3369,6 +4153,9 @@
     {
       "value": "tepiol.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3382,6 +4169,9 @@
     {
       "value": "tewsmariel.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3395,6 +4185,9 @@
     {
       "value": "thaiporix.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3408,6 +4201,9 @@
     {
       "value": "thapolex.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3421,6 +4217,10 @@
     {
       "value": "tisup.camaratunapolis.sc.gov.br",
       "kind": "domain",
+      "class": "compromised_site",
+      "class_reason": "Brazilian government sites that were compromised and abused",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -3434,6 +4234,9 @@
     {
       "value": "torpoodle.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3447,6 +4250,10 @@
     {
       "value": "traffmonetizer.com",
       "kind": "domain",
+      "class": "abused_service",
+      "class_reason": "bandwidth-sharing (proxyware) service abused for monetisation",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3460,6 +4267,9 @@
     {
       "value": "trapslwsin.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3473,6 +4283,9 @@
     {
       "value": "trawsica.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3486,6 +4299,9 @@
     {
       "value": "tripikazu.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3499,6 +4315,9 @@
     {
       "value": "twindping.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3512,6 +4331,9 @@
     {
       "value": "tx-devmetrics.net",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3525,6 +4347,9 @@
     {
       "value": "ty4523.space",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3538,6 +4363,9 @@
     {
       "value": "ty54fgd435.my",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3551,6 +4379,9 @@
     {
       "value": "ue886578433.online",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3564,6 +4395,9 @@
     {
       "value": "vaiporun.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3577,6 +4411,9 @@
     {
       "value": "vespilara.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3590,6 +4427,9 @@
     {
       "value": "vorpolis.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3603,6 +4443,9 @@
     {
       "value": "vrr8345.site",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3616,6 +4459,9 @@
     {
       "value": "wa-connect.eu",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -3629,6 +4475,9 @@
     {
       "value": "wa-connect.net",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -3642,6 +4491,9 @@
     {
       "value": "wa-device.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -3655,6 +4507,9 @@
     {
       "value": "wa-invite.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -3668,6 +4523,9 @@
     {
       "value": "wa-meeting.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-08-20T14:00:00Z",
+      "expires_at": "2027-08-20T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/distinct-clusters-target-individuals-of-interest-to-russia/",
@@ -3681,6 +4539,9 @@
     {
       "value": "whispong.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3694,6 +4555,9 @@
     {
       "value": "winklenark.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3707,6 +4571,9 @@
     {
       "value": "winmanage-me.network",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-09-25T14:00:00Z",
+      "expires_at": "2027-09-25T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shinyhunters-renewed-mass-exploitation-campaign-targeting-oracle-peoplesoft/",
@@ -3720,6 +4587,9 @@
     {
       "value": "wizzleplonk.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3733,6 +4603,9 @@
     {
       "value": "wogglenift.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3746,6 +4619,9 @@
     {
       "value": "www.mrtb.gov.ng",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-09-01T14:00:00Z",
+      "expires_at": "2027-09-01T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/financially-motivated-threat-actor-breeze-comet-targets-brazil/",
@@ -3759,6 +4635,9 @@
     {
       "value": "xmsae.sbs",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3772,6 +4651,9 @@
     {
       "value": "xshaon123.sbs",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3785,6 +4667,9 @@
     {
       "value": "yapodust.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3798,6 +4683,9 @@
     {
       "value": "yewsara.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3811,6 +4699,9 @@
     {
       "value": "yokatvonline.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3824,6 +4715,9 @@
     {
       "value": "zarflonk.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3837,6 +4731,9 @@
     {
       "value": "zenapslpinic.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3850,6 +4747,9 @@
     {
       "value": "zerapslpomat.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3863,6 +4763,9 @@
     {
       "value": "zimpire.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3876,6 +4779,9 @@
     {
       "value": "zingpingbees.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3889,6 +4795,9 @@
     {
       "value": "zippypongbee.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3902,6 +4811,9 @@
     {
       "value": "zoraipinex.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3915,6 +4827,9 @@
     {
       "value": "zorapslwsnic.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -3928,6 +4843,9 @@
     {
       "value": "zrawsomble.com",
       "kind": "domain",
+      "class": "attacker_infra",
+      "last_seen": "2026-11-02T14:00:00Z",
+      "expires_at": "2027-11-02T14:00:00Z",
       "sources": [
         {
           "item_id": "https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet/",
@@ -4349,6 +5267,12 @@
   "stats": {
     "candidates": 329,
     "kept": 302,
-    "dropped": 27
+    "dropped": 27,
+    "by_class": {
+      "attacker_infra": 261,
+      "abused_service": 3,
+      "compromised_site": 9,
+      "ip": 29
+    }
   }
 }

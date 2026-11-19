@@ -16,7 +16,7 @@ RUBRIC = load_rubric()
 SHA, MK = "a" * 64, "b" * 64
 BANNED = re.compile(r"\b(safe|secure|approved)\b", re.I)
 POST = {"item_id": "https://cloud.google.com/blog/topics/threat-intelligence/p1",
-        "title": "Operation <b>Night</b> | secure the approved things", "date": "2026-11-17T14:00:00Z",
+        "title": "Operation <b>Night</b> | secure the approved things", "date": "2099-06-01T00:00:00Z",
         "url": "https://cloud.google.com/blog/topics/threat-intelligence/p1", "section": "Network Indicators"}
 LIST = ioc.parse_list(doc(entries=[
     {"value": "evil-c2.com", "kind": "domain", "sources": [POST]},
@@ -110,9 +110,10 @@ def test_the_gates_table_names_the_known_bad_rule():
 def test_known_bad_hosts_section_lists_host_how_ioc_and_post():
     md = report(HIT, man(network_hosts=["*.evil-c2.com"]))
     s = md.split("### Known-bad hosts", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
-    assert "| host | how | IOC | source post | post date |" in s
-    assert "| c2.evil-c2.com | contacted | evil-c2.com |" in s and "| *.evil-c2.com | declared | evil-c2.com |" in s
-    assert POST["url"] in s and "2026-11-17" in s
+    assert "| host | how | IOC | class | source post | post date |" in s
+    assert "| c2.evil-c2.com | contacted | evil-c2.com | attacker_infra |" in s
+    assert "| *.evil-c2.com | declared | evil-c2.com | attacker_infra |" in s
+    assert POST["url"] in s and "2099-06-01" in s
 
 
 def test_a_declared_known_bad_host_alone_is_reported():
@@ -133,7 +134,7 @@ def test_post_text_is_masked_and_cell_safe_in_the_report():
     assert not BANNED.search(md)
     assert "[wording removed]" in md and "secure the" not in md
     row = next(ln for ln in md.splitlines() if ln.startswith("| c2.evil-c2.com | contacted"))
-    assert row.count("|") == 7 and "\\|" in row        # 6 cell delimiters + the escaped pipe in the title
+    assert row.count("|") == 8 and "\\|" in row        # 7 cell delimiters + the escaped pipe in the title
 
 
 def test_footer_is_absent_when_blocked():

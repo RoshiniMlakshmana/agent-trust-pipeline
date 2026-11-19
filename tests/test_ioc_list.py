@@ -14,7 +14,7 @@ from sandbox import ioc
 
 POST = {"item_id": "https://cloud.google.com/blog/topics/threat-intelligence/p1", "title": "A post",
         "url": "https://cloud.google.com/blog/topics/threat-intelligence/p1",
-        "date": "2026-11-17T14:00:00Z", "section": "Network Indicators"}
+        "date": "2099-06-01T00:00:00Z", "section": "Network Indicators"}   # far future: never expires in tests
 
 
 def doc(status="approved", entries=None, version="v1"):

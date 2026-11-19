@@ -404,12 +404,15 @@ def phase2_sections_md(view):
     ib = view["ioc"]
     if ib["hits"]:
         L += ["### Known-bad hosts", "",
-              "A contacted or declared host on the known-bad list is a hard gate (Blocked).", "",
-              "| host | how | IOC | source post | post date |", "|---|---|---|---|---|"]
+              "A contacted or declared host of class attacker_infra is a hard gate (Blocked). The other "
+              "classes (abused_service, compromised_site, ip) need review (NotRated) and are never "
+              "cleared automatically.", "",
+              "| host | how | IOC | class | source post | post date |", "|---|---|---|---|---|---|"]
         for hit in ib["hits"]:
             posts = "; ".join(f"{p['title']} ({p['url']})" for p in hit["posts"]) or "no source post recorded"
             dates = ", ".join(p["date"] for p in hit["posts"] if p["date"]) or "—"
-            L.append(f"| {_cell(hit['host'])} | {hit['via']} | {_cell(hit['ioc'])} | {_cell(posts)} | {dates} |")
+            L.append(f"| {_cell(hit['host'])} | {hit['via']} | {_cell(hit['ioc'])} | {_cell(hit['class'])} "
+                     f"| {_cell(posts)} | {dates} |")
         L.append("")
     elif ib["list"]:
         L += [f"No contacted or declared host is on the known-bad list (version {ib['list']['version']}).", ""]

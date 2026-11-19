@@ -34,9 +34,11 @@ def test_a_subdomain_of_a_listed_domain_counts():
     assert gate(beh(hosts=[host("a.b.evil-c2.com", via=("dns",))]))[0] == "Blocked"
 
 
-def test_contacting_a_listed_ip_blocks_with_both_rules():
+def test_a_direct_connect_to_a_listed_ip_is_blocked_by_the_direct_ip_rule():
+    # an ip indicator only needs review by itself (see test_ioc_classes); a direct-to-IP connect is a
+    # hard gate on its own account
     g, why = gate(beh(hosts=[host("203.0.113.5", via=("direct",))]))
-    assert g == "Blocked" and set(why["rules"]) == {"direct_ip_connect", "known_bad_host"}
+    assert g == "Blocked" and why["rules"] == ["direct_ip_connect"]
 
 
 def test_ordinary_undeclared_hosts_are_still_only_needs_review():
@@ -52,7 +54,7 @@ def test_the_trigger_names_the_host_the_ioc_and_the_source_post():
 
 # ---- declaring ------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("declared", ["evil-c2.com", "*.evil-c2.com", "api.evil-c2.com:443", "203.0.113.5"])
+@pytest.mark.parametrize("declared", ["evil-c2.com", "*.evil-c2.com", "api.evil-c2.com:443"])
 def test_declaring_a_listed_host_in_the_manifest_is_blocked(declared):
     g, why = gate(beh(), man(network_hosts=[declared]))
     assert g == "Blocked" and why["rules"] == ["known_bad_host"] and "declared" in " ".join(why["triggers"])
@@ -97,7 +99,8 @@ def test_a_known_bad_hit_makes_the_final_gate_blocked_with_structured_evidence()
 def test_the_list_version_and_dates_are_recorded_in_every_final_score():
     f = fin(P1_PASSED, beh(), man())
     assert f["ioc_list"] == {"version": "v1", "created_at": "2026-11-18T10:00:00Z",
-                             "approved_at": "2026-11-19T08:00:00Z", "sha256": None, "count": 2}
+                             "approved_at": "2026-11-19T08:00:00Z", "sha256": None, "count": 2, "expired": 0,
+                             "by_class": {"attacker_infra": 1, "abused_service": 0, "compromised_site": 0, "ip": 1}}
     assert f["phase2"]["known_bad"] == [] and f["gate"] == "Passed"
 
 

@@ -31,8 +31,11 @@ def test_subdomains_of_a_listed_domain_are_blocked_too():
     assert forward_proxy.decide("api.evil-c2.com", ["*.evil-c2.com", "*"], LIST)[0] is False
 
 
-def test_listed_ips_are_blocked():
-    assert forward_proxy.decide("203.0.113.5", ["*"], LIST)[0] is False
+def test_a_listed_ip_is_reported_but_only_undeclared_ones_are_blocked():
+    # class ip needs review (scoring); the proxy still applies default deny and tags the record
+    assert forward_proxy.decide("203.0.113.5", [], LIST)[0] is False
+    allowed, hit = forward_proxy.decide("203.0.113.5", ["203.0.113.5"], LIST)
+    assert allowed is True and hit["class"] == "ip"
 
 
 def test_other_declared_hosts_are_still_allowed():
@@ -51,7 +54,8 @@ def test_without_a_list_the_decision_is_unchanged():
 
 def test_the_log_tag_names_the_ioc_and_the_list_version():
     _, hit = forward_proxy.decide("x.evil-c2.com", [], LIST)
-    assert forward_proxy.ioc_tag(hit, LIST) == {"ioc": {"value": "evil-c2.com", "list_version": "v1"}}
+    assert forward_proxy.ioc_tag(hit, LIST) == {"ioc": {"value": "evil-c2.com", "list_version": "v1",
+                                                        "class": "attacker_infra"}}
     assert forward_proxy.ioc_tag(None, LIST) == {}
 
 
@@ -67,7 +71,8 @@ def run_dns(qname, declared, lst, capsys):
 def test_a_declared_listed_name_gets_nxdomain_and_a_tagged_block_record(capsys):
     resp, rec = run_dns("c2.evil-c2.com", ["evil-c2.com", "*"], LIST, capsys)
     assert (resp[3] & 0x0F) == 3                                    # NXDOMAIN, never forwarded
-    assert rec["decision"] == "block" and rec["ioc"] == {"value": "evil-c2.com", "list_version": "v1"}
+    assert rec["decision"] == "block" and rec["ioc"] == {"value": "evil-c2.com", "list_version": "v1",
+                                                        "class": "attacker_infra"}
 
 
 def test_dns_records_for_ordinary_names_have_no_ioc_field(capsys):
@@ -182,4 +187,4 @@ def test_the_proxy_image_ships_the_ioc_module():
 def test_ioc_module_is_standard_library_only():
     src = (ROOT / "sandbox" / "ioc.py").read_text(encoding="utf-8")
     imported = set(re.findall(r"^(?:from|import) ([a-z_]+)", src, re.M))
-    assert imported <= {"__future__", "hashlib", "ipaddress", "json", "os", "re", "sys", "pathlib"}
+    assert imported <= {"__future__", "datetime", "hashlib", "ipaddress", "json", "os", "re", "sys", "pathlib"}

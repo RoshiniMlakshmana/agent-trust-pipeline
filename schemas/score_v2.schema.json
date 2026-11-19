@@ -193,6 +193,14 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "class": {
+                "enum": [
+                  "attacker_infra",
+                  "abused_service",
+                  "compromised_site",
+                  "ip"
+                ]
               }
             }
           }
@@ -240,6 +248,17 @@
             "count": {
               "type": "integer",
               "minimum": 0
+            },
+            "expired": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "by_class": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
             }
           }
         }

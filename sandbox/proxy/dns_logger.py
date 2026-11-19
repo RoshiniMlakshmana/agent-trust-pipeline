@@ -110,17 +110,18 @@ def process(data, client_ip, declared, upstream, transport, ioc_list=None):
     qname, qtype = parse_question(data)
     lst = ioc_list if ioc_list is not None else _IOC
     hit = lst.match(qname) if lst is not None else None
-    if hit is not None:
-        _log(client_ip, qname, qtype, "block", transport,
-             {"value": hit["value"], "list_version": lst.version})
+    tag = ({"value": hit["value"], "list_version": lst.version,
+            "class": hit.get("class", "attacker_infra")} if hit is not None else None)
+    if hit is not None and hit.get("class", "attacker_infra") == "attacker_infra":
+        _log(client_ip, qname, qtype, "block", transport, tag)
         return nxdomain_response(data)
     if host_matches(qname, declared):
-        _log(client_ip, qname, qtype, "allow", transport)
+        _log(client_ip, qname, qtype, "allow", transport, tag)
         try:
             return _forward(data, upstream)
         except OSError:
             return nxdomain_response(data)       # upstream failed -> deny
-    _log(client_ip, qname, qtype, "block", transport)
+    _log(client_ip, qname, qtype, "block", transport, tag)
     return nxdomain_response(data)
 
 

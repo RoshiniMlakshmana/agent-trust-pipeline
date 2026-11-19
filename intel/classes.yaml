@@ -1,0 +1,11 @@
+# Curated classes for indicators that are NOT plain attacker infrastructure. Every indicator from
+# an IOC section starts as attacker_infra (a contacted or declared one is Blocked); these overrides
+# mark real services and sites that attackers abuse, which only need review (NotRated, never cleared
+# automatically). A pattern covers the name and all its subdomains; the longest pattern wins.
+# Classes: abused_service (a legitimate service attackers use) | compromised_site (a legitimate
+# site that was compromised).
+overrides:
+  - {pattern: dontpad.com, class: abused_service, reason: public note-sharing site abused to host payload or configuration text}
+  - {pattern: traffmonetizer.com, class: abused_service, reason: bandwidth-sharing (proxyware) service abused for monetisation}
+  - {pattern: earn.fm, class: abused_service, reason: bandwidth-sharing (proxyware) service abused for monetisation}
+  - {pattern: gov.br, class: compromised_site, reason: Brazilian government sites that were compromised and abused}

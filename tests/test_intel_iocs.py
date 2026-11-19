@@ -305,7 +305,8 @@ def test_only_the_named_blog_sources_are_read(tmp_path):
 
 def test_stats_and_inputs_are_recorded(tmp_path):
     d = build(tmp_path, blog_item(section("<p>evil-c2[.]com github[.]com</p>")))
-    assert d["stats"] == {"candidates": 2, "kept": 1, "dropped": 1}
+    assert d["stats"] == {"candidates": 2, "kept": 1, "dropped": 1,
+                          "by_class": {"attacker_infra": 1, "abused_service": 0, "compromised_site": 0, "ip": 0}}
     assert d["generated_from"]["sources"] == ["google-threat-intelligence"]
 
 

@@ -5,6 +5,14 @@ ONLY when it is approved: intel/approved.json names the file and holds its SHA-2
 status "approved", and the bytes still hash to that value. A draft, an edited file, a pointer that
 names a path outside the folder, or anything malformed means no list at all (never a partial one).
 
+Each indicator has a class: attacker_infra (the default for domains), abused_service (a legitimate
+service attackers abuse), compromised_site (a legitimate site that was compromised) or ip. Only
+attacker_infra is blocked outright; the others need review.
+
+Each indicator expires: ip 90 days, everything else 365 days, counted from the NEWEST source post
+that listed it (so a re-sighting in a newer post extends it). An expired indicator stays in the file
+but is not enforced: match() skips it.
+
 Matching: a domain IOC matches that name and every subdomain; an IP IOC matches exactly.
 """
 from __future__ import annotations
@@ -15,15 +23,20 @@ import json
 import os
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SCHEMA_VERSION = "1"
 POINTER_NAME = "approved.json"
 INTEL_DIR = Path(__file__).resolve().parent.parent / "intel"
+CLASSES = ("attacker_infra", "abused_service", "compromised_site", "ip")
+IP_TTL_DAYS = 90
+DOMAIN_TTL_DAYS = 365
 _LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _DOMAIN = re.compile(rf"(?:{_LABEL}\.)+(?:[a-z]{{2,24}}|xn--[a-z0-9-]{{1,59}})")
 _VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
 _FILE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.json")
+_FRACTION = re.compile(r"(\.\d{6})\d+")
 
 
 def normalize_host(value) -> str:
@@ -50,6 +63,50 @@ def valid_domain(h: str) -> bool:
     return len(h) <= 253 and _DOMAIN.fullmatch(h) is not None
 
 
+# ---- time -----------------------------------------------------------------------------------------------
+
+def parse_ts(value):
+    """A timezone-aware UTC datetime from an ISO 8601 string (date or date-time, 'Z' or offset,
+    any number of fractional digits), or None."""
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    s = _FRACTION.sub(r"\1", value.strip().replace("Z", "+00:00"))
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+
+
+def fmt_ts(dt) -> str:
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _now(now):
+    return parse_ts(now) if now is not None else datetime.now(timezone.utc)
+
+
+def last_seen(sources):
+    """The newest source-post date, or None when no source has a usable date."""
+    dates = [d for d in (parse_ts(s.get("date")) for s in sources if isinstance(s, dict)) if d]
+    return max(dates) if dates else None
+
+
+def compute_expiry(kind: str, sources, fallback=None):
+    """ISO expiry: newest source post (else `fallback`) + 90 days for an ip, 365 days otherwise;
+    None if there is no date at all."""
+    base = last_seen(sources) or (parse_ts(fallback) if fallback is not None else None)
+    if base is None:
+        return None
+    return fmt_ts(base + timedelta(days=IP_TTL_DAYS if kind == "ip" else DOMAIN_TTL_DAYS))
+
+
+def default_class(kind: str) -> str:
+    return "ip" if kind == "ip" else "attacker_infra"
+
+
 class IocList:
     def __init__(self, doc: dict):
         self.version = doc["version"]
@@ -60,47 +117,67 @@ class IocList:
         self.path = None
         self._domains: dict = {}
         self._ips: dict = {}
+        self._exp: dict = {}
         for e in doc["iocs"]:
             (self._ips if e["kind"] == "ip" else self._domains)[e["value"]] = e
+            self._exp[e["value"]] = parse_ts(e.get("expires_at"))
 
     def __len__(self) -> int:
         return len(self._domains) + len(self._ips)
 
-    def match(self, host):
-        """The IOC record covering `host`, or None."""
+    def _live(self, rec, now) -> bool:
+        exp = self._exp.get(rec["value"])
+        return exp is None or now < exp
+
+    def match(self, host, now=None):
+        """The live (unexpired) IOC record covering `host`, or None."""
         h = normalize_host(host)
         if not h:
             return None
+        now = _now(now)
         if _is_ip(h):
-            return self._ips.get(str(ipaddress.ip_address(h)))
+            rec = self._ips.get(str(ipaddress.ip_address(h)))
+            return rec if rec is not None and self._live(rec, now) else None
         labels = h.split(".")
         for i in range(len(labels) - 1):
             rec = self._domains.get(".".join(labels[i:]))
-            if rec is not None:
+            if rec is not None and self._live(rec, now):
                 return rec
         return None
 
-    def match_declared(self, pattern):
-        """For a host a manifest DECLARES (may be '*.x' or 'x:port'): a hit if the pattern names an
-        IOC or one of its subdomains, or is a wildcard/parent that would cover an IOC domain. A bare
-        '*' (any host the user supplies) and a TLD-wide pattern are not claims about an IOC."""
+    def match_declared(self, pattern, now=None):
+        """For a host a manifest DECLARES (may be '*.x' or 'x:port'): a hit if the pattern names a
+        live IOC or one of its subdomains, or is a wildcard/parent that would cover a live IOC
+        domain. A bare '*' (any host the user supplies) and a TLD-wide pattern are not claims."""
         p = str(pattern or "").strip().lower()
         if not p or p == "*":
             return None
         if p.startswith("*."):
             p = p[2:]
         p = normalize_host(p)
-        hit = self.match(p)
+        now = _now(now)
+        hit = self.match(p, now)
         if hit is not None:
             return hit
         if not _is_ip(p) and p.count(".") >= 1:
             for d, rec in self._domains.items():
-                if d == p or d.endswith("." + p):
+                if (d == p or d.endswith("." + p)) and self._live(rec, now):
                     return rec
         return None
 
     def entries(self) -> list:
         return list(self._domains.values()) + list(self._ips.values())
+
+    def counts(self, now=None) -> dict:
+        """Totals: how many, per class, how many are expired (kept but not enforced)."""
+        now = _now(now)
+        by_class = dict.fromkeys(CLASSES, 0)
+        expired = 0
+        for rec in self.entries():
+            by_class[rec["class"]] += 1
+            expired += 0 if self._live(rec, now) else 1
+        return {"total": len(self), "enforced": len(self) - expired, "expired": expired,
+                "by_class": by_class}
 
 
 def parse_list(doc) -> IocList:
@@ -128,10 +205,21 @@ def parse_list(doc) -> IocList:
                 raise ValueError("bad domain IOC")
         else:
             raise ValueError("bad IOC kind")
+        cls = e.get("class") or default_class(kind)
+        if cls not in CLASSES or (cls == "ip") != (kind == "ip"):
+            raise ValueError("bad IOC class")
         sources = e.get("sources", [])
         if not isinstance(sources, list) or not all(isinstance(s, dict) for s in sources):
             raise ValueError("bad IOC sources")
-        clean[(kind, value)] = {**e, "value": value, "sources": sources}
+        if e.get("expires_at") is not None:
+            exp = parse_ts(e["expires_at"])
+            if exp is None:
+                raise ValueError("bad expires_at")
+            expires = fmt_ts(exp)
+        else:
+            expires = compute_expiry(kind, sources, doc.get("created_at"))
+        clean[(kind, value)] = {**e, "value": value, "class": cls, "sources": sources,
+                                "expires_at": expires}
     return IocList({**doc, "iocs": list(clean.values())})
 
 
