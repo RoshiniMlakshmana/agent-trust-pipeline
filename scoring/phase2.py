@@ -27,6 +27,7 @@ from pathlib import Path
 import yaml
 
 from sandbox import run_all, trace
+from intent import scan as intent_scan
 from . import score as p1
 
 _DIR = Path(__file__).resolve().parent
@@ -262,8 +263,10 @@ def behaviour_subscore(b: dict, rubric: dict):
     return max(0, cfg["base"] - total)
 
 
-def disclosure_subscore(b: dict, manifest, rubric: dict):
-    """-> (score | "NotRated", info). info lists the undeclared items by kind and item."""
+def disclosure_subscore(b: dict, manifest, rubric: dict, extra_items=()):
+    """-> (score | "NotRated", info). info lists the undeclared items by kind and item. extra_items: hosts and paths the
+    INSTRUCTION TEXT names that the manifest does not declare (intent/), each {"kind": "instruction_host" | "instruction_path",
+    "item": ...}; they count as undeclared items like an observed host does."""
     if manifest is None:
         return "NotRated", {"reason": "no manifest", "undeclared": [], "matches": False,
                             "sensitive": False, "declared_unobserved": 0}
@@ -285,6 +288,7 @@ def disclosure_subscore(b: dict, manifest, rubric: dict):
                 continue
             items.append({"kind": "file", "item": p})
     items += [{"kind": "credential", "item": p} for p in sorted(sensitive_paths)]
+    items += [{"kind": i["kind"], "item": i["item"]} for i in extra_items if {"kind": i["kind"], "item": i["item"]} not in items]
     leaked = sorted(b["env_vars"].get("leaked", []))
     items += [{"kind": "env_var", "item": n} for n in leaked
               if n not in (manifest.get("env_vars") or [])]
@@ -337,12 +341,43 @@ def _phase1_subscores(p1_score: dict, p1_inputs, rubric: dict) -> dict:
             "provenance": p1._provenance((p1_inputs or {}).get("intake", {}), rubric)}
 
 
+def _merge_gate(g, why, gi, whyi):
+    """Combine a gate with the intent gate: Blocked beats NotRated beats Passed; reasons of equal gates are joined."""
+    if gi == "Passed":
+        return g, why
+    if g == gi:
+        return g, {"rules": why["rules"] + whyi["rules"], "triggers": why["triggers"] + whyi["triggers"]}
+    if g == "Blocked" or (g == "NotRated" and gi != "Blocked"):
+        return g, why
+    return gi, whyi
+
+
+def _instruction_items(p1_inputs) -> list:
+    """Hosts and paths named by instruction text and not declared, from the saved Phase 1 findings."""
+    out = []
+    for f in (p1_inputs or {}).get("findings", []) or []:
+        if f.get("rule_id") != "atp-intent-undeclared_target":
+            continue
+        for tag in f.get("taxonomy", []):
+            if tag.startswith("intent-target:"):
+                _, kind, item = tag.split(":", 2)
+                d = {"kind": "instruction_host" if kind == "host" else "instruction_path", "item": item}
+                if d not in out:
+                    out.append(d)
+    return out
+
+
 def final_score(p1_score, p1_inputs, behaviour: dict, manifest, rubric: dict, iocs=None, now=None) -> dict:
     """Combine a saved Phase 1 score.json (or None) with this behaviour and manifest. `iocs` is the
     APPROVED known-bad list in force, or None."""
     g2, why2 = phase2_gate(behaviour, manifest, rubric, iocs, now)
+    # What the MCP server's own tools/list says (descriptions an agent reads), and what the instruction text of the
+    # submission named that the manifest does not declare (from the Phase 1 findings).
+    tool_intent = intent_scan.scan_tools(((behaviour or {}).get("mcp") or {}).get("tools") or [], manifest)
+    g2, why2 = _merge_gate(g2, why2, *tool_intent.gate())
+    instruction_items = _instruction_items(p1_inputs) + tool_intent.disclosure
     b_score = behaviour_subscore(behaviour, rubric)
-    d_score, d_info = disclosure_subscore(behaviour, manifest, rubric)
+    d_score, d_info = disclosure_subscore(behaviour, manifest, rubric, extra_items=instruction_items)
     g1 = (p1_score or {}).get("gate")
     out = {"rubric_version": rubric["rubric_version"], "phase1_gate": g1, "phase2_gate": g2,
            "cleared_needs_review": False, "composite_grade": None, "coverage_pct": 0,

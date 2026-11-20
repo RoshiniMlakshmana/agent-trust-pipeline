@@ -28,7 +28,9 @@ RULE_TEXT = {
     "corroborated_high": "high severity from 2+ engines on one file",
     "intake_evasion_padding": "hidden whitespace padding in an instruction file",
     "intake_hidden_unicode": "hidden Unicode in an instruction file",
-    "intake_hidden_instruction": "hidden or encoded instruction-like text (location only; not shown)",
+    "dangerous_instruction_intent": "instruction text with a dangerous intent (location only; not shown)",
+    "suspicious_instruction": "needs review: suspicious instruction",
+    "intake_hidden_instruction":"hidden or encoded instruction-like text (location only; not shown)",
     "intake_hard_gate_rejection": "un-analysable file (binary, archive or bytecode)",
     "credential_read_with_network_attempt":
         "planted credential file read and an undeclared host attempt in the same run",

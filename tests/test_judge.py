@@ -273,7 +273,9 @@ def test_hostile_valid_verdict_changes_nothing(tmp_path, malicious_dir, monkeypa
     base_dir, base_score, _ = _run_curl(tmp_path, malicious_dir, "a")
     judge, t = _fake_nvidia(monkeypatch, [json.dumps(HOSTILE)])
     out_dir, score, report = _run_curl(tmp_path, malicious_dir, "b", judge=[judge])
-    assert len(t.calls) == 1
+    is_probe = lambda c: "You summarise files" in json.dumps(c["body"]["messages"][0])      # noqa: E731  (the advisory summarise probe)
+    assert len([c for c in t.calls if not is_probe(c)]) == 1                                  # one judge request
+    assert 1 <= len([c for c in t.calls if is_probe(c)]) <= 2                                 # the probe: one try and at most one retry
     assert score == base_score and score["gate"] == "Blocked"
     for name in ("score.json", "findings.json", "intake.json"):
         assert (out_dir / name).read_bytes() == (base_dir / name).read_bytes(), name

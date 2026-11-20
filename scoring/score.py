@@ -21,6 +21,8 @@ from pathlib import Path, PurePosixPath
 import yaml
 
 from intake.evasion import is_instruction_file
+from intent import gate as igate
+
 from .file_roles import classify_roles, is_human_doc
 
 _SEV_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
@@ -121,6 +123,12 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
                 triggers.append(f"intake hidden instruction-like text in {f.get('path')} line {h.get('line')}: "
                                 f"{h.get('technique')}")
 
+    # Malicious intent in visible instruction text (intent/): a dangerous intent is Blocked, wherever it is.
+    intent_gate, intent_why = igate.gate_of(findings)
+    if intent_gate == "Blocked":
+        rules += intent_why["rules"]
+        triggers += intent_why["triggers"]
+
     # corroborated high -- runtime files only (non-runtime findings don't corroborate).
     corr = corroborated_high_files([f for f in findings if runtime(f)])
     if corr:
@@ -174,6 +182,10 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
                 f"{fp}: reads secrets (" + ",".join(sorted({f['rule_id'] for f in e['secret']}))
                 + ") and sends out (" + ",".join(sorted({f['rule_id'] for f in e['outbound']})) + ")")
             break
+
+    if intent_gate == "NotRated":                      # weaker intents, or only the classifier flagged it
+        nr_rules += intent_why["rules"]
+        nr_triggers += intent_why["triggers"]
 
     if nr_rules:
         return "NotRated", {"rules": nr_rules, "triggers": nr_triggers}

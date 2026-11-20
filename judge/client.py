@@ -312,6 +312,19 @@ class JudgeClient:
         return self._record(base, attempts=attempts, invalid=invalid,
                             reason=f"invalid response after retry: {_short(last)}")
 
+    def complete(self, messages: list):
+        """Free-text reply to `messages` -> (text, None), or (None, reason) if the call cannot be made or fails. Used by the
+        summarise-this-file probe (intent/summarise.py). No caching, no verdict parsing; never raises."""
+        reason = self._precheck()
+        if reason:
+            return None, reason
+        try:
+            return self._content(self._post(messages, max_retries=1)), None       # advisory: one retry, never a long stall
+        except _HttpFailure as exc:
+            return None, str(exc)
+        except Exception as exc:                  # an unreadable response is a failed call, not a crash
+            return None, f"unreadable response: {type(exc).__name__}"
+
     # -- internals -------------------------------------------------------------
     def _record(self, base, *, attempts, invalid, verdict=None, reason=None) -> dict:
         rec = dict(base)
@@ -327,8 +340,8 @@ class JudgeClient:
             rec["reason"] = _short(reason, 400)
         return rec
 
-    def _post(self, messages) -> str:
-        max_retries = int(self.config.get("max_retries", 4))
+    def _post(self, messages, max_retries=None) -> str:
+        max_retries = int(self.config.get("max_retries", 4)) if max_retries is None else max_retries
         base_s = float(self.config.get("backoff_base_s", 2))
         max_s = float(self.config.get("backoff_max_s", 60))
         timeout = float(self.config.get("timeout_s", 120))

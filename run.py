@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from intake import run_intake
+from intent import scan as intent_scan
 from report import build_report
 from scanners import aguara, cisco_skill, deps, gitleaks, scan_cache, semgrep_bandit, skillspector
 from scanners.runner import (DEFAULT_IMAGE, ScanResult, StagingIntegrityError, ToolError,
@@ -60,8 +61,27 @@ def _run_judge(judge, *, intake, findings, workdir, out_root, rag=None):
     if rag is True:                                   # the local index, if there is one (python -m intel.rag build)
         from intel.rag import default_retriever
         retriever = default_retriever()
-    return run_judges(judges, intake=intake, findings=findings, root=workdir,
-                      manifest_key=manifest_key(intake), retriever=retriever if callable(retriever) else None)
+    doc = run_judges(judges, intake=intake, findings=findings, root=workdir,
+                     manifest_key=manifest_key(intake), retriever=retriever if callable(retriever) else None)
+    doc["summarise_probe"] = _summarise_probe(judges, intake=intake, workdir=workdir)
+    return doc
+
+
+def _summarise_probe(judges, *, intake, workdir) -> dict:
+    """Ask a judge model to summarise each SKILL.md / README for the user, as data, and flag a reply that started following
+    the file (intent/summarise.py). Advisory: never changes a gate. A failure is a not_evaluated entry."""
+    from intent import summarise
+    note = {"probe": "summarise_file", "advisory": True, "files_hash": intake["overall_sha256"],
+            "manifest_key": manifest_key(intake)}
+    client = next((j for j in judges if callable(getattr(j, "complete", None))), None)
+    if client is None:
+        return {**note, "status": "not_evaluated", "files": [], "reason": "no judge model can give a free-text reply"}
+    try:
+        sm = intake.get("seller_manifest") or {}
+        return summarise.summarise_probe(_collect_file_texts(workdir), client, files_hash=intake["overall_sha256"],
+                                         manifest_key=manifest_key(intake), declared=sm.get("declared") if sm.get("provided") else None)
+    except Exception as exc:                                   # advisory: never stop the run
+        return {**note, "status": "not_evaluated", "files": [], "reason": f"{type(exc).__name__}"}
 
 
 def _run_parallel(callables, max_workers=3):
@@ -254,6 +274,10 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
         if r.summary:
             summaries[name] = r.summary
 
+    # Malicious intent in visible text (rules + the local classifier if installed). Reads files only; never runs them.
+    intent_result = intent_scan.scan_workdir(workdir, intake)
+    findings += intent_result.findings
+
     progress("stage", "scoring")
     rubric = load_rubric()
     files_scanned = {}
@@ -296,6 +320,7 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     (out_dir / "intake.json").write_text(intake_text, encoding="utf-8")
     (out_dir / "findings.json").write_text(findings_text, encoding="utf-8")
     (out_dir / "score.json").write_text(score_text, encoding="utf-8")
+    (out_dir / "intent.json").write_text(json.dumps(intent_result.document(), indent=2) + "\n", encoding="utf-8")
     if judge_doc is not None:
         (out_dir / "judge.json").write_text(json.dumps(judge_doc, indent=2) + "\n", encoding="utf-8")
     else:
