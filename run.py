@@ -47,7 +47,7 @@ def manifest_key(intake: dict) -> str:
     return sm["sha256"] if sm.get("provided") is True else NO_MANIFEST_KEY
 
 
-def _run_judge(judge, *, intake, findings, workdir, out_root):
+def _run_judge(judge, *, intake, findings, workdir, out_root, rag=None):
     """judge.json document (advisory). Never raises: a failure becomes not_evaluated."""
     from judge.judge import run_judges
     if judge is True:
@@ -56,8 +56,12 @@ def _run_judge(judge, *, intake, findings, workdir, out_root):
         judges = make_judges(load_config(), cache_dir=Path(out_root) / ".judge_cache")
     else:
         judges = list(judge)
+    retriever = rag
+    if rag is True:                                   # the local index, if there is one (python -m intel.rag build)
+        from intel.rag import default_retriever
+        retriever = default_retriever()
     return run_judges(judges, intake=intake, findings=findings, root=workdir,
-                      manifest_key=manifest_key(intake))
+                      manifest_key=manifest_key(intake), retriever=retriever if callable(retriever) else None)
 
 
 def _run_parallel(callables, max_workers=3):
@@ -126,7 +130,7 @@ def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
 
 def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
                  scan_fn=docker_scan, scanned_at=None, source_name=None,
-                 cache_dir=None, max_workers=3, progress=None, manifest=None, judge=False):
+                 cache_dir=None, max_workers=3, progress=None, manifest=None, judge=False, rag=None):
     """Run the whole pipeline; write outputs; return (out_dir, score, report_md).
 
     judge: False (default) = no AI judge. True = the configured committee (judge/config.yaml:
@@ -163,7 +167,7 @@ def run_pipeline(source, *, commit=None, out_root="out", image=DEFAULT_IMAGE,
         return _run_pipeline(source, commit=commit, out_root=out_root, image=image,
                              scan_fn=scan_fn, scanned_at=scanned_at, source_name=source_name,
                              cache_dir=cache_dir, max_workers=max_workers, work_dir=work_dir,
-                             progress=notify, manifest=manifest, judge=judge)
+                             progress=notify, manifest=manifest, judge=judge, rag=rag)
     finally:
         if work_dir is not None:
             shutil.rmtree(work_dir, ignore_errors=True)
@@ -181,7 +185,7 @@ def _safe_progress(progress):
 
 
 def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, source_name,
-                  cache_dir, max_workers, work_dir, progress, manifest=None, judge=False):
+                  cache_dir, max_workers, work_dir, progress, manifest=None, judge=False, rag=None):
     progress("stage", "intake")
     result = run_intake(source, commit=commit, work_dir=work_dir, manifest=manifest)
     workdir, intake = result.work_dir, result.data
@@ -278,7 +282,7 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     if judge:
         progress("stage", "judge")
         judge_doc = _run_judge(judge, intake=intake, findings=findings, workdir=workdir,
-                               out_root=out_root)
+                               out_root=out_root, rag=rag)
 
     progress("stage", "report")
     report_md = build_report(

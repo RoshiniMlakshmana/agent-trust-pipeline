@@ -383,18 +383,18 @@ def agreement(records: list):
 # run
 # ---------------------------------------------------------------------------
 
-def _call_one(j, *, intake, manifest_key, messages, psha, use_cache, part):
+def _call_one(j, *, intake, manifest_key, messages, psha, use_cache, part, version=PROMPT_VERSION):
     kw = {} if use_cache else {"use_cache": False}
     if part is not None:
         kw["part"] = part
     try:
         return j.judge(files_hash=intake["overall_sha256"], manifest_key=manifest_key,
-                       messages=messages, prompt_version=PROMPT_VERSION, **kw)
+                       messages=messages, prompt_version=version, **kw)
     except Exception as exc:            # a judge must never break the scan
         return {"provider": getattr(j, "provider", "unknown"),
                 "model": getattr(j, "model", "unknown"), "status": "not_evaluated",
                 "reason": redact(f"judge error: {type(exc).__name__}: {exc}")[:300],
-                "prompt_version": PROMPT_VERSION, "prompt_sha256": psha,
+                "prompt_version": version, "prompt_sha256": psha,
                 "attempts": 0, "invalid_attempts": 0, "cached": False}
 
 
@@ -443,8 +443,26 @@ def _merge(calls: list, parts: list) -> dict:
     return rec
 
 
+def _retrieve(retriever, rows, flags, declared, excerpts):
+    """(reference items, rag info) for this scan. One retrieval per scan, from the submission's own findings,
+    flags and excerpts. A missing or failing retriever means no reference data, never a failed scan."""
+    if retriever is None:
+        return [], {"enabled": False, "reason": "no retriever configured"}
+    try:
+        from intel.rag import build_query
+        hits, info = retriever(build_query(rows, flags, declared, excerpts))
+    except Exception as exc:
+        return [], {"enabled": False, "reason": f"retrieval failed: {type(exc).__name__}"}
+    info = dict(info or {})
+    if not hits or not info.get("enabled", True):
+        info["enabled"] = False
+        info.setdefault("reason", "nothing retrieved")
+        return [], info
+    return list(hits), info
+
+
 def run_judges(judges: list, *, intake: dict, findings: list, root, manifest_key: str,
-               use_cache: bool = True) -> dict:
+               use_cache: bool = True, retriever=None) -> dict:
     """Run every judge on the same messages; return the judge.json document.
 
     Findings are split into chunks of CHUNK_SIZE (highest severity first) instead of
@@ -461,14 +479,19 @@ def run_judges(judges: list, *, intake: dict, findings: list, root, manifest_key
     chunk_rows = [rows[i:i + CHUNK_SIZE] for i in range(0, len(rows), CHUNK_SIZE)] or [[]]
     n = len(chunk_rows)
     parts = [f"{i}/{n}" for i in range(1, n + 1)]
-    chunks, excerpt_meta = [], {}
+    chunks, excerpt_meta, pre = [], {}, []
     for part, crow in zip(parts, chunk_rows):
         cfind = [findings[id_map[r["id"]]] for r in crow]
         excerpts, meta = select_excerpts(root, intake, cfind)
         for m in meta:
             excerpt_meta.setdefault(m["path"], m)
-        messages = build_messages(findings_table=crow, manifest=declared,
-                                  excerpts=excerpts, intake_flags=flags)
+        pre.append((part, crow, excerpts))
+    # RAG: the top reference items for THIS submission, retrieved once and shown with every chunk (advisory only).
+    reference, rag_info = _retrieve(retriever, rows, flags, declared, pre[0][2] if pre else {})
+    version = PROMPT_VERSION + ("+rag" if reference else "")
+    for part, crow, excerpts in pre:
+        messages = build_messages(findings_table=crow, manifest=declared, excerpts=excerpts,
+                                  intake_flags=flags, reference=reference or None)
         chunks.append({"part": part, "rows": crow, "messages": messages,
                        "prompt_sha256": prompt_sha256(messages),
                        "id_map": {r["id"]: id_map[r["id"]] for r in crow}})
@@ -479,7 +502,7 @@ def run_judges(judges: list, *, intake: dict, findings: list, root, manifest_key
         for ch in chunks:
             rec = _call_one(j, intake=intake, manifest_key=manifest_key,
                             messages=ch["messages"], psha=ch["prompt_sha256"],
-                            use_cache=use_cache, part=ch["part"] if n > 1 else None)
+                            use_cache=use_cache, part=ch["part"] if n > 1 else None, version=version)
             if rec.get("status") == "evaluated":
                 rec["verdict"] = sanitize_verdict(rec["verdict"], ch["id_map"])
             calls.append(rec)
@@ -491,7 +514,7 @@ def run_judges(judges: list, *, intake: dict, findings: list, root, manifest_key
     hypotheses, dropped = build_hypotheses(records, manifest=declared, bundled=bundled)
     return {"advisory": True, "label": LABEL,
             "files_hash": intake["overall_sha256"], "manifest_key": manifest_key,
-            "prompt_version": PROMPT_VERSION, "prompt_sha256": chunks[0]["prompt_sha256"],
+            "prompt_version": version, "prompt_sha256": chunks[0]["prompt_sha256"], "rag": rag_info,
             "chunks": [{"part": c["part"], "findings": len(c["rows"]),
                         "prompt_sha256": c["prompt_sha256"]} for c in chunks],
             "findings_shown": [{k: r[k] for k in ("id", "engine", "rule_id", "file", "line", "severity")}
