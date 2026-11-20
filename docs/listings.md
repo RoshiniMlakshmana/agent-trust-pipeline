@@ -65,12 +65,17 @@ bash scripts/start_ui_full.sh        # then open http://127.0.0.1:8000/
 # PowerShell: wsl -d Ubuntu -u root -- bash /mnt/c/Users/<you>/agent-trust-pipeline/scripts/start_ui_full.sh
 ```
 
-From Windows the script re-runs itself inside the Ubuntu distro with `wsl.exe` (as root, because both docker sockets
-need it), checks the Docker Desktop engine, the scanner image and the sandbox runtime, installs the UI's hash-locked
-dependencies into `~/.atp-ui-venv` once, and starts `python -m web` on `127.0.0.1` only. `NVIDIA_API_KEY` reaches the
-judge through `WSLENV`, never a file. Why inside the distro: the gVisor engine is only reachable from there (a UI
-container cannot reach it, and calling `wsl.exe` from a container is not possible). The isolation of submitted code is
-the sandbox, which is unchanged. In the form pick `fixtures/benign/greeter` (ends **Passed (listed)**) or
+From Windows the script re-runs itself inside the Ubuntu distro with `wsl.exe`. It runs as root only to set things
+up, then starts the UI as a **dedicated system user** (`atp-ui`: no login shell, no password, groups: only `docker`) in a
+systemd unit (`atp-ui-web`) with `NoNewPrivileges`, an empty capability set, a read-only filesystem, the repository
+read-only, and one writable place: the output root. The docker group is what lets it start the scanner containers and the
+sandbox; on both engines that is equivalent to root over docker, so keep the UI local and single-user. Its Python
+environment (`/opt/atp-ui-venv`, hash-locked deps) is root-owned, so the UI cannot change its own code or dependencies.
+On a Windows drive every file shows one owner and `chown` does nothing, so the output root (`out/`) alone is mounted again
+as drvfs with `metadata` and the UI user's uid and claimed once; nothing else on the drive changes. Stop it with Ctrl+C or
+`wsl -d Ubuntu -u root -- systemctl stop atp-ui-web`. `NVIDIA_API_KEY` reaches the judge through `WSLENV` and the unit by
+name, never a file. Why inside the distro: the gVisor engine is only reachable from there. The isolation of submitted code
+is the sandbox, which is unchanged. In the form pick `fixtures/benign/greeter` (ends **Passed (listed)**) or
 `fixtures/malicious/env-exfil` (ends **Blocked (quarantined)**); the judge box is on by default and stays advisory.
 Every UI scan is `web/listing_runner.py`: fetch -> quarantine -> Phase 1 -> judge -> Phase 2 -> final gate -> a
 listing, shown on the progress page and under Listings. Without the sandbox engine (for example the container-based

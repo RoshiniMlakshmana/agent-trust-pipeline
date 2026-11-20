@@ -37,3 +37,6 @@ Thumbs.db
 # Benign false-positive corpus (scripts/fetch_corpus.sh; pinned in intel/corpus.txt)
 corpus/*
 !corpus/.gitkeep
+
+# The non-root UI keeps its scans here when out/ has root-owned entries (scripts/start_ui_full.sh)
+out-ui/
