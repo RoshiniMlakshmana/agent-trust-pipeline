@@ -20,8 +20,8 @@
 # the sandbox; on both engines that is equivalent to root over docker, so keep the UI local and single-user.
 # Its Python environment is root-owned, so the UI cannot change its own code or dependencies.
 #
-# The NVIDIA_API_KEY for the judge is passed through the environment only (WSLENV, then the unit by name); it is
-# never written anywhere.
+# The NVIDIA_API_KEY for the judge and the COSIGN_PASSWORD for signing results (docs/attestation.md) are passed through the
+# environment only (WSLENV, then the unit by name); they are never written anywhere.
 
 set -euo pipefail
 
@@ -39,7 +39,7 @@ if ! in_wsl; then
   # Git Bash path /c/Users/... -> WSL path /mnt/c/Users/...
   WREPO="$(printf '%s' "$REPO" | sed -E 's#^/([a-zA-Z])/#/mnt/\L\1/#')"
   export PORT
-  export WSLENV="NVIDIA_API_KEY/u:PORT/u:ATP_UI_VENV/u:ATP_UI_USER/u:ATP_OUT/u${WSLENV:+:$WSLENV}"
+  export WSLENV="NVIDIA_API_KEY/u:COSIGN_PASSWORD/u:ATP_COSIGN_KEY/u:PORT/u:ATP_UI_VENV/u:ATP_UI_USER/u:ATP_OUT/u${WSLENV:+:$WSLENV}"
   export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
   exec wsl.exe -d "$DISTRO" -u root -- bash "$WREPO/scripts/start_ui_full.sh"
 fi
@@ -134,7 +134,7 @@ RUN=(systemd-run --quiet --collect --wait --pipe --unit="$UNIT" --uid="$UI_USER"
   --setenv=GIT_AUTHOR_NAME=atp --setenv=GIT_AUTHOR_EMAIL=atp@example.invalid
   --setenv=GIT_COMMITTER_NAME=atp --setenv=GIT_COMMITTER_EMAIL=atp@example.invalid
   --setenv=GIT_CONFIG_NOSYSTEM=1 --setenv=GIT_CONFIG_GLOBAL=/dev/null
-  --setenv=NVIDIA_API_KEY)
+  --setenv=NVIDIA_API_KEY --setenv=COSIGN_PASSWORD --setenv=ATP_COSIGN_KEY)
 
 echo "Agent Trust Pipeline UI (full flow, as $UI_USER) -> http://127.0.0.1:${PORT}/   (Ctrl+C to stop)"
 "${RUN[@]}" "$VENV/bin/python" -m web --host 127.0.0.1 --port "$PORT" --out "$OUT"

@@ -40,3 +40,7 @@ corpus/*
 
 # The non-root UI keeps its scans here when out/ has root-owned entries (scripts/start_ui_full.sh)
 out-ui/
+
+# Local signing key pair (python -m signing keygen) and downloaded tool binaries (python -m signing install-cosign)
+keys/
+tools/

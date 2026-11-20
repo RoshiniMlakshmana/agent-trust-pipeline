@@ -74,9 +74,10 @@ def make_runner(*, run_pipeline=None, sandbox_fn=None, fetch_fn=None, sandbox_im
         finally:
             if fetched is not None:
                 shutil.rmtree(directory, ignore_errors=True)
+        from signing.attest import default_signer        # signs each final result when a key and COSIGN_PASSWORD are set
         scan_runner = flow.full_runner(out, run_pipeline=run_pipeline, sandbox_fn=sandbox_fn, judge=bool(judge),
                                        sandbox_image=sandbox_image, manifest=manifest, progress=progress,
-                                       source_name=source_name)
+                                       source_name=source_name, signer=default_signer())
         rec = lifecycle.scan(store, lid, scan_runner, work_root=work)
         progress("stage", "listing")
         last = store.log(lid)[-1]

@@ -59,9 +59,12 @@ def _not_rated(sha, key, stages, ev, reason):
 
 
 def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = True, iocs="approved",
-                sandbox_image=None, manifest=None, progress=None, source_name="listing", versions_fn=None):
+                sandbox_image=None, manifest=None, progress=None, source_name="listing", versions_fn=None,
+                signer=None):
     """manifest: path of a validated seller manifest (what the seller declares); progress(event, value): the web
-    UI's progress callback; source_name: the label shown on result pages."""
+    UI's progress callback; source_name: the label shown on result pages; signer(out_dir, info) -> dict: signs
+    each FINAL result with a cosign attestation (signing/attest.py); a failure to sign never changes a gate, and
+    an incomplete result (sandbox could not run) is not a final result and is not signed."""
     emit = progress or (lambda *a: None)
 
     def phase1_progress(event, value):
@@ -70,14 +73,24 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
         emit(event, value)
 
     def run(scan_dir):
-        res = _run(scan_dir)
         try:
-            res["versions"] = (versions_fn or detection.current_versions)()     # what this result was produced with
+            vers = (versions_fn or detection.current_versions)()                # what this result is produced with
         except Exception:                                                         # versions are provenance, not a gate
-            res["versions"] = {}
+            vers = {}
+        res = _run(scan_dir, vers)
+        res["versions"] = vers
         return res
 
-    def _run(scan_dir):
+    def attest_result(out_dir, vers, **info):
+        """Sign a final result; the outcome goes into the evidence. Never raises, never changes a gate."""
+        if signer is None:
+            return {"signed": False, "reason": "no signing key configured"}
+        try:
+            return signer(out_dir, {"versions": vers, **info})
+        except Exception as exc:
+            return {"signed": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
+
+    def _run(scan_dir, vers):
         from scoring import phase2
         from sandbox import exercise, ioc
 
@@ -107,8 +120,12 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
             stages += [{"stage": "phase2", "gate": None,
                         "status": "not run: Phase 1 already Blocked, and known-bad code is not run"},
                        {"stage": "final", "gate": "Blocked"}]
+            att = attest_result(out_dir, vers, files_sha256=sha, manifest_key=key, final_gate="Blocked",
+                                phase1_gate=p1_gate, phase2_gate="not run", grade=None,
+                                rubric_version=score.get("rubric_version"), gate_reason=score.get("gate_reason"),
+                                result=f"{sha}/{key}")
             return {"gate": "Blocked", "files_sha256": sha, "manifest_key": key,
-                    "evidence": {**ev, "stages": stages}}
+                    "evidence": {**ev, "stages": stages, "attestation": att}}
 
         emit("stage", "sandbox")
         try:
@@ -139,8 +156,17 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
         tools = tooldiff.snapshot_from_behaviour(behaviour)      # MCP servers: the tool definitions of this run
         if tools is not None:
             out["tools"] = tools
+        down = ([n for n in behaviour.get("not_evaluated", []) if n.get("item") in ("sandbox", "exerciser")]
+                if gate == "NotRated" else [])
+        if down:
+            evidence["attestation"] = {"signed": False, "reason": "not a final result: the sandbox could not run"}
+        else:
+            evidence["attestation"] = attest_result(
+                out_dir, vers, files_sha256=sha, manifest_key=key, final_gate=gate, phase1_gate=p1_gate,
+                phase2_gate=final.get("phase2_gate"), grade=final.get("composite_grade"),
+                rubric_version=final.get("rubric_version"), gate_reason=final.get("gate_reason"),
+                tools_hash=(tools or {}).get("tools_hash"), result=f"{sha}/{key}")
         if gate == "NotRated":
-            down = [n for n in behaviour.get("not_evaluated", []) if n.get("item") in ("sandbox", "exerciser")]
             if down:
                 out["reason"] = f"sandbox could not run: {down[0].get('reason', 'not evaluated')}"[:300]
                 out["incomplete"] = True

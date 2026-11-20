@@ -17,7 +17,8 @@ from .store import ListingStore
 
 
 def make_runner(out_root, judge: bool, sandbox_image=None):
-    return flow.full_runner(out_root, judge=judge, sandbox_image=sandbox_image)
+    from signing.attest import default_signer          # signs each final result when a key and COSIGN_PASSWORD are set
+    return flow.full_runner(out_root, judge=judge, sandbox_image=sandbox_image, signer=default_signer())
 
 
 def main(argv=None) -> int:
