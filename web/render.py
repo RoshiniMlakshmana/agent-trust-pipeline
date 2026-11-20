@@ -61,10 +61,10 @@ def home(folders, *, manifests=(), error: str | None = None, values: dict | None
         for f in folders)
     folder_block = (
         f'<select name="folder" id="folder">{opts}</select>' if folders else
-        '<p class="muted">No scannable folders found under targets/.</p>'
+        '<p class="muted">No scannable folders found.</p>'
         '<input type="hidden" name="folder" value="">')
     git_checked = " checked" if v.get("kind", "git") == "git" else ""
-    judge_checked = " checked" if v.get("judge") == "1" else ""
+    judge_checked = " checked" if (v.get("judge") == "1" or not v) else ""      # on by default: part of the full flow
     folder_checked = " checked" if v.get("kind") == "folder" else ""
     body = f"""
 <h1>Scan a submission</h1>
@@ -85,13 +85,13 @@ of the exact files scanned.</p>
   </fieldset>
   <fieldset>
     <legend><label><input type="radio" name="kind" value="folder"{folder_checked}>
-      Folder under targets/</label></legend>
+      Folder under targets/ or fixtures/</label></legend>
     {folder_block}
   </fieldset>
   {manifest_block}
   <fieldset><legend>AI judge (optional)</legend>
     <label><input type="checkbox" name="judge" value="1"{judge_checked}>
-      Also run the AI judge — advisory, does not affect the score (needs NVIDIA_API_KEY)</label>
+      Run the AI judge — advisory, does not affect the score or the listing state (needs NVIDIA_API_KEY)</label>
   </fieldset>
   <button type="submit">Scan</button>
 </form>
@@ -112,6 +112,9 @@ def progress(job) -> str:
         rows.append(("Stage", job.stage or "starting"))
         rows.append(("Running now", ", ".join(job.running) or "—"))
         rows.append(("Finished engines", ", ".join(job.done) or "—"))
+    if job.listing_state:
+        from listing.states import LABELS
+        rows.append(("Listing", LABELS.get(job.listing_state, job.listing_state)))
     rows.append(("Elapsed", f"{job.elapsed():.0f} s"))
     table = "".join(f"<tr><th>{e(k)}</th><td>{e(val)}</td></tr>" for k, val in rows)
     extra = ""
@@ -119,9 +122,15 @@ def progress(job) -> str:
         extra = '<p class="muted">Queued — one scan runs at a time.</p>'
     elif job.status == "done":
         grade = job.grade or "no grade"
-        extra = (f'<p class="gate {_GATE_CLASS.get(job.gate, "")}">{e(job.gate)}</p>'
-                 f"<p>Grade: {e(grade)}</p>"
-                 f'<p><a class="button" href="/result/{e(job.result_key)}">Open the result</a></p>')
+        extra = (f'<p class="gate {_GATE_CLASS.get(job.gate, "")}">{e(job.gate or "Not rated")}</p>'
+                 f"<p>Grade: {e(grade)}</p>")
+        if job.listing_state:
+            extra += (f"<p>{_state_pill(job.listing_state)} <span class=\"muted\">"
+                      f"{e(_STATE_NOTE.get(job.listing_state, ''))}</span></p>"
+                      f"<p>{e(job.listing_reason)}</p>"
+                      f'<p><a class="button" href="/listing/{e(job.listing_id)}">Open the listing</a></p>')
+        if job.result_key:
+            extra += f'<p><a class="button" href="/result/{e(job.result_key)}">Open the result</a></p>'
     elif job.status == "error":
         extra = (f'<p class="error" role="alert">The scan did not complete: {e(job.error)}</p>'
                  '<p class="muted">Nothing was rated. Fix the cause and scan again.</p>')

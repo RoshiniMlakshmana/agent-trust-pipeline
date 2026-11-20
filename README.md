@@ -106,6 +106,8 @@ NotRated "incomplete scan: staging integrity" rather than scanning an empty copy
 
 ## Web UI (local only)
 
+**Full flow (quarantine, Phase 1, judge, Phase 2 sandbox, final gate, listing state):** `bash scripts/start_ui_full.sh` (Git Bash or the Ubuntu WSL distro; see docs/listings.md). The container-based `scripts/start_ui.sh` below cannot reach the sandbox engine, so its scans end in Needs review.
+
 ```sh
 scripts/start_ui.sh          # then open http://127.0.0.1:8000/
 ```

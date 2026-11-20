@@ -438,10 +438,11 @@ def test_markdown_lite_escapes_html():
 JUDGE_LABEL = "AI judge — advisory (does not affect the score)"
 
 
-def test_home_has_judge_checkbox_off_by_default(env):
+def test_home_has_judge_checkbox_on_by_default(env):
+    """P3-10: the UI runs the full flow, which includes the advisory judge; the box can still be unticked."""
     t = _client(env)[0].get("/").text
     assert 'type="checkbox" name="judge" value="1"' in t
-    assert 'name="judge" value="1" checked' not in t
+    assert 'name="judge" value="1" checked' in t
 
 
 @pytest.mark.parametrize("form,expected", [({}, False), ({"judge": "1"}, True)])

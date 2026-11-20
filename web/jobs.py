@@ -41,6 +41,9 @@ class Job:
     gate: str | None = None
     grade: str | None = None
     error: str | None = None
+    listing_id: str | None = None     # the listing this scan created (web/listing_runner.py)
+    listing_state: str | None = None  # submitted | scanning | blocked | needs_review | passed | delisted
+    listing_reason: str | None = None # why, from the state log
 
     @property
     def result_key(self) -> str | None:
@@ -120,11 +123,16 @@ class ScanJobs:
                                       self._progress(job), job.label, manifest=job.manifest,
                                       judge=job.judge)
                 out_dir, score = result[0], result[1]
+                info = result[3] if len(result) > 3 and isinstance(result[3], dict) else {}
                 with self._lock:
-                    job.result_hash = out_dir.parent.name
-                    job.result_manifest = out_dir.name
+                    if out_dir is not None:                   # a scan that never produced results has none
+                        job.result_hash = out_dir.parent.name
+                        job.result_manifest = out_dir.name
                     job.gate = score.get("gate")
                     job.grade = score.get("composite_grade")
+                    job.listing_id = info.get("listing_id")
+                    job.listing_state = info.get("state")
+                    job.listing_reason = info.get("reason")
                     job.status = "done"
             except Exception as exc:          # the UI must survive any scan failure
                 with self._lock:

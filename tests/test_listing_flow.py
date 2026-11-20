@@ -41,6 +41,10 @@ class Fakes:
         if judge and self.judge_doc is not None:
             (out / "judge.json").write_text(json.dumps(self.judge_doc))
         self.calls.append(("phase1", {"judge": judge}))
+        self.kw = {"source_name": source_name, **kw}
+        if kw.get("progress"):
+            kw["progress"]("stage", "scanning")
+            kw["progress"]("stage", "done")                     # run_pipeline's own final event
         return out, self.score, ""
 
     def sandbox(self, scan_dir, sha):
@@ -182,3 +186,38 @@ def test_the_judge_can_be_switched_off(env):
 def test_result_reason_is_added_to_the_log_reason():
     store_reason = lifecycle.transition_reason("NotRated", {"reason": "sandbox could not run: engine down"})
     assert store_reason.startswith("gate NotRated; needs review") and "engine down" in store_reason
+
+
+# ---- source name, manifest, progress (P3-10: the web UI runs this flow) ------------------------------------------------------------
+
+def test_source_name_and_manifest_reach_the_pipeline_and_the_final_gate(env, tmp_path):
+    from tests.test_rescore import MANIFEST
+    store, up, tmp = env
+    m = tmp_path / "m.json"
+    m.write_text(json.dumps(MANIFEST), encoding="utf-8")
+    fk = Fakes(tmp)
+    lid = lifecycle.submit(store, up, name="demo")
+    lifecycle.scan(store, lid, flow.full_runner(tmp / "out", run_pipeline=fk.run_pipeline, sandbox_fn=fk.sandbox,
+                                                 manifest=str(m), source_name="owner/repo"))
+    assert fk.kw["source_name"] == "owner/repo" and fk.kw["manifest"] == str(m)
+    assert store.get(lid)["state"] == "passed"
+
+
+def test_an_unreadable_manifest_is_not_rated_never_ignored(env, tmp_path):
+    store, up, tmp = env
+    fk = Fakes(tmp)
+    lid = lifecycle.submit(store, up, name="demo")
+    lifecycle.scan(store, lid, flow.full_runner(tmp / "out", run_pipeline=fk.run_pipeline, sandbox_fn=fk.sandbox,
+                                                 manifest=str(tmp_path / "missing.json")))
+    assert store.get(lid)["state"] == "needs_review" and "manifest" in store.log(lid)[-1]["reason"]
+
+
+def test_progress_events_cover_phase1_sandbox_and_final_gate_without_an_early_done(env):
+    store, up, tmp = env
+    fk = Fakes(tmp)
+    events = []
+    lid = lifecycle.submit(store, up, name="demo")
+    lifecycle.scan(store, lid, flow.full_runner(tmp / "out", run_pipeline=fk.run_pipeline, sandbox_fn=fk.sandbox,
+                                                 progress=lambda ev, v: events.append((ev, v))))
+    stages = [v for ev, v in events if ev == "stage"]
+    assert stages == ["scanning", "sandbox", "final gate"]

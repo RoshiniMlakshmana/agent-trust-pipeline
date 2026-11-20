@@ -106,3 +106,33 @@ def test_validate_folder_rejects(folder, tmp_path):
     t = _targets(tmp_path)
     with pytest.raises(ValidationError):
         validate_folder(folder, t)
+
+
+# ---- extra scan roots (fixtures) -----------------------------------------------------------------------------------------------
+
+def _tree(root, names):
+    for n in names:
+        (root / n).mkdir(parents=True)
+        (root / n / "SKILL.md").write_text("# x\n")
+    return root
+
+
+def test_extra_roots_are_listed_with_their_label(tmp_path):
+    from web.validate import list_scan_folders
+    t = _tree(tmp_path / "targets", ["a/skill"])
+    b = _tree(tmp_path / "fx" / "benign", ["greeter", "slugify"])
+    m = _tree(tmp_path / "fx" / "malicious", ["env-exfil"])
+    got = list_scan_folders(t, {"fixtures/benign": b, "fixtures/malicious": m})
+    assert got == ["a/skill", "fixtures/benign/greeter", "fixtures/benign/slugify", "fixtures/malicious/env-exfil"]
+    assert list_scan_folders(t, None) == ["a/skill"] and list_scan_folders(t, {"x": tmp_path / "nope"}) == ["a/skill"]
+
+
+def test_validate_folder_resolves_extra_roots_and_rejects_everything_else(tmp_path):
+    t = _tree(tmp_path / "targets", ["a/skill"])
+    b = _tree(tmp_path / "fx" / "benign", ["greeter"])
+    extra = {"fixtures/benign": b}
+    assert validate_folder("fixtures/benign/greeter", t, extra) == (b / "greeter").resolve()
+    assert validate_folder("a/skill", t, extra) == (t / "a" / "skill").resolve()
+    for bad in ("fixtures/benign/../../targets/a/skill", "fixtures/benign", "fixtures/benign/nope", "", "/etc"):
+        with pytest.raises(ValidationError):
+            validate_folder(bad, t, extra)

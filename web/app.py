@@ -32,7 +32,7 @@ from . import render
 from .jobs import ScanJobs
 from .markdown_lite import render as render_md
 from .results import list_scans, load_scan
-from .validate import (ValidationError, list_manifests, list_target_folders, validate_commit,
+from .validate import (ValidationError, list_manifests, list_scan_folders, validate_commit,
                        validate_folder, validate_git_url, validate_manifest_choice)
 
 _STATIC = Path(__file__).resolve().parent / "static"
@@ -50,11 +50,11 @@ _SECURITY_HEADERS = {
 
 
 def default_runner(source, commit, out_root, progress, source_name, manifest=None, judge=False):
-    import run as pipeline
-    return pipeline.run_pipeline(source, commit=commit or None, out_root=out_root,
-                                 source_name=source_name,
-                                 cache_dir=str(Path(out_root) / ".scan_cache"),
-                                 progress=progress, manifest=manifest, judge=judge)
+    """Every UI scan is the full flow: quarantine, Phase 1, advisory judge, Phase 2 sandbox, final gate, listing
+    state (web/listing_runner.py). Where the gVisor engine is not reachable the scan ends in Needs review."""
+    from . import listing_runner
+    return listing_runner.make_runner()(source, commit, out_root, progress, source_name,
+                                        manifest=manifest, judge=judge)
 
 
 def _same_origin(request: Request) -> bool:
@@ -70,12 +70,15 @@ def _same_origin(request: Request) -> bool:
 
 
 def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
-               manifests_root=None, allowed_hosts=LOCAL_HOSTS, listings_root=None) -> FastAPI:
+               manifests_root=None, allowed_hosts=LOCAL_HOSTS, listings_root=None, extra_roots=None) -> FastAPI:
     repo_root = Path(repo_root).resolve()
     targets_root = Path(targets_root) if targets_root else repo_root / "targets"
     manifests_root = Path(manifests_root) if manifests_root else repo_root / "manifests"
     out_root = Path(out_root) if out_root else repo_root / "out"
     out_root.mkdir(parents=True, exist_ok=True)
+    if extra_roots is None:             # the inert benign and malicious fixtures can be scanned from the UI too
+        extra_roots = {f"fixtures/{k}": repo_root / "fixtures" / k for k in ("benign", "malicious")
+                       if (repo_root / "fixtures" / k).is_dir()}
     # Listing records and state logs only (listing/view.py): the UI has no access to the quarantine store.
     listings_view = ListingView(Path(listings_root) if listings_root else out_root / "listings")
 
@@ -100,7 +103,7 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
 
     @app.get("/", response_class=HTMLResponse)
     def home():
-        return html(render.home(list_target_folders(targets_root),
+        return html(render.home(list_scan_folders(targets_root, extra_roots),
                                 manifests=list_manifests(manifests_root)))
 
     @app.post("/scan")
@@ -112,7 +115,7 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
             return html(render.message("Rejected", "Form too large."), 413)
         form = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace"),
                                               keep_blank_values=True).items()}
-        folders = list_target_folders(targets_root)
+        folders = list_scan_folders(targets_root, extra_roots)
         manifests = list_manifests(manifests_root)
         kind = form.get("kind", "")
         try:
@@ -129,7 +132,7 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
                 if (form.get("commit") or "").strip():
                     raise ValidationError("A commit can only be given for a git URL.")
                 folder = form.get("folder", "")
-                path = validate_folder(folder, targets_root)
+                path = validate_folder(folder, targets_root, extra_roots)
                 job_id = app.state.jobs.submit(source=str(path), commit="", label=folder,
                                                manifest=manifest, judge=judge)
             else:

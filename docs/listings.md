@@ -56,5 +56,25 @@ listing page. A blocking re-check still delists. A re-check that returns no tool
 not treated as a change. A reviewer who passes the listing again makes the new tools the baseline; blocking it
 leaves the baseline alone. Tool text comes from the server, so it is size-capped and HTML-escaped on the page.
 
+## The web UI runs the full flow (P3-10)
+
+One command (Git Bash on Windows, or inside the Ubuntu WSL distro):
+
+```sh
+bash scripts/start_ui_full.sh        # then open http://127.0.0.1:8000/
+# PowerShell: wsl -d Ubuntu -u root -- bash /mnt/c/Users/<you>/agent-trust-pipeline/scripts/start_ui_full.sh
+```
+
+From Windows the script re-runs itself inside the Ubuntu distro with `wsl.exe` (as root, because both docker sockets
+need it), checks the Docker Desktop engine, the scanner image and the sandbox runtime, installs the UI's hash-locked
+dependencies into `~/.atp-ui-venv` once, and starts `python -m web` on `127.0.0.1` only. `NVIDIA_API_KEY` reaches the
+judge through `WSLENV`, never a file. Why inside the distro: the gVisor engine is only reachable from there (a UI
+container cannot reach it, and calling `wsl.exe` from a container is not possible). The isolation of submitted code is
+the sandbox, which is unchanged. In the form pick `fixtures/benign/greeter` (ends **Passed (listed)**) or
+`fixtures/malicious/env-exfil` (ends **Blocked (quarantined)**); the judge box is on by default and stays advisory.
+Every UI scan is `web/listing_runner.py`: fetch -> quarantine -> Phase 1 -> judge -> Phase 2 -> final gate -> a
+listing, shown on the progress page and under Listings. Without the sandbox engine (for example the container-based
+`scripts/start_ui.sh`) a scan ends in Needs review with the reason, never Passed.
+
 Code: `listing/` (`states`, `log`, `quarantine`, `store`, `view`, `lifecycle`). Tests: `tests/test_listing_*.py`,
 `tests/test_web_listings.py`. The marketplace's own upload form and download service are not part of this task.

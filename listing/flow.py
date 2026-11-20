@@ -57,7 +57,16 @@ def _not_rated(sha, key, stages, ev, reason):
 
 
 def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = True, iocs="approved",
-                sandbox_image=None):
+                sandbox_image=None, manifest=None, progress=None, source_name="listing"):
+    """manifest: path of a validated seller manifest (what the seller declares); progress(event, value): the web
+    UI's progress callback; source_name: the label shown on result pages."""
+    emit = progress or (lambda *a: None)
+
+    def phase1_progress(event, value):
+        if event == "stage" and value == "done":
+            return                                     # Phase 1's own "done"; the flow is not finished yet
+        emit(event, value)
+
     def run(scan_dir):
         from scoring import phase2
         from sandbox import exercise, ioc
@@ -66,7 +75,18 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
         if runp is None:
             import run as pipeline
             runp = pipeline.run_pipeline
-        out_dir, score = runp(str(scan_dir), out_root=str(out_root), source_name="listing", judge=judge)[:2]
+        declared = None
+        if manifest:
+            try:
+                from intake.seller_manifest import load_manifest
+                declared = load_manifest(manifest)["declared"]
+            except Exception as exc:                      # a manifest that cannot be read is not silently ignored
+                from .lifecycle import files_hash
+                return {"gate": "NotRated", "files_sha256": files_hash(scan_dir), "manifest_key": "no-manifest",
+                        "reason": f"the seller manifest could not be read ({type(exc).__name__}); not rated",
+                        "evidence": {"stages": [{"stage": "phase1", "gate": None, "status": "not run: manifest unreadable"}]}}
+        out_dir, score = runp(str(scan_dir), out_root=str(out_root), source_name=source_name, judge=judge,
+                              manifest=manifest, progress=phase1_progress)[:2]
         out_dir = Path(out_dir)
         sha, key, p1_gate = out_dir.parent.name, out_dir.name, score.get("gate")
         stages = [{"stage": "phase1", "gate": p1_gate}, _judge_stage(out_dir, judge)]
@@ -79,6 +99,7 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
             return {"gate": "Blocked", "files_sha256": sha, "manifest_key": key,
                     "evidence": {**ev, "stages": stages}}
 
+        emit("stage", "sandbox")
         try:
             behaviour = (sandbox_fn or functools.partial(default_sandbox, image=sandbox_image))(scan_dir, sha)
         except Exception as exc:                              # engine down, runtime missing, crash
@@ -90,9 +111,10 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
             return _not_rated(sha, key, stages, ev, "the sandbox result is for different files (hash mismatch); not used")
 
         exercise.write_behaviour(behaviour, out_root)
+        emit("stage", "final gate")
         inputs = {"findings": _read(out_dir / "findings.json", []), "intake": _read(out_dir / "intake.json", {}),
                   "roles": (_read(out_dir / "meta.json", {}) or {}).get("roles") or {}}
-        final = phase2.final_score(score, inputs, behaviour, None, phase2.load_rubric_v2(),
+        final = phase2.final_score(score, inputs, behaviour, declared, phase2.load_rubric_v2(),
                                    ioc.load_approved() if iocs == "approved" else iocs)
         final["files_sha256"] = sha
         (out_dir / "score_v2.json").write_text(json.dumps(final, indent=2) + "\n", encoding="utf-8", newline="\n")

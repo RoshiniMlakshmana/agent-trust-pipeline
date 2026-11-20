@@ -83,6 +83,15 @@ def list_target_folders(targets_root) -> list:
     return sorted(found)
 
 
+def list_scan_folders(targets_root, extra_roots=None) -> list:
+    """targets/ folders plus folders under extra roots ({label: path}, e.g. fixtures/benign), as sorted choices;
+    an extra folder is offered as "<label>/<relative path>"."""
+    found = list(list_target_folders(targets_root))
+    for label, root in (extra_roots or {}).items():
+        found += [f"{label}/{rel}" for rel in list_target_folders(root)]
+    return sorted(found)
+
+
 def list_manifests(manifests_root) -> list:
     """Seller manifests offered in the UI: *.json files under manifests_root (no symlinks,
     no dot-directories), as sorted relative posix paths."""
@@ -116,11 +125,18 @@ def validate_manifest_choice(choice, manifests_root):
     return path
 
 
-def validate_folder(folder, targets_root) -> Path:
+def validate_folder(folder, targets_root, extra_roots=None) -> Path:
     folder = folder or ""
-    if folder not in list_target_folders(targets_root):
-        raise ValidationError("Pick one of the listed folders under targets/.")
+    msg = "Pick one of the listed folders."
+    if folder not in list_scan_folders(targets_root, extra_roots):
+        raise ValidationError(msg)
+    for label, root in (extra_roots or {}).items():
+        if folder.startswith(label + "/") and folder[len(label) + 1:] in list_target_folders(root):
+            path = (Path(root) / folder[len(label) + 1:]).resolve()
+            if Path(root).resolve() not in path.parents:
+                raise ValidationError(msg)
+            return path
     path = (Path(targets_root) / folder).resolve()
     if Path(targets_root).resolve() not in path.parents:
-        raise ValidationError("Pick one of the listed folders under targets/.")
+        raise ValidationError(msg)
     return path
