@@ -234,17 +234,53 @@ def test_sign_result_writes_the_bundle_beside_the_result_and_binds_the_files_has
     assert res["key_sha256"] and res["file"] == "attestation.sigstore.json"
 
 
-def test_default_signer_is_none_without_a_key_a_password_or_cosign(tmp_path, monkeypatch, fake):
+def test_default_signer_has_a_clear_error_without_a_key_a_password_or_cosign(tmp_path, monkeypatch, fake):
+    key = tmp_path / "private" / "cosign.key"
+    key.parent.mkdir()
+    key.write_text("KEY:abc")
+    c = cs.Cosign(binary="cosign", run=fake)
     monkeypatch.delenv("COSIGN_PASSWORD", raising=False)
-    assert attest.default_signer(repo=tmp_path, cosign=cs.Cosign(binary="cosign", run=fake)) is None
+    monkeypatch.delenv("ATP_SIGNING_KEY", raising=False)
+    with pytest.raises(cs.SigningError, match="ATP_SIGNING_KEY"):
+        attest.default_signer(repo=tmp_path, cosign=c)                                                      # no key path
+    monkeypatch.setenv("ATP_SIGNING_KEY", str(tmp_path / "nope" / "cosign.key"))
+    with pytest.raises(cs.SigningError, match="not a file"):
+        attest.default_signer(repo=tmp_path, cosign=c)                                                      # path does not exist
+    monkeypatch.setenv("ATP_SIGNING_KEY", str(key))
+    with pytest.raises(cs.SigningError, match="COSIGN_PASSWORD"):
+        attest.default_signer(repo=tmp_path, cosign=c)                                                      # no password
+    monkeypatch.setenv("COSIGN_PASSWORD", "")
+    assert attest.default_signer(repo=tmp_path, cosign=c).key == key                                        # an empty password is still a password
+    monkeypatch.setenv("COSIGN_PASSWORD", "x")
+    with pytest.raises(cs.SigningError, match="cosign"):
+        attest.default_signer(repo=tmp_path, cosign=None, which=lambda n: None)                             # no cosign binary
+
+
+def test_the_key_is_never_looked_for_inside_the_repository(tmp_path, monkeypatch, fake):
     (tmp_path / "keys").mkdir()
     (tmp_path / "keys" / "cosign.key").write_text("KEY:abc")
-    assert attest.default_signer(repo=tmp_path, cosign=cs.Cosign(binary="cosign", run=fake)) is None      # no password
-    monkeypatch.setenv("COSIGN_PASSWORD", "")
-    s = attest.default_signer(repo=tmp_path, cosign=cs.Cosign(binary="cosign", run=fake))
-    assert s is not None                                                                                    # an empty password is still a password
     monkeypatch.setenv("COSIGN_PASSWORD", "x")
-    assert attest.default_signer(repo=tmp_path, cosign=None, which=lambda n: None) is None                 # no cosign binary
+    monkeypatch.delenv("ATP_SIGNING_KEY", raising=False)
+    monkeypatch.delenv("ATP_COSIGN_KEY", raising=False)
+    with pytest.raises(cs.SigningError, match="ATP_SIGNING_KEY"):
+        attest.default_signer(repo=tmp_path, cosign=cs.Cosign(binary="cosign", run=fake))
+    monkeypatch.setenv("ATP_COSIGN_KEY", str(tmp_path / "keys" / "cosign.key"))                           # the old name is gone
+    with pytest.raises(cs.SigningError, match="ATP_SIGNING_KEY"):
+        attest.default_signer(repo=tmp_path, cosign=cs.Cosign(binary="cosign", run=fake))
+
+
+def test_signer_for_scans_never_raises_and_reports_the_clear_error_when_called(tmp_path, monkeypatch):
+    monkeypatch.delenv("ATP_SIGNING_KEY", raising=False)
+    s = attest.signer_for_scans(repo=tmp_path)
+    with pytest.raises(cs.SigningError, match="ATP_SIGNING_KEY is not set"):
+        s(tmp_path, info())                                   # the flow records this as {"signed": False, "error": ...}
+
+
+def test_public_key_fingerprint_is_the_sha256_of_the_pub_file(tmp_path):
+    pub = tmp_path / "cosign.pub"
+    pub.write_bytes(b"-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----\n")
+    assert attest.public_key_fingerprint(pub) == hashlib.sha256(pub.read_bytes()).hexdigest()
+    assert attest.public_key_fingerprint(tmp_path / "missing.pub") is None
 
 
 # ---- verifying downloaded files ------------------------------------------------------------------------------------------------------
@@ -463,6 +499,23 @@ def test_cli_keygen_requires_cosign_password_in_the_environment(tmp_path, monkey
     assert (tmp_path / "k" / "cosign.key").is_file() and "pw" not in capsys.readouterr().out
 
 
+def test_cli_keygen_writes_to_the_path_in_atp_signing_key(tmp_path, monkeypatch, capsys, fake):
+    from signing import __main__ as cli
+    monkeypatch.setattr(cli, "make_cosign", lambda: cs.Cosign(binary="cosign", run=fake))
+    monkeypatch.setenv("COSIGN_PASSWORD", "pw")
+    monkeypatch.delenv("ATP_SIGNING_KEY", raising=False)
+    assert cli.main(["keygen"]) == 2                                       # no --dir and no ATP_SIGNING_KEY: a clear error
+    assert "ATP_SIGNING_KEY" in capsys.readouterr().err
+    target = tmp_path / "private" / "atp" / "cosign.key"
+    monkeypatch.setenv("ATP_SIGNING_KEY", str(target))
+    assert cli.main(["keygen"]) == 0
+    assert target.is_file() and target.with_suffix(".pub").is_file()
+    if os.name == "posix":
+        assert (target.stat().st_mode & 0o777) == 0o600 and (target.parent.stat().st_mode & 0o777) == 0o700
+    monkeypatch.setenv("ATP_SIGNING_KEY", str(tmp_path / "odd" / "signing.pem"))
+    assert cli.main(["keygen"]) == 2 and ".key" in capsys.readouterr().err   # the name must end in .key (cosign writes <prefix>.key)
+
+
 def test_keys_and_tools_are_git_ignored():
     ig = (REPO / ".gitignore").read_text(encoding="utf-8")
     assert re.search(r"^keys/", ig, re.M) and re.search(r"^tools/", ig, re.M)
@@ -471,7 +524,20 @@ def test_keys_and_tools_are_git_ignored():
 def test_the_ui_script_forwards_the_signing_settings_by_name_only():
     text = (REPO / "scripts" / "start_ui_full.sh").read_text(encoding="utf-8")
     assert "--setenv=COSIGN_PASSWORD" in text and "--setenv=COSIGN_PASSWORD=" not in text
-    assert "COSIGN_PASSWORD/u" in text and "ATP_COSIGN_KEY" in text
+    assert "COSIGN_PASSWORD/u" in text and "ATP_SIGNING_KEY" in text and "ATP_COSIGN_KEY" not in text
+
+
+def test_the_ui_script_keeps_the_signing_key_in_the_ui_users_private_directory_not_the_repo():
+    text = (REPO / "scripts" / "start_ui_full.sh").read_text(encoding="utf-8")
+    assert 'SIGNING_KEY="${ATP_SIGNING_KEY:-$UI_HOME/signing/cosign.key}"' in text      # default: /var/lib/atp-ui/signing/
+    assert 'install -d -o "$UI_USER" -g "$UI_USER" -m 700 "$(dirname "$SIGNING_KEY")"' in text
+    assert '--setenv=ATP_SIGNING_KEY="$SIGNING_KEY"' in text                           # a path, never the key
+    assert "$REPO/keys" not in text
+
+
+def test_no_signing_key_is_tracked_or_left_in_the_repo_keys_dir_docs_say_where_it_lives():
+    doc = (REPO / "docs" / "attestation.md").read_text(encoding="utf-8")
+    assert "ATP_SIGNING_KEY" in doc and "/signing/cosign.pub" in doc and "fingerprint" in doc.lower()
 
 
 def test_the_docs_tell_a_buyer_how_to_verify():

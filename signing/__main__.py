@@ -4,8 +4,10 @@
       Check downloaded files against the marketplace's attestation. Needs the `cosign` binary
       (python -m signing install-cosign, or your own). Exit 0 = signature valid for exactly these files and the final
       gate is Passed; 1 = not verified; 3 = signature valid but the final gate is not Passed.
-  keygen [--dir keys]
-      Create the marketplace's local signing key pair (COSIGN_PASSWORD must be set in the environment).
+  keygen [--dir DIR]
+      Create the marketplace's local signing key pair (COSIGN_PASSWORD must be set in the environment). Without --dir
+      it writes to the path in ATP_SIGNING_KEY (a .key file outside the repository; the directory is made mode 700,
+      the key mode 600) and the public key beside it as <name>.pub.
   install-cosign [--dest tools/bin]
       Download the pinned cosign release and check its SHA-256.
 """
@@ -33,7 +35,7 @@ def main(argv=None) -> int:
     v.add_argument("--pubkey", required=True)
     v.add_argument("--manifest", default=None)
     k = sub.add_parser("keygen", help="create the signing key pair")
-    k.add_argument("--dir", default=str(REPO / "keys"))
+    k.add_argument("--dir", default=None, help="directory for cosign.key / cosign.pub (default: from ATP_SIGNING_KEY)")
     i = sub.add_parser("install-cosign", help="download the pinned cosign release")
     i.add_argument("--dest", default=str(REPO / "tools" / "bin"))
     a = ap.parse_args(argv)
@@ -46,7 +48,26 @@ def main(argv=None) -> int:
                 print("error: set COSIGN_PASSWORD in the environment first (an empty value is allowed but not recommended)",
                       file=sys.stderr)
                 return 2
-            key, pub = make_cosign().generate_key(a.dir, password=os.environ["COSIGN_PASSWORD"])
+            if a.dir:
+                directory, prefix = a.dir, "cosign"
+            else:
+                raw = os.environ.get(attest.KEY_ENV)
+                if not raw:
+                    print(f"error: {attest.KEY_ENV} is not set. Set it to the path of the key to create (outside the "
+                          "repository, ending in .key), or pass --dir", file=sys.stderr)
+                    return 2
+                target = Path(raw)
+                if target.suffix != ".key":
+                    print(f"error: {attest.KEY_ENV} must end in .key (cosign writes <name>.key and <name>.pub), got {raw}",
+                          file=sys.stderr)
+                    return 2
+                directory, prefix = target.parent, target.stem
+            key, pub = make_cosign().generate_key(directory, password=os.environ["COSIGN_PASSWORD"], prefix=prefix)
+            if not a.dir:
+                try:
+                    Path(directory).chmod(0o700)
+                except OSError:
+                    pass
             print(f"wrote {key} (keep it private) and {pub} (publish it for buyers)")
             return 0
         if not Path(a.directory).is_dir():

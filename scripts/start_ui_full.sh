@@ -39,7 +39,7 @@ if ! in_wsl; then
   # Git Bash path /c/Users/... -> WSL path /mnt/c/Users/...
   WREPO="$(printf '%s' "$REPO" | sed -E 's#^/([a-zA-Z])/#/mnt/\L\1/#')"
   export PORT
-  export WSLENV="NVIDIA_API_KEY/u:COSIGN_PASSWORD/u:ATP_COSIGN_KEY/u:PORT/u:ATP_UI_VENV/u:ATP_UI_USER/u:ATP_OUT/u${WSLENV:+:$WSLENV}"
+  export WSLENV="NVIDIA_API_KEY/u:COSIGN_PASSWORD/u:ATP_SIGNING_KEY/u:PORT/u:ATP_UI_VENV/u:ATP_UI_USER/u:ATP_OUT/u${WSLENV:+:$WSLENV}"
   export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
   exec wsl.exe -d "$DISTRO" -u root -- bash "$WREPO/scripts/start_ui_full.sh"
 fi
@@ -62,6 +62,17 @@ if ! id "$UI_USER" >/dev/null 2>&1; then
 fi
 usermod -aG docker "$UI_USER"
 install -d -o "$UI_USER" -g "$UI_USER" -m 700 "$UI_HOME"
+
+# The signing key lives in the UI user's private directory inside the distro, never in the repository (docs/attestation.md).
+# ATP_SIGNING_KEY overrides the path (a path inside the distro). Only the path is passed to the unit, never the key.
+SIGNING_KEY="${ATP_SIGNING_KEY:-$UI_HOME/signing/cosign.key}"
+install -d -o "$UI_USER" -g "$UI_USER" -m 700 "$(dirname "$SIGNING_KEY")"
+if [ -f "$SIGNING_KEY" ]; then
+  chown "$UI_USER:$UI_USER" "$SIGNING_KEY" "${SIGNING_KEY%.key}.pub" 2>/dev/null || true
+  chmod 600 "$SIGNING_KEY"
+else
+  echo "NOTE: no signing key at $SIGNING_KEY; results will be recorded as not signed (see docs/attestation.md to create one)." >&2
+fi
 
 # Run a command as the UI user with only the docker group, no new privileges and no capabilities.
 as_ui() {
@@ -134,7 +145,7 @@ RUN=(systemd-run --quiet --collect --wait --pipe --unit="$UNIT" --uid="$UI_USER"
   --setenv=GIT_AUTHOR_NAME=atp --setenv=GIT_AUTHOR_EMAIL=atp@example.invalid
   --setenv=GIT_COMMITTER_NAME=atp --setenv=GIT_COMMITTER_EMAIL=atp@example.invalid
   --setenv=GIT_CONFIG_NOSYSTEM=1 --setenv=GIT_CONFIG_GLOBAL=/dev/null
-  --setenv=NVIDIA_API_KEY --setenv=COSIGN_PASSWORD --setenv=ATP_COSIGN_KEY)
+  --setenv=NVIDIA_API_KEY --setenv=COSIGN_PASSWORD --setenv=ATP_SIGNING_KEY="$SIGNING_KEY")
 
 echo "Agent Trust Pipeline UI (full flow, as $UI_USER) -> http://127.0.0.1:${PORT}/   (Ctrl+C to stop)"
 "${RUN[@]}" "$VENV/bin/python" -m web --host 127.0.0.1 --port "$PORT" --out "$OUT"

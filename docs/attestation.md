@@ -27,12 +27,21 @@ files can never be replaced: `listing/` has no update path).
 ```sh
 python -m signing install-cosign                     # pinned release, SHA-256 checked (tools/bin, git-ignored)
 export COSIGN_PASSWORD='choose-a-password'            # an empty value is allowed but not recommended
-python -m signing keygen                              # keys/cosign.key (private, git-ignored) and keys/cosign.pub
+export ATP_SIGNING_KEY=/var/lib/atp-ui/signing/cosign.key   # a path inside the Ubuntu distro, outside the repository
+python -m signing keygen                              # writes that key (mode 600, directory 700) and cosign.pub beside it
 ```
 
-Publish `keys/cosign.pub` where buyers can get it. With `keys/cosign.key` and `COSIGN_PASSWORD` set (the UI script
-forwards `COSIGN_PASSWORD` and `ATP_COSIGN_KEY` by name), `python -m listing scan` and the web UI sign each final
-result. The key is readable by the UI process: a separate signing service would be stronger.
+The private key never lives in the repository (`keys/` stays git-ignored only as a safety net, and nothing reads it).
+`ATP_SIGNING_KEY` is required: without it, or if it points to a missing file, signing fails with an error that says so,
+and the result is recorded as "not signed" (a signing problem never changes a gate). `scripts/start_ui_full.sh` uses
+`/var/lib/atp-ui/signing/cosign.key` by default, makes it owned by the UI user, and passes the path (never the key) to the
+UI. `COSIGN_PASSWORD` is passed by name only. The key is readable by the UI process: a separate signing service would
+be stronger.
+
+Buyers get the public key from the UI at `/signing/cosign.pub` (served from the `.pub` beside the private key; never
+committed, and a file that is not a public key is never served). Each listing page shows the key's SHA-256 fingerprint
+(the same value `sha256sum cosign.pub` prints) next to the attestation, and says so if the attestation was made with a
+different key than the current one.
 
 ## Verify downloaded files (a buyer)
 

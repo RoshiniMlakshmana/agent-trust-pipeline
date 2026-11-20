@@ -70,7 +70,8 @@ def _same_origin(request: Request) -> bool:
 
 
 def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
-               manifests_root=None, allowed_hosts=LOCAL_HOSTS, listings_root=None, extra_roots=None) -> FastAPI:
+               manifests_root=None, allowed_hosts=LOCAL_HOSTS, listings_root=None, extra_roots=None,
+               signing_key=None) -> FastAPI:
     repo_root = Path(repo_root).resolve()
     targets_root = Path(targets_root) if targets_root else repo_root / "targets"
     manifests_root = Path(manifests_root) if manifests_root else repo_root / "manifests"
@@ -155,6 +156,33 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
             return html(render.message("Not found", "No finished scan with that hash."), 404)
         return html(render.result(scan, rubric()))
 
+    def public_key():
+        """(bytes, sha256 hex) of this deployment's PUBLIC signing key, or (None, None). The path is the private key's
+        (signing_key, else ATP_SIGNING_KEY) with the .pub suffix; the client chooses nothing. Anything that is not a
+        public key is never returned."""
+        import os
+        from signing.attest import KEY_ENV, public_key_path
+        raw = signing_key if signing_key else os.environ.get(KEY_ENV)
+        if not raw:
+            return None, None
+        try:
+            data = public_key_path(raw).read_bytes()
+        except OSError:
+            return None, None
+        if b"PRIVATE" in data or not data.lstrip().startswith(b"-----BEGIN PUBLIC KEY-----") or len(data) > 4096:
+            return None, None
+        import hashlib
+        return data, hashlib.sha256(data).hexdigest()
+
+    @app.get("/signing/cosign.pub")
+    def signing_public_key():
+        data, _ = public_key()
+        if data is None:
+            return html(render.message("No public key", "No public signing key is configured on this deployment "
+                                       "(the operator must set ATP_SIGNING_KEY and run python -m signing keygen)."), 404)
+        return Response(data, media_type="text/plain; charset=utf-8",
+                        headers={"Content-Disposition": 'inline; filename="cosign.pub"'})
+
     @app.get("/listings", response_class=HTMLResponse)
     def listings_page():
         return html(render.listings(listings_view.list()))
@@ -165,7 +193,8 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
         if rec is None:
             return html(render.message("Not found", "No such listing."), 404)
         return html(render.listing(rec, listings_view.log(lid), listings_view.log_ok(lid),
-                                   tools=listings_view.tools(lid), change=listings_view.tool_change(lid)))
+                                   tools=listings_view.tools(lid), change=listings_view.tool_change(lid),
+                                   key_fingerprint=public_key()[1]))
 
     @app.get("/history", response_class=HTMLResponse)
     def history():

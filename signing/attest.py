@@ -82,28 +82,74 @@ class Signer:
                                type_uri=PREDICATE_TYPE, password=self.password, work=tmp)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-        pub = self.key.with_suffix(".pub")
-        fp = hashlib.sha256(pub.read_bytes()).hexdigest() if pub.is_file() else None
+        fp = public_key_fingerprint(public_key_path(self.key))
         return {"signed": True, "file": BUNDLE_NAME, "key_sha256": fp, "predicate_type": PREDICATE_TYPE}
 
 
-def default_signer(*, repo=REPO, cosign=None, which=shutil.which, environ=None):
-    """A Signer if everything is configured, else None: a key (ATP_COSIGN_KEY or keys/cosign.key), COSIGN_PASSWORD in the
-    environment (empty is allowed) and a cosign binary. Never raises."""
+KEY_ENV = "ATP_SIGNING_KEY"
+
+
+def signing_key_path(environ=None) -> Path:
+    """The private key named by ATP_SIGNING_KEY. The key lives outside the repository; there is no fallback location.
+    Raises SigningError, saying what to do, if the variable is unset or does not point to a file."""
     env = os.environ if environ is None else environ
-    key = Path(env.get("ATP_COSIGN_KEY") or Path(repo) / "keys" / "cosign.key")
-    if not key.is_file() or "COSIGN_PASSWORD" not in env:
-        return None
+    raw = env.get(KEY_ENV)
+    if not raw:
+        raise SigningError(f"{KEY_ENV} is not set. Set it to the path of the private signing key, kept outside the "
+                           "repository (for example /var/lib/atp-ui/signing/cosign.key, mode 600). Create one with: "
+                           f"{KEY_ENV}=<path> COSIGN_PASSWORD=<password> python -m signing keygen")
+    key = Path(raw)
+    if not key.is_file():
+        raise SigningError(f"{KEY_ENV} points to {key}, which is not a file; run python -m signing keygen "
+                           f"with {KEY_ENV} set, or fix the path")
+    return key
+
+
+def public_key_path(key) -> Path:
+    """The public key that cosign writes beside the private one (<prefix>.pub)."""
+    return Path(key).with_suffix(".pub")
+
+
+def public_key_fingerprint(pub) -> str | None:
+    """SHA-256 of the public key file's bytes (what `sha256sum cosign.pub` prints), or None if it cannot be read."""
     try:
-        c = cosign
-        if c is None:
-            binary = find_cosign(repo=repo, which=which)
-            if not binary:
-                return None
-            c = Cosign(binary=binary)
-        return Signer(key=key, password=env["COSIGN_PASSWORD"], cosign=c)
-    except SigningError:
+        return hashlib.sha256(Path(pub).read_bytes()).hexdigest()
+    except OSError:
         return None
+
+
+def default_signer(*, repo=REPO, cosign=None, which=shutil.which, environ=None):
+    """A Signer for the key in ATP_SIGNING_KEY, COSIGN_PASSWORD (empty is allowed) and a cosign binary.
+    Raises SigningError with a clear message for whichever of the three is missing."""
+    env = os.environ if environ is None else environ
+    key = signing_key_path(env)
+    if "COSIGN_PASSWORD" not in env:
+        raise SigningError("COSIGN_PASSWORD is not set; it is the password of the signing key (an empty value is allowed)")
+    c = cosign
+    if c is None:
+        binary = find_cosign(repo=repo, which=which)
+        if not binary:
+            raise SigningError("the cosign binary was not found; run python -m signing install-cosign")
+        c = Cosign(binary=binary)
+    return Signer(key=key, password=env["COSIGN_PASSWORD"], cosign=c)
+
+
+class UnavailableSigner:
+    """Stands in when signing is not configured, so a scan still finishes: calling it raises the clear error, which the
+    flow records as an unsigned attestation. A signing problem never changes a gate."""
+    def __init__(self, reason):
+        self.reason = reason
+
+    def __call__(self, out_dir, info):
+        raise SigningError(self.reason)
+
+
+def signer_for_scans(**kw):
+    """default_signer(), or an UnavailableSigner carrying the reason. Never raises."""
+    try:
+        return default_signer(**kw)
+    except SigningError as exc:
+        return UnavailableSigner(str(exc))
 
 
 @dataclass

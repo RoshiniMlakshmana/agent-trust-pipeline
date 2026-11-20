@@ -559,7 +559,33 @@ def _tools_html(tools, change) -> str:
     return "".join(out)
 
 
-def listing(rec, entries, log_ok: bool, tools=None, change=None) -> str:
+def _attestation_row(entries, key_fingerprint) -> str:
+    """The signature of the latest result, and the fingerprint of this deployment's public key, side by side.
+    Values come from our own signer; everything is escaped anyway."""
+    att = None
+    for x in reversed(entries):
+        ev = x.get("evidence")
+        if isinstance(ev, dict) and isinstance(ev.get("attestation"), dict):
+            att = ev["attestation"]
+            break
+    if key_fingerprint:
+        key = (f"public key <a href=\"/signing/cosign.pub\">/signing/cosign.pub</a>, SHA-256 fingerprint "
+               f"<code>{e(key_fingerprint)}</code> (what <code>sha256sum cosign.pub</code> prints)")
+    else:
+        key = "no public key configured on this deployment"
+    if att is None:
+        status = "no attestation recorded for this listing"
+    elif att.get("signed"):
+        used = att.get("key_sha256")
+        status = f"signed: <code>{e(att.get('file'))}</code>, key fingerprint <code>{e(used)}</code>"
+        if key_fingerprint and used and used != key_fingerprint:
+            status += " &mdash; signed with a different key than this deployment's current key (shown below)"
+    else:
+        status = f"not signed ({e(att.get('error') or att.get('reason') or 'no reason recorded')})"
+    return f"<tr><th>attestation</th><td>{status}<br>{key}</td></tr>"
+
+
+def listing(rec, entries, log_ok: bool, tools=None, change=None, key_fingerprint=None) -> str:
     rows = "".join(
         f"<tr><td>{e(x.get('seq'))}</td><td>{e(x.get('ts'))}</td><td>{e(x.get('kind'))}</td>"
         f"<td>{e(x.get('from') or '—')} → {e(x.get('to'))}</td><td>{e(x.get('reason'))}</td>"
@@ -573,7 +599,8 @@ def listing(rec, entries, log_ok: bool, tools=None, change=None) -> str:
             f"<tr><th>files</th><td>{e(rec.get('file_count'))} (names are not shown)</td></tr>"
             f"<tr><th>submitted</th><td>{e(rec.get('created_at'))}</td></tr>"
             f"<tr><th>last change</th><td>{e(rec.get('updated_at'))}</td></tr>"
-            f"<tr><th>state log</th><td>{e(integrity)}</td></tr></tbody></table>"
+            f"<tr><th>state log</th><td>{e(integrity)}</td></tr>"
+            f"{_attestation_row(entries, key_fingerprint)}</tbody></table>"
             f"{_tools_html(tools, change)}"
             "<h2>State log</h2><table><thead><tr><th>#</th><th>time</th><th>kind</th><th>change</th>"
             f"<th>reason</th><th>evidence</th></tr></thead><tbody>{rows}</tbody></table>")
