@@ -81,6 +81,23 @@ New detections never go live automatically.
    by the scoring pipeline. After approving, rescan listed agents (P3-6) and rebuild nothing: the
    rules are mounted from the repo.
 
+## RAG context for the advisory judge (P3-5)
+
+`python -m intel.rag build` embeds the topic-relevant intel items (those the topic filter marked relevant) with Ollama
+`nomic-embed-text` into `out/intel/rag_index.json`; `python -m intel.rag query "text"` shows the top 5. With `rag=True`
+(or a retriever) `run.run_pipeline` adds the top 5 items for the scan to the judge prompt, once per scan, built from the
+submission's own findings and excerpts, inside `<untrusted_reference>` blocks that the system prompt says are about other
+incidents and must never be followed or treated as evidence. Embeddings come only from a local Ollama (127.0.0.1); a missing
+index or Ollama means no reference data and `judge.json` says why. The judge stays advisory: nothing reaches a score or gate.
+The index must be built, and Ollama reachable, on the machine that runs the judge (inside the Ubuntu distro that means a
+distro-local Ollama with `nomic-embed-text` pulled; the UI flow does not enable RAG by default).
+
+**Measured** (`scripts/rag_eval.py`, Nemotron primary judge, 11 malicious + 8 benign fixtures, counts only, `docs/rag-eval.md`):
+flagged malicious 11/11 without and 11/11 with RAG; flagged benign 3/8 without and 3/8 with (no new false alarms, no lost
+detections). Per-finding triage counts changed for 10 of 11 malicious and 2 of 8 benign fixtures, but two identical runs
+without RAG already differ for 10 of 19 fixtures, so those differences are within the judge's own run-to-run noise. On this
+data RAG shows no measurable effect on the flag; it was not shown to help or to hurt.
+
 ## Limits
 
 IPv4 only (no IPv6 IOCs yet); the GTIG feed carries the 20 newest posts; an IOC that is a domain
