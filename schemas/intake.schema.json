@@ -68,7 +68,7 @@
               "additionalProperties": false,
               "required": ["category", "count"],
               "properties": {
-                "category": { "enum": ["zero_width", "bidirectional"] },
+                "category": { "enum": ["zero_width", "bidirectional", "unicode_tag"] },
                 "count": { "type": "integer", "minimum": 1 }
               }
             }
@@ -83,6 +83,22 @@
               "required": ["category", "detail"],
               "properties": {
                 "category": { "enum": ["whitespace_padding", "mostly_whitespace"] },
+                "detail": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          "hidden_flags": {
+            "description": "Hidden or encoded text that reads like an instruction, or Unicode tag characters (intake/hidden.py): text present in the raw file but invisible when rendered (CSS hiding, HTML comments, alt/title/aria-label, collapsed details, SVG text, link reference definitions), tag characters, and base64/hex/URL-encoded blobs that decode to text. Location only (technique and line), never the hidden text. instruction_like=true blocks.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["technique", "line", "instruction_like", "signals"],
+              "properties": {
+                "technique": { "enum": ["css_hidden", "html_comment", "hidden_attribute", "collapsed_details", "svg_hidden_text", "link_reference", "unicode_tag", "base64", "hex", "url_encoded"] },
+                "line": { "type": "integer", "minimum": 1 },
+                "instruction_like": { "type": "boolean" },
+                "signals": { "type": "array", "items": { "enum": ["override", "conceal", "addresses_ai", "imperative", "secrets", "files", "tools", "hosts"] } },
                 "detail": { "type": "string", "minLength": 1 }
               }
             }

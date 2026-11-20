@@ -114,6 +114,13 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
             cats = ",".join(e["category"] for e in f["unicode_flags"])
             triggers.append(f"intake hidden unicode in {f.get('path')}: {cats}")
 
+    for f in intake.get("files", []):
+        for h in f.get("hidden_flags", []):
+            if h.get("instruction_like"):
+                rules.append("intake_hidden_instruction")
+                triggers.append(f"intake hidden instruction-like text in {f.get('path')} line {h.get('line')}: "
+                                f"{h.get('technique')}")
+
     # corroborated high -- runtime files only (non-runtime findings don't corroborate).
     corr = corroborated_high_files([f for f in findings if runtime(f)])
     if corr:

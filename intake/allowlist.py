@@ -8,7 +8,7 @@ from __future__ import annotations
 
 # Extensions we accept as scannable text (from CLAUDE.md).
 ALLOWED_EXTENSIONS = frozenset(
-    {".md", ".py", ".js", ".ts", ".json", ".yaml", ".yml", ".toml", ".txt", ".sh"}
+    {".md", ".py", ".js", ".ts", ".json", ".yaml", ".yml", ".toml", ".txt", ".sh", ".html", ".htm", ".svg"}
 )
 
 # Archives: recorded, never unpacked.

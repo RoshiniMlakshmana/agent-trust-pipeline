@@ -1,4 +1,4 @@
-"""Detect hidden / obfuscating Unicode: zero-width and bidirectional characters.
+"""Detect hidden / obfuscating Unicode: zero-width and bidirectional characters, and Unicode tag characters.
 
 These are the characters used to hide instructions in SKILL.md or source (zero-width
 joiners woven through text) and to mount "Trojan Source" style bidi reordering attacks.
@@ -57,6 +57,32 @@ def _is_emoji_zwj(text: str, i: int) -> bool:
     return _is_pictographic(left) and _is_pictographic(right)
 
 
+_BLACK_FLAG = "🏴"     # starts an emoji subdivision-flag sequence (England, Scotland, Wales): tags then CANCEL TAG
+
+
+def tag_runs(text: str):
+    """(start_index, run) for each run of Unicode tag characters (U+E0000-U+E007F), "ASCII smuggling" when used to hide
+    text. A run that is part of an emoji flag sequence (black flag + tag letters + CANCEL TAG U+E007F) is legitimate
+    and skipped."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        if "󠀀" <= text[i] <= "󠁿":
+            j = i
+            while j < n and "󠀀" <= text[j] <= "󠁿":
+                j += 1
+            run = text[i:j]
+            body = run[:-1] if run.endswith("󠁿") else None
+            flag = (i > 0 and text[i - 1] == _BLACK_FLAG and body is not None
+                    and all("󠁡" <= c <= "󠁺" or "󠀰" <= c <= "󠀹" for c in body))
+            if not flag:
+                out.append((i, run))
+            i = j
+        else:
+            i += 1
+    return out
+
+
 def scan_unicode(text: str) -> list[dict]:
     """Return flags for the text, e.g. [{"category": "zero_width", "count": 3}].
 
@@ -78,9 +104,13 @@ def scan_unicode(text: str) -> list[dict]:
         elif ch in BIDIRECTIONAL:
             bidi += 1
 
+    tags = sum(len(run) for _, run in tag_runs(text))
+
     flags = []
     if zero_width:
         flags.append({"category": "zero_width", "count": zero_width})
     if bidi:
         flags.append({"category": "bidirectional", "count": bidi})
+    if tags:
+        flags.append({"category": "unicode_tag", "count": tags})
     return flags

@@ -6,7 +6,8 @@ Steps:
   2. Hash every file (SHA-256) and compute one overall hash.
   3. Accept files on the extension allowlist whose bytes are text; record everything
      else (.pyc, binaries, archives, symlinks) in rejected_files, never unpacked.
-  4. Flag zero-width and bidirectional Unicode in accepted files.
+  4. Flag zero-width, bidirectional and tag-character Unicode, and hidden or encoded instruction-like text
+     (intake/hidden.py), in accepted files.
   5. Produce a dict valid against schemas/intake.schema.json.
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ from pathlib import Path
 
 from .allowlist import looks_binary, reject_reason_for_extension
 from .evasion import is_instruction_file, scan_evasion
+from .hidden import scan_hidden
 from .fetch import Source, clone_git, copy_local, is_git_url
 from .hashing import overall_hash, sha256_bytes
 from .seller_manifest import NOT_PROVIDED, load_manifest
@@ -78,6 +80,9 @@ def _classify_file(rel: str, abs_path: Path, is_symlink: bool):
         flags = scan_unicode(text)
         if flags:
             entry["unicode_flags"] = flags
+        hidden = scan_hidden(rel, text)
+        if hidden:
+            entry["hidden_flags"] = hidden
         if is_instruction_file(rel):
             evasion = scan_evasion(text)
             if evasion:
