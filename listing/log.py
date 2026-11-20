@@ -11,7 +11,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-KINDS = ("state_change", "recheck", "changed_after_listing")
+KINDS = ("state_change", "recheck", "changed_after_listing", "detection_update")
 MAX_REASON = 500
 MAX_EVIDENCE = 8000
 GENESIS = "0" * 64

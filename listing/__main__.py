@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from . import flow, lifecycle, states
+from .detection import current_versions
 from .store import ListingStore
 
 
@@ -30,8 +31,17 @@ def main(argv=None) -> int:
     sc.add_argument("--no-judge", action="store_true")
     sc.add_argument("--sandbox-image", default=None, help="dependency image for a Python MCP server (e.g. atp-sandbox-mcp-time:latest)")
     sc.add_argument("--expect", choices=states.ALL, help="exit 1 unless the listing ends in this state")
+    ra = sub.add_parser("recheck-all", help="re-check every listed agent whose detection versions changed")
+    ra.add_argument("--out", default="out")
+    ra.add_argument("--store", default=None)
+    ra.add_argument("--judge", action="store_true", help="also run the advisory AI judge")
+    ra.add_argument("--sandbox-image", default=None)
+    ra.add_argument("--force", action="store_true", help="re-check all, even if nothing changed")
+    ra.add_argument("--dry-run", action="store_true", help="only show what would be re-checked")
     a = ap.parse_args(argv)
     out = Path(a.out)
+    if a.cmd == "recheck-all":
+        return _recheck_all(a, out)
     store = ListingStore(Path(a.store) if a.store else out / "listings")
     try:
         lid = lifecycle.submit(store, a.directory, name=a.name)
@@ -44,6 +54,21 @@ def main(argv=None) -> int:
         print(f"  {e['seq']} {e.get('from') or '-'} -> {e['to']}: {e['reason'][:200]}")
     print("files: " + ("listed" if rec["state"] == states.PASSED else "quarantined (isolated, not downloadable)"))
     return 0 if a.expect in (None, rec["state"]) else 1
+
+
+def _recheck_all(a, out: Path) -> int:
+    store = ListingStore(Path(a.store) if a.store else out / "listings")
+    versions = current_versions()
+    print("detection versions: " + ", ".join(f"{k}={v}" for k, v in sorted(versions.items())))
+    rows = lifecycle.recheck_all(store, make_runner(out, a.judge, a.sandbox_image), versions, force=a.force,
+                                 dry_run=a.dry_run, work_root=out / ".work")
+    for r in rows:
+        print(f"  {r['id']} | {r['name']} | {r['action']}" + (f" | changed: {', '.join(r['changed'])}" if r["changed"] else ""))
+    count = lambda what: sum(1 for r in rows if r["action"] == what)             # noqa: E731
+    print(f"{len(rows)} listed: {count('re-checked, still listed')} re-checked, {count('delisted')} delisted, "
+          f"{count('re-check not completed')} not completed, {count('up to date')} up to date"
+          + (f", {count('would re-check')} would be re-checked" if a.dry_run else ""))
+    return 0
 
 
 if __name__ == "__main__":

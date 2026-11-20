@@ -101,6 +101,13 @@ class ListingStore(ListingView):
                 self._write_json(lid, "tools.json", {**ch["after"], "saved_at": _now()})
                 self._write_json(lid, "tool_change.json", {**ch, "accepted_by": str(reviewer)[:80], "accepted_at": _now()})
 
+    def set_checked_with(self, lid: str, versions: dict) -> None:
+        """The detection versions this listing was last (re-)checked with (listing/detection.py)."""
+        with self._lock:
+            rec = self._need(lid)
+            rec["checked_with"] = {str(k): str(v)[:120] for k, v in (versions or {}).items()}
+            self._write(rec)
+
     def listed_path(self, lid: str) -> Path:
         """Where a PASSED listing's files are. Any other state: the files are quarantined and not available."""
         rec = self.get(lid)

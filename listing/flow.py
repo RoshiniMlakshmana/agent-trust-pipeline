@@ -20,7 +20,7 @@ import functools
 import json
 from pathlib import Path
 
-from . import tooldiff
+from . import detection, tooldiff
 
 
 def _read(path: Path, default=None):
@@ -51,13 +51,15 @@ def default_sandbox(scan_dir, files_sha256, image=None):
 
 
 def _not_rated(sha, key, stages, ev, reason):
+    """NotRated because the flow could not be completed (engine down, crash, wrong files): marked incomplete, so a
+    re-check never treats it as a worse gate."""
     stages.append({"stage": "final", "gate": "NotRated"})
-    return {"gate": "NotRated", "files_sha256": sha, "manifest_key": key, "reason": reason[:300],
+    return {"gate": "NotRated", "files_sha256": sha, "manifest_key": key, "reason": reason[:300], "incomplete": True,
             "evidence": {**ev, "stages": stages}}
 
 
 def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = True, iocs="approved",
-                sandbox_image=None, manifest=None, progress=None, source_name="listing"):
+                sandbox_image=None, manifest=None, progress=None, source_name="listing", versions_fn=None):
     """manifest: path of a validated seller manifest (what the seller declares); progress(event, value): the web
     UI's progress callback; source_name: the label shown on result pages."""
     emit = progress or (lambda *a: None)
@@ -68,6 +70,14 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
         emit(event, value)
 
     def run(scan_dir):
+        res = _run(scan_dir)
+        try:
+            res["versions"] = (versions_fn or detection.current_versions)()     # what this result was produced with
+        except Exception:                                                         # versions are provenance, not a gate
+            res["versions"] = {}
+        return res
+
+    def _run(scan_dir):
         from scoring import phase2
         from sandbox import exercise, ioc
 
@@ -86,7 +96,8 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
                         "reason": f"the seller manifest could not be read ({type(exc).__name__}); not rated",
                         "evidence": {"stages": [{"stage": "phase1", "gate": None, "status": "not run: manifest unreadable"}]}}
         out_dir, score = runp(str(scan_dir), out_root=str(out_root), source_name=source_name, judge=judge,
-                              manifest=manifest, progress=phase1_progress)[:2]
+                              manifest=manifest, progress=phase1_progress,
+                              cache_dir=str(Path(out_root) / ".scan_cache"))[:2]
         out_dir = Path(out_dir)
         sha, key, p1_gate = out_dir.parent.name, out_dir.name, score.get("gate")
         stages = [{"stage": "phase1", "gate": p1_gate}, _judge_stage(out_dir, judge)]
@@ -132,6 +143,7 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
             down = [n for n in behaviour.get("not_evaluated", []) if n.get("item") in ("sandbox", "exerciser")]
             if down:
                 out["reason"] = f"sandbox could not run: {down[0].get('reason', 'not evaluated')}"[:300]
+                out["incomplete"] = True
             else:
                 trig = (final.get("gate_reason") or {}).get("triggers") or []
                 out["reason"] = str(trig[0])[:300] if trig else "final gate NotRated"

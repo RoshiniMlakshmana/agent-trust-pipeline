@@ -16,7 +16,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from . import states, tooldiff
+from . import detection, states, tooldiff
 from .quarantine import QuarantineError, SubmissionError  # noqa: F401  (re-exported)
 from .store import ListingStore, TransitionError  # noqa: F401  (re-exported)
 
@@ -136,17 +136,23 @@ def scan(store: ListingStore, lid: str, runner, *, work_root=None) -> dict:
                                     evidence=_evidence(rec, result, error=str(exc)[:300]))
         if to == states.PASSED and isinstance(result.get("tools"), dict):
             store.save_tools(lid, result["tools"])             # baseline for MCP tool-definition re-checks
+        if to == states.PASSED and isinstance(result.get("versions"), dict):
+            store.set_checked_with(lid, result["versions"])    # the detection versions it passed with
         return done
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def recheck(store: ListingStore, lid: str, runner, *, reason: str, work_root=None) -> dict:
+def recheck(store: ListingStore, lid: str, runner, *, reason: str, work_root=None, detection_update=None) -> dict:
     """Scan a PASSED listing again. Blocked (or files that no longer match their hashes) -> delisted.
     Anything else leaves it listed and is logged as a re-check event."""
     rec = store.get(lid)
     if rec is None or rec["state"] != states.PASSED:
         raise TransitionError("only passed listings can be re-checked")
+    du = detection_update
+    if du:
+        names = ", ".join(du.get("changed") or []) or "forced re-check"
+        reason = f"detection update ({names}): {reason}" if reason else f"detection update ({names})"
     why = " ".join(str(reason or "re-check").split())[:200]
     work = _workdir("atp-listing-recheck-", work_root)
     try:
@@ -157,18 +163,28 @@ def recheck(store: ListingStore, lid: str, runner, *, reason: str, work_root=Non
                                     reason=f"{why}; the listed files no longer match their recorded hashes",
                                     evidence={"files_sha256": rec["files_sha256"], "error": str(exc)[:300]})
         result, error = _run(runner, work / "files")
-        if error is not None or not isinstance(result, dict):
-            return store.record_event(lid, reason=f"{why}; re-check not completed (listing unchanged)",
+        if error is not None or not isinstance(result, dict) or result.get("incomplete"):
+            more = f": {str(result.get('reason'))[:200]}" if isinstance(result, dict) and result.get("reason") else ""
+            return store.record_event(lid, reason=f"{why}; re-check not completed (listing unchanged){more}",
                                       evidence={"files_sha256": rec["files_sha256"], "gate": "not evaluated",
-                                                "error": error or "no usable result"})
+                                                "error": error or (str(result.get("reason"))[:300] if isinstance(result, dict) else "no usable result")})
         if result.get("files_sha256") != rec["files_sha256"]:
             return store.record_event(lid, reason=f"{why}; re-check result is for different files (not used)",
                                       evidence=_evidence(rec, result, result_files_sha256=str(result.get("files_sha256"))[:64]))
-        if result.get("gate") == "Blocked":
+        worse = result.get("gate") == "Blocked" or (du is not None and result.get("gate") == "NotRated")
+        if worse:
+            gate = str(result.get("gate"))
             rules = ", ".join(str(r) for r in ((result.get("evidence") or {}).get("gate_reason") or {}).get("rules", [])[:6])
+            ev = _evidence(rec, result)
+            if du is not None:                                 # a detection update: log it before the state change
+                store.record_event(
+                    lid, kind="detection_update",
+                    reason=f"detection update: {', '.join(du.get('changed') or []) or 'forced re-check'} changed; "
+                           f"final gate Passed -> {gate}" + (f" ({rules})" if rules else ""),
+                    evidence={**ev, "versions_before": _clip(du.get("before") or {}), "versions_after": _clip(du.get("after") or {}),
+                              "changed": list(du.get("changed") or []), "gate_before": "Passed", "gate_after": gate})
             return store.transition(lid, states.DELISTED,
-                                    reason=f"{why}; re-check gate Blocked" + (f": {rules}" if rules else ""),
-                                    evidence=_evidence(rec, result))
+                                    reason=f"{why}; re-check gate {gate}" + (f": {rules}" if rules else ""), evidence=ev)
         base = store.tools(lid)
         if base is not None:                                   # an MCP server: compare its tool definitions
             new = result.get("tools")
@@ -178,8 +194,15 @@ def recheck(store: ListingStore, lid: str, runner, *, reason: str, work_root=Non
                     evidence=_evidence(rec, result, tools_hash_before=str(base.get("tools_hash"))[:64]))
             if tooldiff.changed(base, new):
                 return _tools_changed(store, lid, rec, base, new, result)
-        return store.record_event(lid, reason=f"{why}; re-check gate {str(result.get('gate'))[:20]}",
-                                  evidence=_evidence(rec, result))
+        extra = {}
+        if du is not None:
+            extra = {"versions_before": _clip(du.get("before") or {}), "versions_after": _clip(du.get("after") or {}),
+                     "changed": list(du.get("changed") or [])}
+        done = store.record_event(lid, reason=f"{why}; re-check gate {str(result.get('gate'))[:20]}",
+                                  evidence=_evidence(rec, result, **extra))
+        if du is not None:
+            store.set_checked_with(lid, du.get("after") or {})
+        return done
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -200,6 +223,38 @@ def _tools_changed(store, lid, rec, base, new, result) -> dict:
         lid, states.NEEDS_REVIEW,
         reason="tool definitions changed after listing without a new submission; files quarantined until reviewed",
         evidence=_evidence(rec, result, tools_hash_before=before, tools_hash_after=after, summary=diff["summary"]))
+
+
+def recheck_all(store: ListingStore, runner, versions: dict, *, force: bool = False, dry_run: bool = False,
+                work_root=None) -> list:
+    """Re-check every PASSED listing whose recorded detection versions differ from `versions` (or all, with force).
+    A worse final gate delists it with a "detection update" event and evidence; a re-check that could not be
+    completed leaves it listed and is retried next time. -> one row per passed listing."""
+    rows = []
+    for rec in sorted((r for r in store.list() if r.get("state") == states.PASSED), key=lambda r: r.get("created_at", "")):
+        lid = rec["id"]
+        diff = detection.changed(rec.get("checked_with"), versions)
+        row = {"id": lid, "name": rec.get("name"), "changed": diff}
+        if not force and not diff:
+            rows.append({**row, "action": "up to date", "state": rec["state"]})
+            continue
+        if dry_run:
+            rows.append({**row, "action": "would re-check", "state": rec["state"]})
+            continue
+        try:
+            done = recheck(store, lid, runner, reason="", work_root=work_root,
+                           detection_update={"before": rec.get("checked_with"), "after": versions, "changed": diff})
+        except TransitionError:
+            continue
+        last = store.log(lid)[-1]
+        if done["state"] == states.DELISTED:
+            action = "delisted"
+        elif "re-check not completed" in last.get("reason", ""):
+            action = "re-check not completed"
+        else:
+            action = "re-checked, still listed"
+        rows.append({**row, "action": action, "state": done["state"]})
+    return rows
 
 
 def review(store: ListingStore, lid: str, *, decision: str, reviewer: str, reason: str) -> dict:
