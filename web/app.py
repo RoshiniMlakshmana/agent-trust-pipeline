@@ -44,7 +44,7 @@ _SECURITY_HEADERS = {
                                 "base-uri 'none'"),
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "same-origin",
     "Cache-Control": "no-store",
 }
 
@@ -58,12 +58,21 @@ def default_runner(source, commit, out_root, progress, source_name, manifest=Non
 
 
 def _same_origin(request: Request) -> bool:
-    """True if the POST comes from this UI (Origin, else Referer, must be a local host).
-    Browsers always send Origin on a cross-site form POST, so a missing Origin AND
-    Referer means a non-browser client on this machine."""
+    """True if the POST comes from this UI. Checks, in order:
+      1. Sec-Fetch-Site (set by the browser, not by a page): cross-site and same-site are refused.
+      2. Origin, else Referer, must be http on a local host (127.0.0.1 or localhost, any port).
+         "Origin: null" (sandboxed iframes, data: pages, and Chrome on a no-referrer page) is accepted only when
+         the browser also says Sec-Fetch-Site: same-origin.
+    A missing Origin AND Referer means a non-browser client on this machine (browsers always send Origin
+    on a cross-site form POST)."""
+    fetch_site = request.headers.get("sec-fetch-site")
+    if fetch_site in ("cross-site", "same-site"):
+        return False
     for header in ("origin", "referer"):
         value = request.headers.get(header)
         if value:
+            if value.strip().lower() == "null":
+                return fetch_site == "same-origin"
             parts = urlsplit(value)
             return parts.scheme == "http" and parts.hostname in LOCAL_HOSTS
     return True

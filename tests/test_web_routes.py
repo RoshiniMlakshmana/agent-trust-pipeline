@@ -491,3 +491,48 @@ def test_result_page_without_judge_says_not_run(env):
     t = _client(env)[0].get(f"/result/{_key(out_dir)}").text
     assert f"<h2>{JUDGE_LABEL}</h2>" in t
     assert "not run" in t.split(JUDGE_LABEL, 1)[1][:400]
+
+
+# --- Origin check: same-machine browsers must work, other sites must not --------------------------------------
+
+def test_same_machine_origins_accepted(env):
+    for origin in ("http://127.0.0.1:8000", "http://localhost:8000"):
+        c, app = _client(env)
+        r = _post_scan(c, {"kind": "folder", "folder": "demo/greeter"}, origin=origin)
+        assert r.status_code != 403, origin
+
+
+def test_pages_say_which_origin_they_are_so_chrome_sends_it(env):
+    """Referrer-Policy no-referrer makes Chrome send 'Origin: null' on a same-origin form POST, which the
+    check must (and does) refuse. same-origin keeps the real Origin for our own forms and sends nothing elsewhere."""
+    c, _ = _client(env)
+    assert c.get("/").headers["referrer-policy"] == "same-origin"
+
+
+def test_null_origin_refused_unless_browser_says_same_origin(env):
+    c, app = _client(env)
+    # a sandboxed iframe or data: page on another site also sends Origin: null; Sec-Fetch-Site says cross-site
+    for site in ("cross-site", "same-site", "none", None):
+        headers = {"Origin": "null"}
+        if site:
+            headers["Sec-Fetch-Site"] = site
+        r = c.post("/scan", data={"kind": "folder", "folder": "demo/greeter"}, headers=headers, follow_redirects=False)
+        assert r.status_code == 403, site
+    assert app.state.jobs.all() == []
+    r = c.post("/scan", data={"kind": "folder", "folder": "demo/greeter"},
+               headers={"Origin": "null", "Sec-Fetch-Site": "same-origin"}, follow_redirects=False)
+    assert r.status_code != 403
+
+
+def test_cross_site_fetch_metadata_refused_even_with_a_local_looking_origin(env):
+    c, app = _client(env)
+    r = c.post("/scan", data={"kind": "folder", "folder": "demo/greeter"},
+               headers={"Origin": "http://127.0.0.1:8000", "Sec-Fetch-Site": "cross-site"}, follow_redirects=False)
+    assert r.status_code == 403
+    assert app.state.jobs.all() == []
+
+
+def test_lookalike_hosts_refused(env):
+    c, _ = _client(env)
+    for origin in ("http://127.0.0.1.evil.example", "http://localhost.evil.example:8000", "https://127.0.0.1:8000"):
+        assert _post_scan(c, {"kind": "folder", "folder": "demo/greeter"}, origin=origin).status_code == 403, origin
