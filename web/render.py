@@ -68,9 +68,13 @@ def home(folders, *, manifests=(), error: str | None = None, values: dict | None
     folder_checked = " checked" if v.get("kind") == "folder" else ""
     body = f"""
 <h1>Scan a submission</h1>
-<p class="muted">The pipeline reads the files only — it never runs, imports or installs
-them. Scanners run offline in a locked-down container; results are tied to the SHA-256
-of the exact files scanned.</p>
+<p class="muted">A scan has three stages. <strong>1. Static scanners</strong> read the files only
+(they never run, import or install them), offline, in locked-down containers.
+<strong>2. Behaviour check:</strong> the agent is then run inside an isolated gVisor sandbox with no
+direct internet access; only planted fake secrets are present, and all of its network traffic goes through
+a logging, default-deny proxy and is recorded. <strong>3. AI judge:</strong> advisory only. It can add
+findings but never lowers a severity, removes a finding or clears a gate. Results are tied to the
+SHA-256 of the exact files scanned.</p>
 {err}
 <form method="post" action="/scan" class="card">
   <fieldset>

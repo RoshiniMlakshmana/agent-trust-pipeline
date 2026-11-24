@@ -536,3 +536,15 @@ def test_lookalike_hosts_refused(env):
     c, _ = _client(env)
     for origin in ("http://127.0.0.1.evil.example", "http://localhost.evil.example:8000", "https://127.0.0.1:8000"):
         assert _post_scan(c, {"kind": "folder", "folder": "demo/greeter"}, origin=origin).status_code == 403, origin
+
+
+def test_scan_page_intro_describes_the_full_flow(env):
+    import re
+    c, _ = _client(env)
+    text = re.sub(r"<[^>]+>", " ", c.get("/").text)
+    text = " ".join(text.split()).lower()
+    for phrase in ("static scanners", "gvisor sandbox", "no direct internet", "fake secrets",
+                   "logging, default-deny proxy", "advisory only", "never lowers a severity"):
+        assert phrase in text, phrase
+    for banned in ("safe", "secure", "approved"):
+        assert not re.search(rf"\b{banned}\b", text), banned
