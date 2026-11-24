@@ -123,3 +123,12 @@ def test_whole_pipeline_does_not_crash_and_is_notrated(tmp_path, monkeypatch):
     assert score["gate"] == "NotRated"
     assert (out_dir / "score.json").exists() and (out_dir / "report.md").exists()
     assert "No blocking issues found" not in report_md
+
+
+def test_empty_submission_is_notrated_never_passed(tmp_path):
+    """e.g. an antivirus quarantined the only file before intake: nothing was received, so nothing was checked."""
+    (tmp_path / "empty").mkdir()
+    r = run_intake(str(tmp_path / "empty"), work_dir=tmp_path / "w")
+    d = score_submission([], r.data)
+    assert d["gate"] == "NotRated" and d["composite_grade"] is None
+    assert "incomplete scan: no files received" in d["gate_reason"]["triggers"]

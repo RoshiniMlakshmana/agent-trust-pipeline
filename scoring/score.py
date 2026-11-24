@@ -318,6 +318,10 @@ def not_applicable_engines(intake: dict, rubric: dict) -> list:
     return sorted(set(na))
 
 
+# overall_hash() of a submission with no files at all (the SHA-256 of nothing).
+EMPTY_SUBMISSION_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+
 def incomplete_engines(not_evaluated: list, not_applicable: list) -> list:
     """Applicable engines that failed as a whole engine, in first-seen order. Entries
     with `check` (a partial check inside a scan that ran) or `file` (one file) are not
@@ -340,6 +344,9 @@ def incomplete_scan_triggers(not_evaluated, not_applicable, files_scanned, intak
       - every engine reporting a scanned-file count reported 0 although intake accepted
         files -> "incomplete scan: engines scanned 0 files (<engines>)"."""
     out = []
+    if (not intake.get("files") and not intake.get("rejected_files")
+            and intake.get("overall_sha256") == EMPTY_SUBMISSION_SHA256):
+        out.append("incomplete scan: no files received")      # nothing was checked: never a pass
     # A submitted file that could not be copied (intake: "unreadable (...)") was never scanned: rule 4.
     reasons = [str(r.get("reason", "")) for r in intake.get("rejected_files", [])]
     if any(r.startswith("unreadable (unsupported filename") for r in reasons):
