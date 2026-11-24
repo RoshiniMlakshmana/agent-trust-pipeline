@@ -8,6 +8,7 @@ steps run git itself, not the submitted code.
 """
 from __future__ import annotations
 
+import errno
 import os
 import shutil
 import subprocess
@@ -65,11 +66,86 @@ def clone_git(url: str, commit: str | None, dest: Path) -> str:
     return resolved
 
 
-def copy_local(src: Path, dest: Path) -> None:
-    """Copy a local folder into dest. Symlinks are preserved (not followed); .git skipped."""
+_WIN_BAD_CHARS = set('<>:"|?*')
+_WIN_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+WINERROR_VIRUS = 225            # "file contains a virus or potentially unwanted software" (Windows Defender etc.)
+
+
+def unsupported_filename(rel: str, windows: bool | None = None) -> bool:
+    """True if some component of the relative path cannot be written on this OS. Windows: reserved device
+    names (CON, NUL, COM1 ..., with or without an extension), the characters < > : " | ? * , a trailing dot or
+    space, control characters. Any OS: a component longer than 255 characters. Only used to explain a copy
+    that already failed, never to reject a file up front."""
+    windows = (os.name == "nt") if windows is None else windows
+    for part in rel.replace("\\", "/").split("/"):
+        if len(part) > 255:
+            return True
+        if windows and part:
+            if (set(part) & _WIN_BAD_CHARS or any(ord(c) < 32 for c in part)
+                    or part[-1] in ". " or part.split(".")[0].rstrip().lower() in _WIN_RESERVED):
+                return True
+    return False
+
+
+def classify_copy_error(rel: str, exc: BaseException) -> str:
+    """'blocked' (the OS or an antivirus refused the file), 'filename' (the name cannot be written here),
+    or 'unreadable' (anything else)."""
+    if getattr(exc, "winerror", None) == WINERROR_VIRUS:
+        return "blocked"
+    if unsupported_filename(rel) or getattr(exc, "errno", None) == errno.ENAMETOOLONG:
+        return "filename"
+    return "unreadable"
+
+
+def _describe(exc: BaseException) -> str:
+    """Short error text without host paths."""
+    winerror = getattr(exc, "winerror", None)
+    msg = getattr(exc, "strerror", None) or type(exc).__name__
+    if winerror:
+        return f"[WinError {winerror}] {msg}"
+    return f"[Errno {exc.errno}] {msg}" if getattr(exc, "errno", None) else msg
+
+
+def _copy_file(src: Path, dest: Path) -> None:
+    shutil.copy2(src, dest)
+
+
+def copy_local(src: Path, dest: Path) -> list[dict]:
+    """Copy a local folder into dest. Symlinks are preserved (not followed); .git skipped.
+
+    A file or directory that cannot be copied (a name this OS cannot write, or a file the OS or an antivirus
+    refuses) does not stop the copy: it is returned as {"path", "kind", "detail"} (kind from
+    classify_copy_error) so intake can record it and scoring can make the scan NotRated. The rest is copied.
+    """
+    src, dest = Path(src), Path(dest)
     if not src.is_dir():
         raise NotADirectoryError(f"local source is not a directory: {src}")
-    shutil.copytree(
-        src, dest, symlinks=True, dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns(".git"),
-    )
+    failures: list[dict] = []
+
+    def fail(rel: str, exc: BaseException) -> None:
+        failures.append({"path": rel, "kind": classify_copy_error(rel, exc), "detail": _describe(exc)})
+
+    for dirpath, dirnames, filenames in os.walk(src, followlinks=False):
+        here = Path(dirpath)
+        rel_dir = here.relative_to(src)
+        target_dir = dest / rel_dir
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            fail(rel_dir.as_posix(), exc)
+            dirnames[:] = []
+            continue
+        links = [d for d in dirnames if (here / d).is_symlink()]
+        dirnames[:] = sorted(d for d in dirnames if d != ".git" and d not in links)
+        for name in sorted(filenames + links):
+            if name == ".git":
+                continue
+            s, rel = here / name, (rel_dir / name).as_posix()
+            try:
+                if s.is_symlink():
+                    os.symlink(os.readlink(s), target_dir / name)
+                else:
+                    _copy_file(s, target_dir / name)
+            except OSError as exc:
+                fail(rel, exc)
+    return failures

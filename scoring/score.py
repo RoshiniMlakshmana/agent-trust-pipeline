@@ -340,6 +340,14 @@ def incomplete_scan_triggers(not_evaluated, not_applicable, files_scanned, intak
       - every engine reporting a scanned-file count reported 0 although intake accepted
         files -> "incomplete scan: engines scanned 0 files (<engines>)"."""
     out = []
+    # A submitted file that could not be copied (intake: "unreadable (...)") was never scanned: rule 4.
+    reasons = [str(r.get("reason", "")) for r in intake.get("rejected_files", [])]
+    if any(r.startswith("unreadable (unsupported filename") for r in reasons):
+        out.append("incomplete scan: unsupported filename")
+    if any(r.startswith("unreadable (blocked by the OS") for r in reasons):
+        out.append("incomplete scan: file blocked by the OS or antivirus")
+    if any(r.startswith("unreadable (could not be copied") for r in reasons):
+        out.append("incomplete scan: file could not be read")
     if any(str(e.get("reason", "")).startswith("staging integrity:") for e in not_evaluated or []):
         out.append("incomplete scan: staging integrity")
     else:

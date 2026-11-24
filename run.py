@@ -220,8 +220,10 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     if scan_fn is docker_scan:
         progress("stage", "staging")
         try:
+            # files intake could not copy ("unreadable (...)") are not in the work dir, so not in the volume
             expected = {e["path"]: e["sha256"]
-                        for e in intake["files"] + intake["rejected_files"]}
+                        for e in intake["files"] + intake["rejected_files"]
+                        if not e.get("reason", "").startswith("unreadable (")}
             staged = stage_target_volume(workdir, image=image, expected=expected)
             active_scan_fn = functools.partial(docker_scan, volume=staged)
         except (ToolTimeout, ToolError) as exc:

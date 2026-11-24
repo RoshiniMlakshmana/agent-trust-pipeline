@@ -33,6 +33,12 @@ SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schemas" / "intake.schem
 _MAX_TEXT_BYTES = 8 * 1024 * 1024
 
 
+# rejected_files reasons for a file that could not be copied; scoring turns each into NotRated (rule 4).
+UNREADABLE_PREFIX = {"filename": "unreadable (unsupported filename on this OS)",
+                     "blocked": "unreadable (blocked by the OS or antivirus)",
+                     "unreadable": "unreadable (could not be copied)"}
+
+
 @dataclass
 class IntakeResult:
     data: dict
@@ -123,16 +129,25 @@ def run_intake(source: str, commit: str | None = None,
         work_dir = Path(work_dir)
         work_dir.mkdir(parents=True, exist_ok=True)
 
+    unreadable: list = []
     if is_git_url(source):
         resolved = clone_git(source, commit, work_dir)
         src = Source(kind="git", location=source, commit=resolved)
     else:
         if commit is not None:
             raise ValueError("commit is only valid for a git URL source")
-        copy_local(Path(source), work_dir)
+        unreadable = copy_local(Path(source), work_dir)
         src = Source(kind="local", location=str(source), commit=None)
 
     files, rejected, all_hashes = _scan_tree(work_dir)
+    for u in unreadable:
+        # Not copied, so it cannot be hashed (an antivirus may block reading it too): bind the hash to the
+        # path, so the overall hash still changes if the submission changes.
+        marker = sha256_bytes(f"unreadable:{u['path']}".encode("utf-8"))
+        all_hashes.append((u["path"], marker))
+        rejected.append({"path": u["path"], "sha256": marker,
+                         "reason": f"{UNREADABLE_PREFIX[u['kind']]}: {u['detail']}"})
+    rejected.sort(key=lambda e: e["path"])
     data = {
         "overall_sha256": overall_hash(all_hashes),
         "source": {"kind": src.kind, "location": src.location, "commit": src.commit},
