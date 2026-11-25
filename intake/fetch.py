@@ -121,6 +121,7 @@ def copy_local(src: Path, dest: Path) -> list[dict]:
     if not src.is_dir():
         raise NotADirectoryError(f"local source is not a directory: {src}")
     failures: list[dict] = []
+    copied_dirs: list[tuple[Path, Path]] = []
 
     def fail(rel: str, exc: BaseException) -> None:
         failures.append({"path": rel, "kind": classify_copy_error(rel, exc), "detail": _describe(exc)})
@@ -135,6 +136,7 @@ def copy_local(src: Path, dest: Path) -> list[dict]:
             fail(rel_dir.as_posix(), exc)
             dirnames[:] = []
             continue
+        copied_dirs.append((here, target_dir))
         links = [d for d in dirnames if (here / d).is_symlink()]
         dirnames[:] = sorted(d for d in dirnames if d != ".git" and d not in links)
         for name in sorted(filenames + links):
@@ -148,4 +150,12 @@ def copy_local(src: Path, dest: Path) -> list[dict]:
                     _copy_file(s, target_dir / name)
             except OSError as exc:
                 fail(rel, exc)
+    # Like shutil.copytree: give every copied directory its source's mode and times, deepest first. A directory made
+    # by mkdir alone gets the process umask (the UI service runs with 077 -> 0700), and the scanner containers,
+    # which run as another uid, would then see an empty target.
+    for src_dir, dst_dir in reversed(copied_dirs):
+        try:
+            shutil.copystat(src_dir, dst_dir)
+        except OSError:
+            pass
     return failures

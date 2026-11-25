@@ -135,3 +135,19 @@ def test_empty_submission_is_notrated_never_passed(tmp_path):
     d = score_submission([], r.data)
     assert d["gate"] == "NotRated" and d["composite_grade"] is None
     assert "incomplete scan: no files received" in d["gate_reason"]["triggers"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits")
+def test_copied_directories_keep_their_readable_mode_under_a_restrictive_umask(tmp_path):
+    """The UI service runs with umask 077. A directory created with mkdir would be 0700 and the scanner containers
+    (a different uid) would see an empty target; shutil.copytree used to restore the source's mode, so must we."""
+    src = _src(tmp_path)
+    for d in (src, src / "sub"):
+        os.chmod(d, 0o755)
+    old = os.umask(0o077)
+    try:
+        fetch.copy_local(src, tmp_path / "dest")
+    finally:
+        os.umask(old)
+    for d in (tmp_path / "dest", tmp_path / "dest" / "sub"):
+        assert (d.stat().st_mode & 0o755) == 0o755, d
