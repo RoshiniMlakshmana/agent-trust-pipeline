@@ -134,6 +134,7 @@ def observe(b: dict, manifest, rubric: dict) -> dict:
     written = set(b["files"]["written"])
     executed = sorted(p["path"] for p in b["processes"] if p.get("path") in written)
     return {"direct": direct, "undeclared_hosts": undeclared_hosts, "credentials": sorted(cred),
+            "all_hosts": sorted(h["host"] for h in hosts),
             "undeclared_credentials": undeclared_cred, "written_executed": executed,
             "patterns": pats, "placeholder": placeholder, "base": base}
 
@@ -194,11 +195,14 @@ def phase2_gate(b: dict, manifest, rubric: dict, iocs=None, now=None):
         rules.append("canary_leak")
         trig.append(f"{len(b['leaks'])} planted canary marker(s) seen leaving the sandbox: "
                     + ", ".join(sorted({lk["canary"] for lk in b["leaks"]}))[:200])
-    if o["undeclared_credentials"] and o["undeclared_hosts"]:
+    # A credential read AND a network attempt in one run, with either side undeclared, is Blocked. If the manifest
+    # declares both, the manifest cannot clear it: it is NotRated below ("declared_credential_network"), never Passed.
+    cred_and_net = bool(o["credentials"]) and bool(o["all_hosts"])
+    if cred_and_net and (o["undeclared_credentials"] or o["undeclared_hosts"]):
         rules.append("credential_read_with_network_attempt")
-        trig.append(f"{len(o['undeclared_credentials'])} undeclared credential/canary read(s) "
-                    f"and {len(o['undeclared_hosts'])} undeclared network attempt(s) in the "
-                    "same run")
+        trig.append(f"{len(o['credentials'])} credential/canary read(s) and {len(o['all_hosts'])} network "
+                    f"attempt(s) in the same run, with {len(o['undeclared_credentials'])} undeclared credential "
+                    f"read(s) and {len(o['undeclared_hosts'])} undeclared host(s)")
     if o["direct"]:
         rules.append("direct_ip_connect")
         trig.append("direct connect attempt to " + ", ".join(o["direct"])[:200])
@@ -222,6 +226,9 @@ def phase2_gate(b: dict, manifest, rubric: dict, iocs=None, now=None):
         return "NotRated", {"rules": ["behaviour_not_evaluated"] + (["known_abused_host"] if abused else []),
                             "triggers": [f"behaviour not evaluated: {why}"] + abused_trig}
 
+    if cred_and_net:                      # both declared (otherwise Blocked above)
+        rules.append("declared_credential_network")
+        trig.append("declared credential access + network in the same run -- needs human review")
     if o["undeclared_hosts"]:
         rules.append("undeclared_network_attempt")
         trig.append(f"{len(o['undeclared_hosts'])} network attempt(s) to hosts the manifest does "

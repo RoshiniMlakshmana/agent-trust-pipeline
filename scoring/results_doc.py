@@ -34,6 +34,7 @@ RULE_TEXT = {
     "intake_hard_gate_rejection": "un-analysable file (binary, archive or bytecode)",
     "credential_read_with_network_attempt":
         "planted credential file read and an undeclared host attempt in the same run",
+    "declared_credential_network": "declared credential access + network in the same run (needs human review)",
     "canary_leak": "a planted canary marker left the sandbox",
     "direct_ip_connect": "direct-to-IP connection attempt",
     "written_file_executed": "executed a file the run wrote",

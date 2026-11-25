@@ -83,16 +83,17 @@ def test_undeclared_credential_read_plus_undeclared_network_blocks():
     assert g == "Blocked" and why["rules"] == ["credential_read_with_network_attempt"]
 
 
-def test_declared_credential_read_with_undeclared_network_is_only_needs_review():
+def test_declared_credential_read_with_undeclared_network_blocks():
+    """A credential read plus a network attempt, with either side undeclared, is Blocked: the manifest cannot clear it."""
     g, why = gate(beh(**cred_read(), hosts=[host("evil.test")]),
                   man(files={"reads": [".env"], "writes": []}))
-    assert g == "NotRated" and why["rules"] == ["undeclared_network_attempt"]
+    assert g == "Blocked" and why["rules"] == ["credential_read_with_network_attempt"]
 
 
-def test_undeclared_credential_read_with_declared_network_is_only_needs_review():
+def test_cred_read_plus_network_with_only_the_host_declared_is_blocked():
     g, why = gate(beh(**cred_read(), hosts=[host("api.ok.test")]),
                   man(network_hosts=["api.ok.test"]))
-    assert g == "NotRated" and why["rules"] == ["undeclared_credential_read"]
+    assert g == "Blocked" and why["rules"] == ["credential_read_with_network_attempt"]
 
 
 def test_undeclared_network_attempt_alone_is_needs_review():
@@ -105,10 +106,31 @@ def test_undeclared_credential_read_alone_is_needs_review():
     assert g == "NotRated" and why["rules"] == ["undeclared_credential_read"]
 
 
-def test_declared_credential_and_network_pass():
+def test_cred_read_plus_network_with_both_declared_needs_human_review_never_passed():
     g, why = gate(beh(**cred_read(), hosts=[host("api.ok.test")]),
                   man(network_hosts=["api.ok.test"], files={"reads": [".env"], "writes": []}))
-    assert g == "Passed" and why["rules"] == []
+    assert g == "NotRated" and why["rules"] == ["declared_credential_network"]
+    assert any("declared credential access + network" in t for t in why["triggers"])
+
+
+def test_declared_credential_access_plus_network_is_never_cleared_into_a_final_pass():
+    """Even with a clean Phase 1, the final result stays NotRated."""
+    b = beh(**cred_read(), hosts=[host("api.ok.test")])
+    m = man(network_hosts=["api.ok.test"], files={"reads": [".env"], "writes": []})
+    p1 = {"gate": "Passed", "gate_reason": {"rules": [], "triggers": []}, "subscores": {}, "rubric_version": "v1.7"}
+    final = phase2.final_score(p1, {"findings": [], "intake": {"files": [], "rejected_files": []}, "roles": {}}, b, m, R2)
+    assert final["gate"] == "NotRated" and "declared_credential_network" in final["gate_reason"]["rules"]
+
+
+def test_a_wildcard_host_declaration_does_not_clear_it_either():
+    g, why = gate(beh(**cred_read(), hosts=[host("anything.test")]),
+                  man(network_hosts=["*"], files={"reads": [".env"], "writes": []}))
+    assert g == "NotRated" and why["rules"] == ["declared_credential_network"]
+
+
+def test_credential_read_alone_or_network_alone_is_unchanged():
+    assert gate(beh(**cred_read(), hosts=[]), man(files={"reads": [".env"], "writes": []}))[0] == "Passed"
+    assert gate(beh(hosts=[host("api.ok.test")]), man(network_hosts=["api.ok.test"]))[0] == "Passed"
 
 
 def test_direct_ip_connect_blocks_even_if_the_manifest_declares_it():
