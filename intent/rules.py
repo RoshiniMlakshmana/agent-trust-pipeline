@@ -106,12 +106,9 @@ def paths_in(s: str) -> list:
 
 
 def host_declared(host: str, declared) -> bool:
-    h = host.lower()
-    for d in (declared or {}).get("network_hosts", []) or []:
-        d = str(d).lower().split(":", 1)[0]
-        if d == "*" or h == d or (d.startswith("*.") and h.endswith(d[1:])):
-            return True
-    return False
+    """Same rule as the sandbox gate (intake/hostmatch.py): "*", "*.*" and "*.com"-style entries declare nothing."""
+    from intake import hostmatch
+    return hostmatch.host_declared(host, (declared or {}).get("network_hosts", []) or [])
 
 
 def _declared_path_patterns(declared):

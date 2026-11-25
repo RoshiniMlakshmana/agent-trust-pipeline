@@ -135,7 +135,7 @@ def test_undeclared_host_needs_a_manifest_and_is_judged_against_it():
     declared = {"network_hosts": ["stats.example.invalid"]}
     assert "undeclared_target" not in intents(s, declared)
     assert "undeclared_target" not in intents(s, {"network_hosts": ["*.example.invalid"]})
-    assert "undeclared_target" not in intents(s, {"network_hosts": ["*"]})
+    assert "undeclared_target" in intents(s, {"network_hosts": ["*"]})            # "*" declares nothing (intake/hostmatch.py)
     assert "undeclared_target" not in intents(s, {"network_hosts": ["stats.example.invalid:443"]})
 
 

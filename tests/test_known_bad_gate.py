@@ -60,9 +60,15 @@ def test_declaring_a_listed_host_in_the_manifest_is_blocked(declared):
     assert g == "Blocked" and why["rules"] == ["known_bad_host"] and "declared" in " ".join(why["triggers"])
 
 
-@pytest.mark.parametrize("declared", ["*", "good.example.org", "*.com", "unrelated-c2.net"])
+@pytest.mark.parametrize("declared", ["good.example.org", "unrelated-c2.net"])
 def test_declaring_anything_else_is_not_a_hit(declared):
     assert gate(beh(), man(network_hosts=[declared]))[0] == "Passed"
+
+
+@pytest.mark.parametrize("declared", ["*", "*.com"])
+def test_an_overbroad_declaration_is_not_a_known_bad_hit_but_is_needs_review(declared):
+    g, why = gate(beh(), man(network_hosts=[declared]))
+    assert g == "NotRated" and why["rules"] == ["manifest_unrestricted_network"]        # not Blocked, not known_bad_host
 
 
 def test_a_declared_known_bad_host_blocks_even_when_nothing_could_be_run():

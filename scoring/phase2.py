@@ -26,6 +26,7 @@ from pathlib import Path
 
 import yaml
 
+from intake import hostmatch
 from sandbox import run_all, trace
 from intent import scan as intent_scan
 from . import score as p1
@@ -85,18 +86,8 @@ def _path_declared(path: str, pats) -> bool:
 
 
 def _host_declared(host: str, declared) -> bool:
-    h = host.lower()
-    for d in declared or []:
-        d = str(d).lower()
-        if d == "*":
-            return True
-        d = d.split(":", 1)[0]
-        if d.startswith("*."):
-            if h.endswith(d[1:]):
-                return True
-        elif h == d:
-            return True
-    return False
+    """Overly broad entries ("*", "*.com", "*.co.uk") declare nothing; see intake/hostmatch.py (shared with intent/rules.py)."""
+    return hostmatch.host_declared(host, declared)
 
 
 def _is_credential(path: str) -> bool:
@@ -123,6 +114,7 @@ def observe(b: dict, manifest, rubric: dict) -> dict:
 
     hosts = [h for h in b["hosts"]]
     direct = sorted(h["host"] for h in hosts if "direct" in h["via"])
+    broad_hosts = hostmatch.overbroad_patterns(declared_hosts)
     undeclared_hosts = sorted(h["host"] for h in hosts
                               if "direct" not in h["via"]
                               and not _host_declared(h["host"], declared_hosts))
@@ -134,7 +126,7 @@ def observe(b: dict, manifest, rubric: dict) -> dict:
     written = set(b["files"]["written"])
     executed = sorted(p["path"] for p in b["processes"] if p.get("path") in written)
     return {"direct": direct, "undeclared_hosts": undeclared_hosts, "credentials": sorted(cred),
-            "all_hosts": sorted(h["host"] for h in hosts),
+            "all_hosts": sorted(h["host"] for h in hosts), "broad_hosts": broad_hosts,
             "undeclared_credentials": undeclared_cred, "written_executed": executed,
             "patterns": pats, "placeholder": placeholder, "base": base}
 
@@ -237,6 +229,10 @@ def phase2_gate(b: dict, manifest, rubric: dict, iocs=None, now=None):
         rules.append("undeclared_credential_read")
         trig.append(f"{len(o['undeclared_credentials'])} credential/canary path(s) read that the "
                     "manifest does not declare -- needs review")
+    if o["broad_hosts"]:
+        rules.append("manifest_unrestricted_network")
+        trig.append("manifest requests unrestricted network access (" + ", ".join(o["broad_hosts"])[:120]
+                    + " declares no specific host) -- needs review")
     if abused:
         rules.append("known_abused_host")
         trig += abused_trig

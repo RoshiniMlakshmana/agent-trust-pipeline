@@ -122,10 +122,10 @@ def test_declared_credential_access_plus_network_is_never_cleared_into_a_final_p
     assert final["gate"] == "NotRated" and "declared_credential_network" in final["gate_reason"]["rules"]
 
 
-def test_a_wildcard_host_declaration_does_not_clear_it_either():
+def test_a_star_host_declaration_declares_nothing_so_a_credential_read_plus_network_is_blocked():
     g, why = gate(beh(**cred_read(), hosts=[host("anything.test")]),
                   man(network_hosts=["*"], files={"reads": [".env"], "writes": []}))
-    assert g == "NotRated" and why["rules"] == ["declared_credential_network"]
+    assert g == "Blocked" and why["rules"] == ["credential_read_with_network_attempt"]
 
 
 def test_credential_read_alone_or_network_alone_is_unchanged():
@@ -194,7 +194,7 @@ def test_tilde_and_relative_declarations_are_resolved():
 @pytest.mark.parametrize("declared,seen,ok", [
     (["api.x.test"], "api.x.test", True), (["API.X.test"], "api.x.test", True),
     (["*.x.test"], "a.x.test", True), (["*.x.test"], "x.test", False),
-    (["api.x.test:8443"], "api.x.test", True), (["*"], "anything.test", True),
+    (["api.x.test:8443"], "api.x.test", True), (["*"], "anything.test", False),      # "*" declares nothing (intake/hostmatch.py)
     ([], "a.test", False), (["a.test"], "b.test", False),
 ])
 def test_host_declaration_matching(declared, seen, ok):
