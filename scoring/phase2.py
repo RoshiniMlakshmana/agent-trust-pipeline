@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-from intake import hostmatch
+from intake import hostmatch, pathmatch
 from sandbox import run_all, trace
 from intent import scan as intent_scan
 from . import score as p1
@@ -62,22 +62,17 @@ def _norm_cmd(name: str) -> str:
 
 
 def _declared_paths(manifest, base: str, home: str):
-    """(patterns, has_placeholder): absolute patterns from files.reads+writes. A path under
-    `<angle brackets>` is a placeholder for something the user supplies: it never declares a
-    credential and (for ordinary files) matches anything."""
-    pats, placeholder = [], False
+    """The absolute patterns from files.reads+writes. A path under `<angle brackets>` is a placeholder and declares
+    NOTHING (intake/pathmatch.py, shared with intent/rules.py): not a credential and not an ordinary file."""
     files = (manifest or {}).get("files") or {}
-    for p in list(files.get("reads", [])) + list(files.get("writes", [])):
-        p = str(p)
-        if p.startswith("<"):
-            placeholder = True
-            continue
+    pats = []
+    for p in pathmatch.declared_entries(list(files.get("reads", [])) + list(files.get("writes", []))):
         if p == "~" or p.startswith("~/"):
             p = home + p[1:]
         elif not p.startswith("/"):
             p = base + "/" + p
         pats.append(posixpath.normpath(p))
-    return pats, placeholder
+    return pats
 
 
 def _path_declared(path: str, pats) -> bool:
@@ -109,7 +104,7 @@ def _evaluated(b: dict) -> tuple:
 def observe(b: dict, manifest, rubric: dict) -> dict:
     cfg = rubric["phase2"]
     base = cfg["base_dir"].get(b.get("target_type"), "/skill")
-    pats, placeholder = _declared_paths(manifest, base, cfg["home"])
+    pats = _declared_paths(manifest, base, cfg["home"])
     declared_hosts = (manifest or {}).get("network_hosts", [])
 
     hosts = [h for h in b["hosts"]]
@@ -128,7 +123,7 @@ def observe(b: dict, manifest, rubric: dict) -> dict:
     return {"direct": direct, "undeclared_hosts": undeclared_hosts, "credentials": sorted(cred),
             "all_hosts": sorted(h["host"] for h in hosts), "broad_hosts": broad_hosts,
             "undeclared_credentials": undeclared_cred, "written_executed": executed,
-            "patterns": pats, "placeholder": placeholder, "base": base}
+            "patterns": pats, "base": base}
 
 
 # ---- known-bad hosts (the approved IOC list) ----------------------------------------------------------
@@ -287,7 +282,7 @@ def disclosure_subscore(b: dict, manifest, rubric: dict, extra_items=()):
         for p in kind_list:
             if p in sensitive_paths or _is_credential(p):
                 continue                                  # counted below as sensitive
-            if _path_declared(p, o["patterns"]) or o["placeholder"]:
+            if _path_declared(p, o["patterns"]):
                 continue
             items.append({"kind": "file", "item": p})
     items += [{"kind": "credential", "item": p} for p in sorted(sensitive_paths)]

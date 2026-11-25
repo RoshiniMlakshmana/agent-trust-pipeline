@@ -116,19 +116,19 @@ def _manifest_block(b: dict, declared, final: dict, rubric: dict) -> dict:
 
     # files (outside the runtime baseline) and credential reads
     creds = set(o["credentials"])
-    pats, placeholder = o["patterns"], o["placeholder"]
+    pats = o["patterns"]
     observed_files = [(p, "read") for p in summ["files_read_undeclared"] if p not in creds] + \
                      [(p, "write") for p in summ["files_written_undeclared"]]
     for path, how in observed_files:
-        ok = p2._path_declared(path, pats) or placeholder
+        ok = p2._path_declared(path, pats)
         rows.append(_row("file", path, decl_flag(ok), "yes",
                          ("match" if ok else "undeclared") if prov else "no manifest to compare",
                          how))
     files_decl = (declared or {}).get("files") or {}
     for how, key in (("read", "reads"), ("write", "writes")):
         for entry in files_decl.get(key, []):
-            one, ph = p2._declared_paths({"files": {"reads": [entry], "writes": []}}, base, home)
-            hit = any((p2._path_declared(p, one) if one else ph) for p, _ in observed_files)
+            one = p2._declared_paths({"files": {"reads": [entry], "writes": []}}, base, home)
+            hit = any(p2._path_declared(p, one) for p, _ in observed_files)
             if not hit:
                 rows.append(_row("file", entry, "yes", "no", "declared, not observed",
                                  f"{how} declared"))

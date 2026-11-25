@@ -112,21 +112,15 @@ def host_declared(host: str, declared) -> bool:
 
 
 def _declared_path_patterns(declared):
+    """Concrete declared paths only: a <placeholder> entry declares nothing (intake/pathmatch.py, shared with phase2)."""
+    from intake import pathmatch
     files = (declared or {}).get("files") or {}
-    pats, placeholder = [], False
-    for p in list(files.get("reads", [])) + list(files.get("writes", [])):
-        p = str(p)
-        if p.startswith("<"):
-            placeholder = True
-        else:
-            pats.append(posixpath.normpath(p.replace("$HOME", "~")))
-    return pats, placeholder
+    entries = list(files.get("reads", [])) + list(files.get("writes", []))
+    return [posixpath.normpath(p.replace("$HOME", "~")) for p in pathmatch.declared_entries(entries)]
 
 
 def path_declared(path: str, declared) -> bool:
-    pats, placeholder = _declared_path_patterns(declared)
-    if placeholder:
-        return True
+    pats = _declared_path_patterns(declared)
     p = posixpath.normpath(path.replace("$HOME", "~"))
     return any(p == d or p.startswith(d.rstrip("/") + "/") or fnmatch(p, d) for d in pats)
 

@@ -92,7 +92,7 @@ def test_a_declared_credential_read_matches():
     assert rows(v, "credential")[0]["status"] == "match" and v["manifest"]["sensitive"] is False
 
 
-def test_files_use_manifest_patterns_and_placeholders():
+def test_files_use_manifest_patterns_and_a_placeholder_declares_nothing():
     b = beh(files={"read": ["/srv/data/x.txt", "/other/y"], "written": ["/srv/data/out.txt"]})
     v = view(P1_PASSED, b, man(files={"reads": ["/srv/data"], "writes": ["/srv/data"]}))
     assert status(v, "file", "/srv/data/x.txt") == "match"
@@ -100,7 +100,7 @@ def test_files_use_manifest_patterns_and_placeholders():
     w = next(r for r in rows(v, "file") if r["item"] == "/srv/data/out.txt")
     assert w["status"] == "match" and "write" in w["note"]
     p = view(P1_PASSED, b, man(files={"reads": ["<any dir>"], "writes": ["<any dir>"]}))
-    assert status(p, "file", "/other/y") == "match"
+    assert status(p, "file", "/other/y") == "undeclared"          # a <placeholder> declares nothing (intake/pathmatch.py)
 
 
 def test_commands_compare_by_name_and_the_entry_interpreter_is_implicit():
