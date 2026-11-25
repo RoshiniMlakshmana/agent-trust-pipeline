@@ -36,8 +36,8 @@ def test_port_is_stripped():
     assert allowlist.normalize_hosts(["api.example.com:8443"])[0] == ["api.example.com"]
 
 
-def test_star_means_allow_all():
-    assert allowlist.normalize_hosts(["*"])[1] is True
+def test_star_is_dropped_and_allows_nothing():
+    assert allowlist.normalize_hosts(["*"]) == ([], False)          # "*" declares nothing (intake/hostmatch.py)
 
 
 @pytest.mark.parametrize("host,hosts,ok", [
@@ -47,7 +47,7 @@ def test_star_means_allow_all():
     ("sub.example.com", ["*.example.com"], True),
     ("example.com", ["*.example.com"], True),
     ("notexample.com", ["*.example.com"], False),
-    ("anything.at.all", ["*"], True),
+    ("anything.at.all", ["*"], False),                 # "*" declares nothing
     ("anything", [], False),
 ])
 def test_host_matches(host, hosts, ok):

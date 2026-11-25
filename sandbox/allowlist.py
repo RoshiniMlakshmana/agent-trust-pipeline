@@ -5,18 +5,29 @@ and HTTPS (CONNECT) on the host only and never decrypts TLS.
 """
 from __future__ import annotations
 
+import logging
+
+try:                                         # in the repo
+    from intake import hostmatch
+except ImportError:                          # in the proxy image: docker/Dockerfile.sandbox-proxy puts it at /opt/atp/hostmatch.py
+    import hostmatch
+
+log = logging.getLogger("atp.sandbox.allowlist")
+
 
 def normalize_hosts(hosts):
-    """(dstdomain lines, allow_all). '*' -> allow_all; '*.x' -> '.x' (subdomain match);
-    a :port is dropped; hosts are lower-cased, de-duplicated and sorted."""
+    """(dstdomain lines, allow_all). '*.x' -> '.x' (subdomain match); a :port is dropped; hosts are lower-cased,
+    de-duplicated and sorted. An overly broad entry ("*", "*.*", "*.com", "*.co.uk", ...: intake/hostmatch.py, the
+    same rule the scoring and intent code use) is DROPPED with a warning and allows nothing, so allow_all is always
+    False: the allowlist can never become allow-all."""
     allow_all = False
     out = set()
     for h in hosts or []:
         h = str(h).strip().lower()
         if not h:
             continue
-        if h == "*":
-            allow_all = True
+        if hostmatch.is_overbroad(h):
+            log.warning("ignoring overly broad host entry %r: it declares no specific host and allows nothing", h)
             continue
         if h.startswith("*."):
             h = h[1:]                      # "*.example.com" -> ".example.com"

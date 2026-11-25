@@ -32,19 +32,7 @@ _IOC = None          # the approved known-bad list, loaded by serve() from ATP_I
 try:
     from sandbox.allowlist import host_matches
 except Exception:                               # pragma: no cover - container fallback
-    def host_matches(host, hosts):
-        host = str(host or "").strip().lower().rstrip(".")
-        for d in hosts or []:
-            d = str(d).strip().lower()
-            if d == "*":
-                return True
-            if d.startswith("*."):
-                d = d[1:]
-            if d.startswith("."):
-                if host == d[1:] or host.endswith(d):
-                    return True
-            elif host == d:
-                return True
+    def host_matches(host, hosts):              # fail closed: without the shared allowlist nothing is allowed
         return False
 
 
