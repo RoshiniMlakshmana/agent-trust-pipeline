@@ -8,6 +8,7 @@ scoring makes the result NotRated "incomplete scan: unsupported filename" or
 "incomplete scan: file blocked by the OS or antivirus". Blocked from findings still wins.
 """
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -41,7 +42,9 @@ def test_unsupported_filename_check(name, bad):
 
 def test_classification_of_copy_errors():
     assert fetch.classify_copy_error("SKILL.md", _winerr(225)) == "blocked"
-    assert fetch.classify_copy_error("con.md", OSError(22, "Invalid argument")) == "filename"
+    assert fetch.classify_copy_error("x" * 300 + ".md", OSError(22, "Invalid argument")) == "filename"      # any OS
+    if os.name == "nt":
+        assert fetch.classify_copy_error("con.md", OSError(22, "Invalid argument")) == "filename"
     assert fetch.classify_copy_error("ok.md", OSError(22, "Invalid argument")) == "unreadable"
     assert fetch.classify_copy_error("ok.md", PermissionError(13, "denied")) == "unreadable"
 
