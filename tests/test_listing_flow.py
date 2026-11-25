@@ -220,4 +220,4 @@ def test_progress_events_cover_phase1_sandbox_and_final_gate_without_an_early_do
     lifecycle.scan(store, lid, flow.full_runner(tmp / "out", run_pipeline=fk.run_pipeline, sandbox_fn=fk.sandbox,
                                                  progress=lambda ev, v: events.append((ev, v))))
     stages = [v for ev, v in events if ev == "stage"]
-    assert stages == ["scanning", "sandbox", "final gate"]
+    assert stages == ["scanning", "sandbox", "final gate", "signing"]      # signing: phase 7 of the web UI flowchart

@@ -230,7 +230,7 @@ def test_folder_scan_runs_and_links_to_result(env):
     assert j.status == "done" and re.fullmatch(r"[0-9a-f]{64}/no-manifest", j.result_key)
     page = c.get(f"/scans/{job_id}").text
     assert f'href="/result/{j.result_key}"' in page
-    assert "Passed" in page
+    assert "Ready to list" in page
 
 
 def test_runner_error_is_shown_escaped(env):
@@ -265,7 +265,7 @@ def test_progress_shows_running_engine_and_one_at_a_time(env):
     assert entered.wait(10)
     page = c.get(f"/scans/{j1}").text
     assert '<meta http-equiv="refresh"' in page            # auto-refresh while running
-    assert "aguara" in page and "Elapsed" in page
+    assert "Aguara" in page and "Running" in page and "checks done" in page
     assert app.state.jobs.get(j1).status == "running"
     assert app.state.jobs.get(j2).status == "queued"       # one scan at a time
     assert "queued" in c.get(f"/scans/{j2}").text.lower()
@@ -544,7 +544,7 @@ def test_scan_page_intro_describes_the_full_flow(env):
     text = re.sub(r"<[^>]+>", " ", c.get("/").text)
     text = " ".join(text.split()).lower()
     for phrase in ("static scanners", "gvisor sandbox", "no direct internet", "fake secrets",
-                   "logging, default-deny proxy", "advisory only", "never lowers a severity"):
+                   "all traffic logged", "ai judge is advisory"):
         assert phrase in text, phrase
     for banned in ("safe", "secure", "approved"):
         assert not re.search(rf"\b{banned}\b", text), banned

@@ -48,6 +48,7 @@ def load_scan(out_root, sha: str, mkey: str):
         "intake": intake,
         "findings": findings if isinstance(findings, list) else [],
         "meta": meta,
+        "signed": (d / "attestation.sigstore.json").is_file(),
         "judge": _read_json(d / "judge.json"),     # advisory; None when not run
         "phase2": load_phase2(d),                  # behaviour.json + score_v2.json, or None
         "roles": roles,

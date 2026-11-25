@@ -4,6 +4,7 @@ finished scans are durable in out/<files-hash>/<manifest-key>/ and listed by the
 """
 from __future__ import annotations
 
+import shutil
 import threading
 import time
 import traceback
@@ -44,6 +45,8 @@ class Job:
     listing_id: str | None = None     # the listing this scan created (web/listing_runner.py)
     listing_state: str | None = None  # submitted | scanning | blocked | needs_review | passed | delisted
     listing_reason: str | None = None # why, from the state log
+    events: list = field(default_factory=list)   # (time, event, value): the flowchart is drawn from this (web/steps.py)
+    cleanup: str | None = None        # a folder to delete when the job ends (an unpacked upload)
 
     @property
     def result_key(self) -> str | None:
@@ -75,9 +78,9 @@ class ScanJobs:
 
     # -- public ------------------------------------------------------------
     def submit(self, *, source: str, commit: str, label: str, manifest: str | None = None,
-               judge: bool = False) -> str:
+               judge: bool = False, cleanup: str | None = None) -> str:
         job = Job(id=uuid.uuid4().hex[:16], label=label, source=source, commit=commit,
-                  manifest=manifest, judge=judge)
+                  manifest=manifest, judge=judge, cleanup=cleanup)
         with self._wake:
             self._jobs[job.id] = job
             self._order.append(job.id)
@@ -97,6 +100,7 @@ class ScanJobs:
     def _progress(self, job: Job):
         def cb(event, value):
             with self._lock:
+                job.events.append((time.time(), event, str(value)))
                 if event == "stage":
                     job.stage = str(value)
                 elif event == "engine_start":
@@ -143,3 +147,5 @@ class ScanJobs:
                 with self._lock:
                     job.finished = time.time()
                     job.running = []
+                if job.cleanup:
+                    shutil.rmtree(job.cleanup, ignore_errors=True)       # the unpacked upload; the quarantine holds its own copy

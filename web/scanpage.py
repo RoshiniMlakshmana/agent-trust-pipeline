@@ -1,0 +1,193 @@
+"""The scan page (screen 1: upload card, progress card, flowchart; screen 2: the result), plus the home page.
+
+Plain HTML and the local stylesheet only: no scripts, no inline styles (CSP). Every value from a scan, a file or the
+user goes through e(). Result wording comes from web/summary.py (fixed templates), never from an AI.
+"""
+from __future__ import annotations
+
+import time
+
+from . import steps, summary
+from .render import e, page
+
+_PHASE_NAMES = {p[0]: p[1] for p in steps.PHASES}
+
+
+def pill(status: str, secs=None) -> str:
+    return f'<span class="pill {e(status)}">{e(steps.pill_text(status, secs))}</span>'
+
+
+def _box(item: dict, *, small: bool = False, extra: str = "") -> str:
+    cls = f"box {item['status']}" + (" small" if small else "")
+    sub = f'<div class="sub">{e(item["subtitle"])}</div>' if item.get("subtitle") else ""
+    if item.get("detail"):
+        sub += f'<div class="sub">{e(item["detail"])}</div>'
+    return (f'<div class="{cls}"><div class="box-head"><span class="box-title">{e(item["label"])}</span>'
+            f'{pill(item["status"], item.get("secs"))}</div>{sub}{extra}</div>')
+
+
+def flowchart(model: dict) -> str:
+    out = []
+    for i, ph in enumerate(model["phases"], 1):
+        item = dict(ph, label=f"{i}  {ph['label']}")
+        extra = ""
+        if ph["children"]:
+            cols = "cols-5" if ph["key"] == "sandbox" else "cols-3"
+            extra = f'<div class="grid {cols}">' + "".join(_box(c, small=True) for c in ph["children"]) + "</div>"
+        out.append(_box(item, extra=extra))
+        out.append('<div class="connector" aria-hidden="true"></div>')
+    out.append('<div class="box dashed"><div class="box-head"><span class="box-title">Result appears here when all '
+               "checks finish</span></div></div>")
+    return '<div class="flow">' + "".join(out) + "</div>"
+
+
+# ---- home ----------------------------------------------------------------------------------------------------------
+
+def home(folders, *, manifests=(), error: str | None = None, values: dict | None = None) -> str:
+    v = values or {}
+    mopts = '<option value="">(none)</option>' + "".join(
+        f'<option value="{e(m)}"{" selected" if v.get("manifest") == m else ""}>{e(m)}</option>' for m in manifests)
+    opts = "".join(f'<option value="{e(f)}"{" selected" if v.get("folder") == f else ""}>{e(f)}</option>'
+                   for f in folders)
+    folder_field = (f'<select name="folder" id="folder">{opts}</select>' if folders else
+                    '<p class="muted">No scannable folders found.</p><input type="hidden" name="folder" value="">')
+    kind = v.get("kind", "git")
+    chk = {k: " checked" if kind == k else "" for k in ("git", "folder", "zip")}
+    judge = " checked" if (v.get("judge") == "1" or not v) else ""
+    err = f'<p class="error" role="alert">{e(error)}</p>' if error else ""
+    body = f"""
+{err}
+<form method="post" action="/scan" enctype="multipart/form-data" class="card">
+  <h1>Scan an agent or app</h1>
+  <p class="muted">Static scanners read the files offline. Then the agent is run inside an isolated gVisor sandbox
+  (no direct internet, fake secrets planted, all traffic logged). The AI judge is advisory.</p>
+  <div class="grid cols-3 options">
+    <fieldset class="option">
+      <legend><label><input type="radio" name="kind" value="git"{chk["git"]}> Paste a public GitHub link</label></legend>
+      <label for="url">GitHub URL</label>
+      <input type="text" name="url" id="url" value="{e(v.get("url", ""))}"
+             placeholder="https://github.com/owner/repo" autocomplete="off" spellcheck="false">
+      <label for="commit">Commit SHA (optional)</label>
+      <input type="text" name="commit" id="commit" value="{e(v.get("commit", ""))}"
+             placeholder="7-40 hex characters" autocomplete="off" spellcheck="false">
+    </fieldset>
+    <fieldset class="option">
+      <legend><label><input type="radio" name="kind" value="folder"{chk["folder"]}> Pick a folder</label></legend>
+      <label for="folder">Under targets/ or fixtures/</label>
+      {folder_field}
+    </fieldset>
+    <fieldset class="option">
+      <legend><label><input type="radio" name="kind" value="zip"{chk["zip"]}> Upload a .zip</label></legend>
+      <label for="zipfile">Zip file (up to 20 MB, 500 files)</label>
+      <input type="file" name="zipfile" id="zipfile" accept=".zip,application/zip">
+      <p class="muted">No links, absolute paths or ".."; archives inside it are not opened.</p>
+    </fieldset>
+  </div>
+  <div class="startrow">
+    <button type="submit">Start scan</button>
+    <span class="muted">Seller manifest:
+      <select name="manifest" id="manifest" class="inline">{mopts}</select></span>
+    <label class="inline-check"><input type="checkbox" name="judge" value="1"{judge}> AI judge: on (advisory)</label>
+  </div>
+</form>
+<div class="card">
+  <h2 class="plain">What happens in a scan</h2>
+  <p class="muted">Seven phases. Nothing is shown as complete until every check has finished.</p>
+  {flowchart(steps.build(steps.idle_job(), time.time()))}
+</div>
+"""
+    return page("Scan", body)
+
+
+# ---- scan page -----------------------------------------------------------------------------------------------------
+
+_RISK_CLASS = {"yes": "risk-yes", "no": "risk-no", "na": "risk-na", "notchecked": "risk-na"}
+
+
+def _table(rows: list) -> str:
+    head = "<tr><th>Check</th><th>Tool</th><th>Risk found?</th><th>What it means</th><th>Where</th></tr>"
+    body = "".join(
+        f'<tr><td>{e(r["what"])}</td><td>{e(r["tool"])}</td>'
+        f'<td><span class="risk {_RISK_CLASS[r["risk"]]}">{e(r["risk_word"])}</span></td>'
+        f'<td>{e(r["meaning"])}</td><td>{e(r["where"])}</td></tr>' for r in rows)
+    return f'<div class="tablewrap"><table class="checks"><thead>{head}</thead><tbody>{body}</tbody></table></div>'
+
+
+def _result(job, scan: dict, rubric: dict, model: dict) -> str:
+    v = summary.verdict(scan)
+    rows = summary.checks(scan, rubric)
+    n_risk, z = summary.risk_count(rows)
+    eff = summary.effective(scan)
+    from report.report import grade_sentence
+    grade = "none (blocked)" if eff.get("gate") == "Blocked" else (
+        grade_sentence(eff, rubric) if eff.get("composite_grade") else "none (not rated)")
+    from listing.states import LABELS
+    quarantine = LABELS.get(job.listing_state, job.listing_state) if job.listing_state else "Not listed (no listing created)"
+    signed = "Result signed ✓" if scan.get("signed") else "Not signed (no signing key was configured)"
+    total_time = steps.fmt_secs(model["elapsed"])
+    parts = [
+        f'<div class="card complete"><strong>All 7 phases finished</strong> · {model["done"]} of {model["total"]} '
+        f'checks · {e(total_time)}</div>',
+        f'<div class="banner {e(v["key"])}"><div class="banner-title">{e(v["title"])}</div>'
+        f'<p>{e(v["sentence"])}</p>'
+        f'<p class="banner-row"><span>Grade: {e(grade)}</span><span>Quarantine: {e(quarantine)}</span>'
+        f'<span>{e(signed)}</span></p></div>',
+        '<div class="grid cols-3 facts">'
+        f'<div class="card"><div class="muted">Other possible verdicts</div><div>{e(" · ".join(summary.other_verdicts(v["title"])))}</div></div>'
+        f'<div class="card"><div class="muted">Checks that found a risk</div><div>Checks that found a risk: {n_risk} of {z}</div></div>'
+        f'<div class="card"><div class="muted">Which phase decided it</div><div>{e(summary.deciding_phase(scan))}</div></div>'
+        '</div>',
+        '<div class="card"><h2 class="plain">What we checked</h2>' + _table(rows) + "</div>",
+        '<div class="card"><h2 class="plain">What it did in the sandbox</h2><ul>'
+        + "".join(f"<li>{e(b)}</li>" for b in summary.sandbox_bullets(scan, rubric)) + "</ul></div>",
+    ]
+    notes = summary.judge_notes(scan)
+    if notes:
+        parts.append('<div class="card judge"><h2 class="plain">AI judge notes</h2>'
+                     f'<p><span class="pill running">{e(notes["pill"])}</span></p><ul>'
+                     + "".join(f"<li>{e(x)}</li>" for x in notes["lines"]) + "</ul></div>")
+    f = summary.footer(scan)
+    parts.append(f'<p class="muted footline">{e(f["hash"])} · Scanned {e(f["scanned_at"])}<br>{e(f["versions"])}'
+                 f'<br>{e(f["verify"])}</p>')
+    links = f'<p><a class="button" href="/result/{e(scan["key"])}">Full technical report</a>'
+    if job.listing_id:
+        links += f' <a class="button" href="/listing/{e(job.listing_id)}">Open the listing</a>'
+    parts.append(links + "</p>")
+    return "".join(parts)
+
+
+def scan_page(job, model: dict, scan: dict | None, rubric: dict | None) -> str:
+    running = job.status in ("queued", "running")
+    if job.status == "error":
+        line = f'<p>Stopped · {e(steps.fmt_secs(model["elapsed"]))}</p>'
+    else:
+        line = (f'<p>Phase {model["phase_no"]} of 7 · {model["done"]} of {model["total"]} checks done · '
+                f'{model["left"]} left · {e(steps.fmt_secs(model["elapsed"]))}</p>'
+                f'<progress max="{model["total"]}" value="{model["done"]}">{model["done"]} of {model["total"]}</progress>')
+    header = f'<div class="card progress"><h1>Scanning {e(job.label)}</h1>{line}'
+    if job.commit:
+        header += f'<p class="muted">Commit {e(job.commit)}</p>'
+    if job.status == "queued":
+        header += '<p class="muted">Queued: one scan runs at a time.</p>'
+    header += "</div>"
+    extra = ""
+    if job.status == "error":
+        extra = (f'<div class="banner do-not-list"><div class="banner-title">The scan did not complete</div>'
+                 f'<p>The scan did not complete: {e(job.error)}</p>'
+                 '<p class="muted">Nothing was rated. Fix the cause and scan again.</p></div>')
+    elif job.status == "done" and scan is not None:
+        extra = _result(job, scan, rubric, model)
+    elif job.status == "done":
+        extra = ('<div class="banner review"><div class="banner-title">Needs human review</div>'
+                 f'<p>The scan finished but no result files were written for it.</p>'
+                 f'<p>{e(job.listing_reason or "")}</p></div>')
+    listing = ""
+    if job.listing_state and scan is None:
+        from listing.states import LABELS
+        listing = f'<p>{e(LABELS.get(job.listing_state, job.listing_state))}: {e(job.listing_reason)}</p>'
+    elif job.listing_state:
+        from listing.states import LABELS
+        listing = (f'<p class="muted">Listing: {e(LABELS.get(job.listing_state, job.listing_state))}. '
+                   f'{e(job.listing_reason)}</p>')
+    flow = f'<div class="card"><h2 class="plain">Scan steps</h2>{flowchart(model)}</div>'
+    return page("Scan", header + flow + extra + listing, refresh=2 if running else None)

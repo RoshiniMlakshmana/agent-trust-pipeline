@@ -83,6 +83,7 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
 
     def attest_result(out_dir, vers, **info):
         """Sign a final result; the outcome goes into the evidence. Never raises, never changes a gate."""
+        emit("stage", "signing")                           # the web UI's flowchart: phase 7
         if signer is None:
             return {"signed": False, "reason": "no signing key configured"}
         try:

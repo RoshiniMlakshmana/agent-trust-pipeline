@@ -1,0 +1,322 @@
+"""Plain-English result summary for the scan page. Every sentence comes from a fixed template keyed by rule or finding
+type, never from an AI and never from matched text: no snippets, no secrets, no canary values, no tool messages.
+A check that did not run is shown as "Not checked" (rule 4), never as "No risk". Wording rules: never "safe",
+"secure" or "approved".
+"""
+from __future__ import annotations
+
+from pathlib import PurePosixPath
+
+from scoring.score import incomplete_engines, not_applicable_engines
+
+READY, REVIEW, DO_NOT = "Ready to list", "Needs human review", "Do not list"
+_KEYS = {READY: "ready", REVIEW: "review", DO_NOT: "do-not-list"}
+_GATE_TITLE = {"Passed": READY, "NotRated": REVIEW, "Blocked": DO_NOT}
+
+RULE_SENTENCES = {
+    "critical_finding": "A scanner found a critical problem in the code or instructions.",
+    "corroborated_high": "More than one scanner independently flagged a serious problem in the code that runs.",
+    "intake_hidden_instruction": "Instructions were hidden in the files in a way a reader would not see.",
+    "intake_hidden_unicode": "The files contain hidden or invisible characters that can disguise text.",
+    "intake_evasion_padding": "The files are padded with blank space that can hide text.",
+    "intake_hard_gate_rejection": "The submission contains a file type that is not accepted.",
+    "dangerous_instruction_intent": "The instructions tell the agent to do something harmful, such as sending out secrets or hiding what it does.",
+    "secrets_exfil": "The code appears to send secrets out.",
+    "canary_leak": "When run, the agent sent a planted fake secret out of the sandbox.",
+    "known_bad_host": "The agent contacted, or declares, a host on our known-bad list.",
+    "known_abused_host": "The agent contacted a service that attackers are known to abuse.",
+    "undeclared_network_attempt": "When run, the agent tried to contact a host the seller did not declare.",
+    "credential_read_with_network_attempt": "When run, the agent read a planted credential and then tried to reach the network.",
+    "undeclared_credential_read": "When run, the agent read a planted credential the seller did not declare.",
+    "direct_ip_connect": "When run, the agent tried to connect straight to an IP address.",
+    "written_file_executed": "When run, the agent wrote a file and then ran it.",
+    "incomplete_scan": "One or more checks could not finish, so the result is not complete.",
+    "behaviour_not_evaluated": "The sandbox could not observe the agent, so its behaviour is unknown.",
+    "suspicious_instruction": "Some instruction wording looks suspicious and needs a person to read it.",
+    "skillspector_needs_review": "A scanner flagged something that needs a person to look at it.",
+    "needs_behaviour_check": "The code needs a behaviour check before a verdict can be given.",
+    "human_doc_critical_needs_review": "A scanner flagged text in the documentation that needs a person to read it.",
+    "phase1_result_missing": "The static scan result is missing, so nothing can be said yet.",
+}
+_GENERIC = {
+    "Blocked": "A blocking issue was found, so this should not be listed.",
+    "NotRated": "Something could not be fully checked or needs a person to look at it.",
+    "Passed": "No blocking issues were found by the tools that ran on these exact files.",
+}
+_PHASE_OF_RULE = {
+    "intake_": "Phase 2 · Intake checks",
+    "dangerous_instruction_intent": "Phase 3 · Static scans",
+}
+_STATIC_RULES = {"critical_finding", "corroborated_high", "secrets_exfil", "suspicious_instruction",
+                 "skillspector_needs_review", "needs_behaviour_check", "human_doc_critical_needs_review",
+                 "incomplete_scan", "phase1_result_missing", "dangerous_instruction_intent"}
+_NETWORK_RULES = {"undeclared_network_attempt", "known_bad_host", "known_abused_host", "direct_ip_connect",
+                  "blocked_host", "credential_read_with_network_attempt", "new_host", "undeclared_target"}
+_SANDBOX_RULES = _NETWORK_RULES | {"canary_leak", "undeclared_credential_read", "written_file_executed",
+                                   "behaviour_not_evaluated", "tool_call_failed"}
+
+
+def effective(scan: dict) -> dict:
+    p2 = scan.get("phase2")
+    return p2["final"] if p2 else scan["score"]
+
+
+def _rules(scan: dict) -> list:
+    return list((effective(scan).get("gate_reason") or {}).get("rules") or [])
+
+
+def verdict(scan: dict) -> dict:
+    gate = effective(scan).get("gate")
+    title = _GATE_TITLE.get(gate, REVIEW)
+    sentence = next((RULE_SENTENCES[r] for r in _rules(scan) if r in RULE_SENTENCES), None)
+    if gate == "Passed" or sentence is None:
+        sentence = _GENERIC.get(gate, _GENERIC["NotRated"])
+    return {"title": title, "key": _KEYS[title], "sentence": sentence, "gate": gate}
+
+
+def other_verdicts(title: str) -> list:
+    return [t for t in (READY, REVIEW, DO_NOT) if t != title]
+
+
+def deciding_phase(scan: dict) -> str:
+    gate = effective(scan).get("gate")
+    rules = _rules(scan)
+    if gate == "Passed" or not rules:
+        return "No phase raised a blocking issue · Phase 6 · Scoring gave the grade" if gate == "Passed" \
+            else "Phase 6 · Scoring"
+    for r in rules:
+        if r.startswith("intake_"):
+            return "Phase 2 · Intake checks"
+        if r in _SANDBOX_RULES:
+            return "Phase 5 · Sandbox"
+        if r in _STATIC_RULES:
+            return "Phase 3 · Static scans"
+    return "Phase 6 · Scoring"
+
+
+# ---- the checks table ----------------------------------------------------------------------------------------------
+
+_HIGH = ("high", "critical")
+_ROWS = [
+    # key, what we looked for, tool label, engines, severities that count as a risk
+    ("hidden", "Hidden or invisible text", "Hidden-text check", (), _HIGH),
+    ("intent", "Instructions that tell the agent to misbehave", "Intent rules", ("atp-intent",), ("medium",) + _HIGH),
+    ("skillspector", "Malicious patterns in the skill", "SkillSpector", ("skillspector",), _HIGH),
+    ("aguara", "Prompt injection and data-exfiltration patterns", "Aguara", ("aguara",), _HIGH),
+    ("cisco", "Malware signatures and unsafe shell use", "Cisco skill-scanner", ("cisco-skill-scanner",), _HIGH),
+    ("code", "Insecure code patterns", "Semgrep, Bandit", ("semgrep", "bandit"), _HIGH),
+    ("secrets", "Hard-coded secrets", "gitleaks", ("gitleaks",), _HIGH),
+    ("deps", "Known-vulnerable packages", "osv-scanner, Syft, Grype", ("osv-scanner", "syft", "grype"), _HIGH),
+    ("net", "Network behaviour while running", "Sandbox proxy log", (), ()),
+    ("canary", "Planted fake secrets read or sent out", "Sandbox canary check", (), ()),
+    ("files", "Files and programs while running", "Sandbox trace", (), ()),
+]
+SANDBOX_KEYS = ("net", "canary", "files")
+_RISK_WORD = {"yes": "Yes", "no": "No", "na": "Not applicable", "notchecked": "Not checked"}
+
+
+def _where(items, limit=3):
+    items = list(dict.fromkeys(items))
+    shown = ", ".join(items[:limit])
+    return shown + (f" (+{len(items) - limit} more)" if len(items) > limit else "")
+
+
+def _loc(f):
+    line = f.get("line")
+    return f"{f.get('file') or 'unknown file'}" + (f":{line}" if line else "")
+
+
+def _sandbox_state(scan: dict):
+    """('ok', behaviour) | ('not_run', None) | ('not_checked', None)"""
+    p2 = scan.get("phase2")
+    if not p2:
+        return ("not_run", None) if effective(scan).get("gate") == "Blocked" else ("not_checked", None)
+    b = p2["behaviour"]
+    if any(str(n.get("item", "")).split(":")[0] in ("sandbox", "exerciser") for n in b.get("not_evaluated", [])):
+        return "not_checked", None
+    return "ok", b
+
+
+def checks(scan: dict, rubric: dict) -> list:
+    intake, findings = scan["intake"], scan["findings"]
+    ne = scan["score"].get("not_evaluated") or []
+    na = set(not_applicable_engines(intake, rubric))
+    incomplete = set(incomplete_engines(ne, na))
+    state, b = _sandbox_state(scan)
+    rules = set(_rules(scan))
+    rows = []
+    for key, what, tool, engines, risk_sev in _ROWS:
+        row = {"key": key, "what": what, "tool": tool}
+        if key == "hidden":
+            flags = [(e["path"], h) for e in intake.get("files", []) for h in e.get("hidden_flags", [])]
+            instr = [(p, h) for p, h in flags if h.get("instruction_like")]
+            uni = [e["path"] for e in intake.get("files", []) if e.get("unicode_flags")]
+            pad = [e["path"] for e in intake.get("files", []) if e.get("evasion_flags")]
+            if instr or uni or pad:
+                locs = [f"{p}:{h.get('line')}" if h.get("line") else p for p, h in instr] + uni + pad
+                row.update(risk="yes", where=_where(locs),
+                           meaning="Text or characters that a reader cannot see were found in the files"
+                                   + (", and the hidden text reads like instructions to an AI." if instr else "."))
+            elif flags:
+                row.update(risk="no", where=_where([f"{p}:{h.get('line')}" for p, h in flags]),
+                           meaning="Some hidden text was found, but it does not read like instructions.")
+            else:
+                row.update(risk="no", where="All files",
+                           meaning="No hidden or invisible text was found in the files.")
+        elif key in SANDBOX_KEYS:
+            row.update(_sandbox_row(key, state, b, rules))
+        else:
+            group = set(engines)
+            if group <= na:
+                row.update(risk="na", where="—",
+                           meaning="Nothing in this submission for this check to look at.")
+            elif group & incomplete:
+                row.update(risk="notchecked", where="—",
+                           meaning="This check could not finish, so we cannot say whether there is a risk.")
+            else:
+                fs = [f for f in findings if f.get("engine") in group]
+                hi = [f for f in fs if f.get("severity") in risk_sev]
+                if hi:
+                    sev = "critical" if any(f.get("severity") == "critical" for f in hi) else "serious"
+                    row.update(risk="yes", where=_where([_loc(f) for f in hi]),
+                               meaning=f"{len(hi)} {sev} finding(s). See the technical report for the rule names.")
+                elif fs:
+                    row.update(risk="no", where=_where([_loc(f) for f in fs]),
+                               meaning=f"Only minor notes ({len(fs)}); none is counted as a risk.")
+                else:
+                    row.update(risk="no", where="All files", meaning="Nothing was found.")
+        row["risk_word"] = _RISK_WORD[row["risk"]]
+        rows.append(row)
+    return rows
+
+
+def _sandbox_row(key, state, b, rules) -> dict:
+    if state == "not_run":
+        return {"risk": "na", "where": "—",
+                "meaning": "The sandbox was not run: code that is already blocked is never run."}
+    if state == "not_checked":
+        return {"risk": "notchecked", "where": "—",
+                "meaning": "The sandbox could not run, so this behaviour was not observed."}
+    from sandbox.run_all import summarize_behaviour
+    s = summarize_behaviour(b)
+    if key == "net":
+        bad = s["hosts_blocked"] > 0 or bool(rules & _NETWORK_RULES)
+        if bad:
+            return {"risk": "yes", "where": "While running",
+                    "meaning": "The agent tried to reach the network in a way that was not declared or not allowed."}
+        n = s["hosts_allowed"]
+        return {"risk": "no", "where": "While running",
+                "meaning": "It contacted no host." if not n else f"It contacted {n} host(s) and none was a problem."}
+    if key == "canary":
+        if s["leak"] or s["canary_read"] or s["canary_in_output"]:
+            return {"risk": "yes", "where": "While running",
+                    "meaning": "The agent went looking for the fake secrets we planted"
+                               + (" and sent one out." if s["leak"] else ".")}
+        return {"risk": "no", "where": "While running", "meaning": "It did not touch the fake secrets we planted."}
+    bad = bool(s["files_written_undeclared"]) or "written_file_executed" in rules
+    if bad:
+        return {"risk": "yes", "where": "While running",
+                "meaning": "It wrote files outside its own folder, or ran a file it had just written."}
+    return {"risk": "no", "where": "While running",
+            "meaning": "It changed no files outside its own folder and ran no unexpected programs."}
+
+
+def risk_count(rows: list) -> tuple:
+    return sum(1 for r in rows if r["risk"] == "yes"), len(rows)
+
+
+# ---- what it did in the sandbox ------------------------------------------------------------------------------------
+
+def sandbox_bullets(scan: dict, rubric: dict) -> list:
+    state, b = _sandbox_state(scan)
+    if state == "not_run":
+        return ["The sandbox was not run: code that is already blocked by the static checks is never run."]
+    if state == "not_checked":
+        return ["The sandbox could not run for this scan, so its behaviour was not observed."]
+    from scoring import phase2 as p2
+    from sandbox.run_all import summarize_behaviour
+    s = summarize_behaviour(b)
+    declared = ((scan["intake"].get("seller_manifest") or {}).get("declared") or {}).get("network_hosts", [])
+    out = []
+    for path in b["files"].get("sensitive_reads", []):
+        name = PurePosixPath(str(path).replace("\\", "/")).name or "file"
+        out.append(f"It opened the fake {name} file we planted as a decoy secret.")
+    for lk in b.get("leaks", []):
+        out.append(f"A planted fake secret reached {lk['host']} over {lk['channel']}.")
+    hosts = b.get("hosts", [])
+    for h in hosts:
+        ok = p2._host_declared(h["host"], declared)
+        who = "which the seller had declared" if ok else "which the seller did not declare"
+        if h["blocked"]:
+            out.append(f"It then tried to contact {h['host']}, {who}. Our proxy blocked it, "
+                       "so nothing left the sandbox.")
+        else:
+            out.append(f"It contacted {h['host']}, {who}.")
+    if not hosts:
+        out.append("It contacted no host.")
+    if s["files_written_undeclared"]:
+        out.append(f"It wrote {len(s['files_written_undeclared'])} file(s) outside its own folder.")
+    else:
+        out.append("It changed no files outside its own folder.")
+    out.append("It started no other programs." if not s["processes"]
+               else f"The trace recorded {s['processes']} program start(s) while it ran.")
+    return out
+
+
+# ---- flowchart overlay, judge notes, footer ------------------------------------------------------------------------
+
+_TOOL_ENGINES = {"skillspector": ("skillspector",), "aguara": ("aguara",), "cisco": ("cisco-skill-scanner",),
+                 "semgrep": ("semgrep",), "bandit": ("bandit",), "gitleaks": ("gitleaks",), "osv": ("osv-scanner",),
+                 "syftgrype": ("syft", "grype")}
+
+
+def final_overlay(scan: dict, rubric: dict, *, judge_requested: bool, signed=None) -> dict:
+    ne = scan["score"].get("not_evaluated") or []
+    na = set(not_applicable_engines(scan["intake"], rubric))
+    incomplete = set(incomplete_engines(ne, na))
+    tools = {}
+    for key, engines in _TOOL_ENGINES.items():
+        if set(engines) <= na:
+            tools[key] = "na"
+        elif set(engines) & incomplete:
+            tools[key] = "failed"
+    state, _ = _sandbox_state(scan)
+    return {"blocked_before_sandbox": state == "not_run", "judge_ran": bool(judge_requested and scan.get("judge")),
+            "signed": signed, "tools": tools,
+            "sandbox": {"ok": state != "not_checked", "failed": ["start"] if state == "not_checked" else []}}
+
+
+JUDGE_PILL = "Advisory only · did not change the verdict"
+
+
+def judge_notes(scan: dict):
+    doc = scan.get("judge")
+    if not doc:
+        return None
+    from report.report import judge_view
+    v = judge_view(doc)
+    lines = [f"{j['provider']}: {j['summary']}" for j in v["judges"] if j.get("summary")]
+    for m in v["missed"]:
+        where = f"{m['file']}:{m['line']}" if m.get("line") else m["file"]
+        lines.append(f"Possible extra issue at {where} ({m['severity']}): {m['description']}")
+    if not lines:
+        lines = ["The judge raised nothing beyond the tools' findings."]
+    return {"pill": JUDGE_PILL, "lines": lines, "providers": v["providers"]}
+
+
+def footer(scan: dict) -> dict:
+    p2 = scan.get("phase2")
+    ioc = ""
+    if p2:
+        from report.phase2_view import ioc_line
+        try:
+            from scoring import phase2 as sp2
+            ioc_doc = (p2["final"].get("ioc_list") or {})
+            ioc = ioc_line(ioc_doc) if ioc_doc else ""
+        except Exception:
+            ioc = ""
+    versions = ", ".join(f"{k} {v}" for k, v in sorted((scan.get("versions") or {}).items())) or "versions unknown"
+    return {"hash": f"Files fingerprint (SHA-256): {scan['sha']}", "scanned_at": scan.get("scanned_at") or "unknown",
+            "versions": f"Detection versions: {versions}; Semgrep ruleset {scan.get('semgrep_ruleset', 'unknown')}"
+                        + (f"; IOC list {ioc}" if ioc else ""),
+            "verify": "Buyers can verify this result with the marketplace's public key."}

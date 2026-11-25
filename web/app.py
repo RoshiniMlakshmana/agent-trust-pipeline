@@ -19,6 +19,8 @@ Hardening for a localhost tool:
 """
 from __future__ import annotations
 
+import time
+import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -28,7 +30,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from listing.view import ListingView
 
-from . import render
+from . import render, scanpage, steps, summary, upload
 from .jobs import ScanJobs
 from .markdown_lite import render as render_md
 from .results import list_scans, load_scan
@@ -113,21 +115,42 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
 
     @app.get("/", response_class=HTMLResponse)
     def home():
-        return html(render.home(list_scan_folders(targets_root, extra_roots),
-                                manifests=list_manifests(manifests_root)))
+        return html(scanpage.home(list_scan_folders(targets_root, extra_roots),
+                                  manifests=list_manifests(manifests_root)))
+
+    async def read_limited(request: Request, limit: int):
+        """The request body, or None if it is larger than `limit` (read in chunks, so a huge body is never held)."""
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > limit:
+            return None
+        chunks, n = [], 0
+        async for chunk in request.stream():
+            n += len(chunk)
+            if n > limit:
+                return None
+            chunks.append(chunk)
+        return b"".join(chunks)
 
     @app.post("/scan")
     async def scan(request: Request):
         if not _same_origin(request):
             return html(render.message("Rejected", "Cross-site requests are not accepted."), 403)
-        body = await request.body()
-        if len(body) > _MAX_FORM_BYTES:
-            return html(render.message("Rejected", "Form too large."), 413)
-        form = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace"),
-                                              keep_blank_values=True).items()}
+        multipart = request.headers.get("content-type", "").lower().startswith("multipart/form-data")
+        body = await read_limited(request, upload.MAX_FORM_BYTES if multipart else _MAX_FORM_BYTES)
+        if body is None:
+            return html(render.message("Rejected", "The upload is too large." if multipart else "Form too large."), 413)
         folders = list_scan_folders(targets_root, extra_roots)
         manifests = list_manifests(manifests_root)
+        files = {}
+        if multipart:
+            try:
+                form, files = upload.parse_multipart(request.headers.get("content-type", ""), body)
+            except upload.UploadError as exc:
+                return html(scanpage.home(folders, manifests=manifests, error=str(exc)), 400)
+        else:
+            form = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True).items()}
         kind = form.get("kind", "")
+        unpacked = None
         try:
             manifest = validate_manifest_choice(form.get("manifest"), manifests_root)
             manifest = str(manifest) if manifest is not None else None
@@ -145,10 +168,20 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
                 path = validate_folder(folder, targets_root, extra_roots)
                 job_id = app.state.jobs.submit(source=str(path), commit="", label=folder,
                                                manifest=manifest, judge=judge)
+            elif kind == "zip":
+                entry = files.get("zipfile")
+                if not entry or not entry[1]:
+                    raise ValidationError("Choose a .zip file to upload.")
+                if len(entry[1]) > upload.MAX_ZIP_BYTES:
+                    raise ValidationError("The zip file is larger than 20 MB.")
+                unpacked = out_root / ".uploads" / uuid.uuid4().hex
+                upload.extract_zip(entry[1], unpacked)
+                job_id = app.state.jobs.submit(source=str(unpacked), commit="", label=upload.label_for(entry[0]),
+                                               manifest=manifest, judge=judge, cleanup=str(unpacked))
             else:
-                raise ValidationError("Choose a git URL or a folder.")
-        except ValidationError as exc:
-            return html(render.home(folders, manifests=manifests, error=str(exc), values=form), 400)
+                raise ValidationError("Choose a GitHub link, a folder or a zip file.")
+        except (ValidationError, upload.UploadError) as exc:
+            return html(scanpage.home(folders, manifests=manifests, error=str(exc), values=form), 400)
         return RedirectResponse(f"/scans/{job_id}", status_code=303)
 
     @app.get("/scans/{job_id}", response_class=HTMLResponse)
@@ -156,7 +189,16 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
         job = app.state.jobs.get(job_id)
         if job is None:
             return html(render.message("Not found", "No such scan job."), 404)
-        return html(render.progress(job))
+        now = time.time()
+        scan_doc = None
+        final = None
+        if job.status == "done" and job.result_key:
+            sha, mkey = job.result_key.split("/", 1)
+            scan_doc = load_scan(out_root, sha, mkey)
+        if scan_doc is not None:
+            final = summary.final_overlay(scan_doc, rubric(), judge_requested=job.judge, signed=scan_doc.get("signed"))
+        model = steps.build(job, now, final)
+        return html(scanpage.scan_page(job, model, scan_doc, rubric() if scan_doc is not None else None))
 
     @app.get("/result/{sha}/{mkey}", response_class=HTMLResponse)
     def result(sha: str, mkey: str):
