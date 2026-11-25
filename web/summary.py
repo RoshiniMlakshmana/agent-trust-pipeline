@@ -59,6 +59,11 @@ _SANDBOX_RULES = _NETWORK_RULES | {"manifest_unrestricted_network", "declared_cr
 
 
 def effective(scan: dict) -> dict:
+    """The scan's final result: the sandbox-stage result if this run has one, else the listing's own final gate when it
+    differs from Phase 1 (e.g. the sandbox could not run), else the Phase 1 score. The web layer only sets phase2 and
+    final_override after listing/runmark.verify() tied them to this scan."""
+    if scan.get("final_override"):
+        return scan["final_override"]
     p2 = scan.get("phase2")
     return p2["final"] if p2 else scan["score"]
 
@@ -68,6 +73,10 @@ def _rules(scan: dict) -> list:
 
 
 def verdict(scan: dict) -> dict:
+    if scan.get("untrusted"):                    # the files could not be tied to this scan: fail closed
+        return {"title": REVIEW, "key": "review", "gate": "NotRated",
+                "sentence": f"The result files could not be matched to this scan ({scan['untrusted']}), so no "
+                            "verdict can be given; a person needs to review it."}
     gate = effective(scan).get("gate")
     title = _GATE_TITLE.get(gate, REVIEW)
     sentence = next((RULE_SENTENCES[r] for r in _rules(scan) if r in RULE_SENTENCES), None)

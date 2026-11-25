@@ -45,6 +45,7 @@ class Job:
     listing_id: str | None = None     # the listing this scan created (web/listing_runner.py)
     listing_state: str | None = None  # submitted | scanning | blocked | needs_review | passed | delisted
     listing_reason: str | None = None # why, from the state log
+    run_id: str | None = None         # this scan's run id: only result files stamped with it are shown (listing/runmark.py)
     events: list = field(default_factory=list)   # (time, event, value): the flowchart is drawn from this (web/steps.py)
     cleanup: str | None = None        # a folder to delete when the job ends (an unpacked upload)
 
@@ -137,6 +138,7 @@ class ScanJobs:
                     job.listing_id = info.get("listing_id")
                     job.listing_state = info.get("state")
                     job.listing_reason = info.get("reason")
+                    job.run_id = info.get("run_id")
                     job.status = "done"
             except Exception as exc:          # the UI must survive any scan failure
                 with self._lock:

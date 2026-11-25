@@ -30,6 +30,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from listing.view import ListingView
 
+from listing import runmark
+
 from . import attestation, render, scanpage, steps, summary, upload
 from .jobs import ScanJobs
 from .markdown_lite import render as render_md
@@ -188,7 +190,7 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
         """(True, "") only if the attestation matches this scan and verifies against the CURRENT public key."""
         import os
         from signing.attest import KEY_ENV, public_key_path
-        eff = (scan_doc["phase2"]["final"] if scan_doc.get("phase2") else scan_doc["score"]).get("gate")
+        eff = summary.effective(scan_doc).get("gate")
         try:
             raw = signing_key if signing_key else os.environ.get(KEY_ENV)
             pub = public_key_path(raw) if raw else None
@@ -224,6 +226,19 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
             sha, mkey = job.result_key.split("/", 1)
             scan_doc = load_scan(out_root, sha, mkey)
         if scan_doc is not None:
+            # The folder is shared by every scan of the same files: only files tied to THIS scan may decide the verdict
+            # (listing/runmark.py). Anything missing or disagreeing fails closed to "Needs human review".
+            chk = runmark.verify(Path(out_root) / scan_doc["sha"] / scan_doc["manifest_key"], job.run_id, job.gate)
+            if not chk.ok:
+                scan_doc["untrusted"], scan_doc["phase2"] = chk.reason, None
+            else:
+                if not chk.use_phase2:
+                    scan_doc["phase2"] = None
+                if job.gate != scan_doc["score"].get("gate") and not scan_doc["phase2"]:
+                    scan_doc["final_override"] = {"gate": job.gate, "composite_grade": None, "subscores": {},
+                                                  "gate_reason": {"rules": list((chk.mark or {}).get("final_rules") or []),
+                                                                  "triggers": []}}
+        if scan_doc is not None and not scan_doc.get("untrusted"):
             scan_doc["signed"], scan_doc["signed_reason"] = signed_status(job, scan_doc)
             final = summary.final_overlay(scan_doc, rubric(), judge_requested=job.judge, signed=scan_doc["signed"])
         model = steps.build(job, now, final)

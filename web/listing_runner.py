@@ -82,5 +82,6 @@ def make_runner(*, run_pipeline=None, sandbox_fn=None, fetch_fn=None, sandbox_im
         progress("stage", "listing")
         last = store.log(lid)[-1]
         out_dir, score = _result_of(out, last)
-        return out_dir, score, "", {"listing_id": lid, "state": rec["state"], "reason": last["reason"]}
+        return out_dir, score, "", {"listing_id": lid, "state": rec["state"], "reason": last["reason"],
+                                    "run_id": (last.get("evidence") or {}).get("run_id")}
     return runner

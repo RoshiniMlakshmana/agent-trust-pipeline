@@ -113,7 +113,19 @@ def _table(rows: list) -> str:
     return f'<div class="tablewrap"><table class="checks"><thead>{head}</thead><tbody>{body}</tbody></table></div>'
 
 
+def _untrusted(job, scan: dict, model: dict) -> str:
+    """The files in the output folder could not be tied to this scan: only the verdict, why, and the listing line."""
+    from listing.states import LABELS
+    v = summary.verdict(scan)
+    quarantine = LABELS.get(job.listing_state, job.listing_state) if job.listing_state else "Not listed (no listing created)"
+    return (f'<div class="card complete"><strong>The scan finished</strong> · {e(steps.fmt_secs(model["elapsed"]))}</div>'
+            f'<div class="banner {e(v["key"])}"><div class="banner-title">{e(v["title"])}</div><p>{e(v["sentence"])}</p>'
+            f'<p class="banner-row"><span>Grade: none (not rated)</span><span>Quarantine: {e(quarantine)}</span></p></div>')
+
+
 def _result(job, scan: dict, rubric: dict, model: dict) -> str:
+    if scan.get("untrusted"):
+        return _untrusted(job, scan, model)
     v = summary.verdict(scan)
     rows = summary.checks(scan, rubric)
     n_risk, z = summary.risk_count(rows)

@@ -20,7 +20,7 @@ import functools
 import json
 from pathlib import Path
 
-from . import detection, tooldiff
+from . import detection, runmark, tooldiff
 
 
 def _read(path: Path, default=None):
@@ -77,8 +77,18 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
             vers = (versions_fn or detection.current_versions)()                # what this result is produced with
         except Exception:                                                         # versions are provenance, not a gate
             vers = {}
-        res = _run(scan_dir, vers)
+        run_id = runmark.new_run_id()                    # ties the result files to THIS scan (listing/runmark.py)
+        res = _run(scan_dir, vers, run_id)
         res["versions"] = vers
+        res["run_id"] = run_id
+        ev = res.setdefault("evidence", {})
+        ev["run_id"] = run_id
+        shown = str(ev.get("result") or "")
+        if "/" in shown:                                 # written LAST: run id, Phase 1 gate, final gate, sandbox result?
+            sha, key = shown.split("/", 1)
+            rules = ((ev.get("gate_reason") or {}).get("rules")) or (["behaviour_not_evaluated"] if res.get("incomplete") else [])
+            runmark.write(Path(out_root) / sha / key, run_id, files_sha256=sha, phase1_gate=ev.get("phase1_gate"),
+                          final_gate=res.get("gate"), final_rules=rules)
         return res
 
     def attest_result(out_dir, vers, **info):
@@ -91,7 +101,7 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
         except Exception as exc:
             return {"signed": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
 
-    def _run(scan_dir, vers):
+    def _run(scan_dir, vers, run_id):
         from scoring import phase2
         from sandbox import exercise, ioc
 
@@ -113,6 +123,7 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
                               manifest=manifest, progress=phase1_progress,
                               cache_dir=str(Path(out_root) / ".scan_cache"))[:2]
         out_dir = Path(out_dir)
+        runmark.clear(out_dir)          # an earlier scan of the same files left its score_v2.json here: it is not this scan's
         sha, key, p1_gate = out_dir.parent.name, out_dir.name, score.get("gate")
         stages = [{"stage": "phase1", "gate": p1_gate}, _judge_stage(out_dir, judge)]
         ev = {"phase1_gate": p1_gate, "gate_reason": score.get("gate_reason"), "result": f"{sha}/{key}"}
@@ -146,6 +157,7 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
         final = phase2.final_score(score, inputs, behaviour, declared, phase2.load_rubric_v2(),
                                    ioc.load_approved() if iocs == "approved" else iocs)
         final["files_sha256"] = sha
+        final["run_id"] = run_id
         (out_dir / "score_v2.json").write_text(json.dumps(final, indent=2) + "\n", encoding="utf-8", newline="\n")
         gate = final["gate"]
         stages += [{"stage": "phase2", "gate": final.get("phase2_gate")}, {"stage": "final", "gate": gate}]
