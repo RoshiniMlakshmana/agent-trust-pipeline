@@ -49,7 +49,6 @@ def load_scan(out_root, sha: str, mkey: str):
         "intake": intake,
         "findings": findings if isinstance(findings, list) else [],
         "meta": meta,
-        "signed": _attestation_matches(d, sha, (phase2["final"] if phase2 else score).get("gate")),
         "judge": _read_json(d / "judge.json"),     # advisory; None when not run
         "phase2": phase2,                          # behaviour.json + score_v2.json, or None
         "roles": roles,
@@ -59,21 +58,6 @@ def load_scan(out_root, sha: str, mkey: str):
         "grype_db": meta.get("grype_db") or {},
         "semgrep_ruleset": meta.get("semgrep_ruleset") or "unknown",
     }
-
-
-def _attestation_matches(d: Path, sha: str, gate) -> bool:
-    """True only if the bundle in this folder is for THESE files and THIS final gate. The folder is keyed by the files
-    hash, so a later scan of the same files overwrites the result but not an older bundle; a stale one is not "signed".
-    Only the statement is read here; buyers verify the signature with the public key."""
-    bundle = d / "attestation.sigstore.json"
-    if not bundle.is_file():
-        return False
-    try:
-        from signing.attest import read_statement
-        pred = read_statement(bundle)["predicate"]
-    except Exception:
-        return False
-    return pred.get("files_sha256") == sha and pred.get("final_gate") == gate
 
 
 def _source_label(intake) -> str:

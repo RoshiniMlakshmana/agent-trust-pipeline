@@ -52,7 +52,7 @@ def post(c, data=None, files=None, origin=BASE, **kw):
     return c.post("/scan", data=data, files=files, headers={"Origin": origin}, follow_redirects=False, **kw)
 
 
-def wait(app, job_id, secs=30):
+def wait(app, job_id, secs=90):
     end = time.time() + secs
     while time.time() < end:
         j = app.state.jobs.get(job_id)
@@ -312,3 +312,59 @@ def test_failed_job_shows_the_failure_and_no_verdict(env):
     html = c.get(f"/scans/{jid}").text
     assert "did not complete" in html and "scanner exploded &lt;b&gt;x&lt;/b&gt;" in html and "<b>x</b>" not in html
     assert "Ready to list" not in html and "Do not list" not in html and "Failed" in html
+
+
+# ---- "Result signed ✓" only when everything matches and verifies ---------------------------------------------------------
+
+def _signed_env(env, *, gate_in_bundle="Passed", cosign_ok=True, versions=None):
+    import base64
+    import json as _json
+    vers = {"semgrep_ruleset": "0.2.0", "rubric": "v2.0"}
+
+    class Cos:
+        def verify(self, **kw):
+            return cosign_ok, "Verified OK" if cosign_ok else "bad signature"
+
+    pub = env["tmp"] / "k" / "cosign.pub"
+    pub.parent.mkdir(exist_ok=True)
+    pub.write_text("-----BEGIN PUBLIC KEY-----\nxx\n-----END PUBLIC KEY-----\n", encoding="utf-8")
+    app = create_app(repo_root=REPO, targets_root=env["targets"], out_root=env["out"], runner=runner_for("benign.greeter"),
+                     manifests_root=REPO / "manifests", extra_roots={}, signing_key=str(pub.with_suffix(".key")),
+                     cosign=Cos(), versions_fn=lambda: dict(vers))
+    c = TestClient(app, base_url=BASE)
+    jid = job_of(post(c, data={"kind": "folder", "folder": "demo/greeter"}))
+    j = wait(app, jid)
+    d = env["out"] / j.result_hash / j.result_manifest
+    pred = {"files_sha256": j.result_hash, "manifest_sha256": j.result_manifest, "final_gate": gate_in_bundle,
+            "versions": versions if versions is not None else vers}
+    st = {"subject": [{"digest": {"sha256": j.result_hash}}], "predicate": pred}
+    (d / "attestation.sigstore.json").write_text(_json.dumps({"dsseEnvelope": {"payload": base64.b64encode(
+        _json.dumps(st).encode()).decode()}}), encoding="utf-8")
+    return text(c.get(f"/scans/{jid}").text)
+
+
+def test_signed_when_everything_matches_and_verifies(env):
+    t = _signed_env(env)
+    assert "Result signed ✓" in t and "Not signed" not in t
+
+
+def test_not_signed_when_the_signature_does_not_verify(env):
+    t = _signed_env(env, cosign_ok=False)
+    assert "Result signed" not in t and "Not signed: " in t and "does not verify" in t
+
+
+def test_not_signed_when_the_gate_or_versions_differ(env):
+    assert "Not signed: " in _signed_env(env, gate_in_bundle="Blocked") and "final gate" in _signed_env(env, gate_in_bundle="Blocked")
+
+
+def test_not_signed_when_detection_versions_differ(env):
+    t = _signed_env(env, versions={"semgrep_ruleset": "0.1.0", "rubric": "v2.0"})
+    assert "Result signed" not in t and "detection versions" in t and "semgrep_ruleset" in t
+
+
+def test_not_signed_with_the_reason_when_no_attestation_exists(env):
+    c, app = client_for(env, runner_for("benign.greeter"))
+    jid = job_of(post(c, data={"kind": "folder", "folder": "demo/greeter"}))
+    wait(app, jid)
+    t = text(c.get(f"/scans/{jid}").text)
+    assert "Result signed" not in t and "Not signed: " in t

@@ -46,13 +46,21 @@ Results are signed with a key that **you** create; no key is shipped in the repo
 
 ```sh
 python -m signing install-cosign                       # pinned release, checksum verified
-export COSIGN_PASSWORD='choose-a-password'
+export COSIGN_PASSWORD='choose-a-password'             # only for this one command
 export ATP_SIGNING_KEY=/var/lib/atp-ui/signing/cosign.key    # a path inside Ubuntu, outside the repo
 python -m signing keygen
 ```
 
-Keep the private key and password to yourself. Without a signing key, scans still work and results are recorded as
-"not signed".
+The UI service reads these two settings from `/etc/atp-ui/signing.env` (root-owned, mode 600), which
+`scripts/start_ui_full.sh` creates with an empty password. Put your password in it without typing it on a command line:
+
+```sh
+wsl -d Ubuntu -u root -- bash /mnt/c/Users/<you>/agent-trust-pipeline/scripts/set_signing_password.sh
+```
+
+Keep the private key and password to yourself. Without a working key, scans still work and the page shows
+"Not signed: <reason>". "Result signed ✓" appears only when the attestation matches the scan's files hash, manifest,
+final gate and detection versions and verifies against the current public key.
 
 ## 4. Start the UI
 

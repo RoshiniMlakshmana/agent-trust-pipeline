@@ -34,8 +34,12 @@ python -m signing keygen                              # writes that key (mode 60
 The private key never lives in the repository (`keys/` stays git-ignored only as a safety net, and nothing reads it).
 `ATP_SIGNING_KEY` is required: without it, or if it points to a missing file, signing fails with an error that says so,
 and the result is recorded as "not signed" (a signing problem never changes a gate). `scripts/start_ui_full.sh` uses
-`/var/lib/atp-ui/signing/cosign.key` by default, makes it owned by the UI user, and passes the path (never the key) to the
-UI. `COSIGN_PASSWORD` is passed by name only. The key is readable by the UI process: a separate signing service would
+`/var/lib/atp-ui/signing/cosign.key` by default and makes it owned by the UI user. The service gets `ATP_SIGNING_KEY` and
+`COSIGN_PASSWORD` from `/etc/atp-ui/signing.env` (owner root, mode 600, created once with an empty password and never
+overwritten), which systemd loads with `EnvironmentFile=`; nothing is read from the repository and nothing is printed or
+logged. Add your password with `scripts/set_signing_password.sh`. The scan page shows "Result signed ✓" only if the
+attestation names this scan's files hash, manifest hash and final gate, was made with the detection versions the scan
+was checked with, and verifies against the current public key; otherwise "Not signed: <reason>" (web/attestation.py). The key is readable by the UI process: a separate signing service would
 be stronger.
 
 Buyers get the public key from the UI at `/signing/cosign.pub` (served from the `.pub` beside the private key; never

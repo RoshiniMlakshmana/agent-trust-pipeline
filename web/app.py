@@ -30,7 +30,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from listing.view import ListingView
 
-from . import render, scanpage, steps, summary, upload
+from . import attestation, render, scanpage, steps, summary, upload
 from .jobs import ScanJobs
 from .markdown_lite import render as render_md
 from .results import list_scans, load_scan
@@ -82,7 +82,7 @@ def _same_origin(request: Request) -> bool:
 
 def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
                manifests_root=None, allowed_hosts=LOCAL_HOSTS, listings_root=None, extra_roots=None,
-               signing_key=None) -> FastAPI:
+               signing_key=None, cosign=None, versions_fn=None) -> FastAPI:
     repo_root = Path(repo_root).resolve()
     targets_root = Path(targets_root) if targets_root else repo_root / "targets"
     manifests_root = Path(manifests_root) if manifests_root else repo_root / "manifests"
@@ -184,6 +184,34 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
             return html(scanpage.home(folders, manifests=manifests, error=str(exc), values=form), 400)
         return RedirectResponse(f"/scans/{job_id}", status_code=303)
 
+    def signed_status(job, scan_doc):
+        """(True, "") only if the attestation matches this scan and verifies against the CURRENT public key."""
+        import os
+        from signing.attest import KEY_ENV, public_key_path
+        eff = (scan_doc["phase2"]["final"] if scan_doc.get("phase2") else scan_doc["score"]).get("gate")
+        try:
+            raw = signing_key if signing_key else os.environ.get(KEY_ENV)
+            pub = public_key_path(raw) if raw else None
+            versions = None
+            if job.listing_id:
+                try:
+                    versions = (listings_view.get(job.listing_id) or {}).get("checked_with")
+                except Exception:
+                    versions = None
+            if not versions:
+                from listing import detection
+                versions = (versions_fn or detection.current_versions)()
+            cos = cosign
+            if cos is None:
+                from signing.cosign import Cosign, find_cosign
+                binary = find_cosign()
+                cos = Cosign(binary=binary) if binary else None
+            return attestation.status(Path(out_root) / scan_doc["sha"] / scan_doc["manifest_key"], sha=scan_doc["sha"],
+                                      manifest_key=scan_doc["manifest_key"], gate=eff, versions=versions, pub=pub,
+                                      cosign=cos)
+        except Exception:                      # never let a signing problem break the page
+            return False, "the signature could not be checked on this server"
+
     @app.get("/scans/{job_id}", response_class=HTMLResponse)
     def scan_progress(job_id: str):
         job = app.state.jobs.get(job_id)
@@ -196,7 +224,8 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
             sha, mkey = job.result_key.split("/", 1)
             scan_doc = load_scan(out_root, sha, mkey)
         if scan_doc is not None:
-            final = summary.final_overlay(scan_doc, rubric(), judge_requested=job.judge, signed=scan_doc.get("signed"))
+            scan_doc["signed"], scan_doc["signed_reason"] = signed_status(job, scan_doc)
+            final = summary.final_overlay(scan_doc, rubric(), judge_requested=job.judge, signed=scan_doc["signed"])
         model = steps.build(job, now, final)
         return html(scanpage.scan_page(job, model, scan_doc, rubric() if scan_doc is not None else None))
 

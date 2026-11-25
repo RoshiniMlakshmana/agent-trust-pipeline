@@ -3,6 +3,9 @@
 The UI runs inside the Ubuntu WSL distro (where the gVisor engine is); from Windows the script re-runs itself
 there with wsl.exe. These tests check the script's text and syntax (they cannot start WSL or docker).
 """
+import os
+
+import pytest
 import re
 import subprocess
 from pathlib import Path
@@ -125,3 +128,91 @@ def test_the_remount_uses_metadata_so_ownership_can_be_set_and_claims_the_output
     assert "metadata,uid=$UI_UID,gid=$UI_GID" in TEXT
     assert re.search(r'chown -R "\$UI_USER:\$UI_USER" "\$OUT"', TEXT)
     assert "metadata" in TEXT[TEXT.index("findmnt"):TEXT.index("findmnt") + 200]     # an old mount without it is replaced
+
+
+# ---- signing settings come from /etc/atp-ui/signing.env, loaded by systemd; never from the repo, never printed -------------
+
+def test_the_unit_loads_signing_settings_from_the_root_owned_env_file():
+    assert "/etc/atp-ui/signing.env" in TEXT
+    assert "EnvironmentFile=" in TEXT
+    assert "--property=EnvironmentFile=" in TEXT.replace('"', "")
+
+
+def test_the_env_file_is_created_root_owned_mode_600_with_an_empty_password_and_never_overwritten():
+    assert "install -d -o root -g root -m 700" in TEXT and 'SIGNING_ENV="${ATP_SIGNING_ENV:-/etc/atp-ui/signing.env}"' in TEXT
+    assert "umask 077" in TEXT
+    assert "COSIGN_PASSWORD=\\n" in TEXT                                        # written empty (printf format)
+    assert "chmod 600" in TEXT and "chown root:root" in TEXT
+    assert "[ -e " in TEXT or "[ -f " in TEXT                                  # only created if missing
+
+
+def test_the_script_does_not_pass_the_key_or_password_through_the_environment_any_more():
+    assert "COSIGN_PASSWORD/u" not in TEXT and "ATP_SIGNING_KEY/u" not in TEXT
+    assert "--setenv=COSIGN_PASSWORD" not in TEXT and "--setenv=ATP_SIGNING_KEY" not in TEXT
+
+
+def test_nothing_prints_or_logs_the_password_or_the_env_file_contents():
+    for bad in ("cat /etc/atp-ui", "cat \"$SIGNING_ENV\"", 'echo "$COSIGN', "echo $COSIGN", "printenv COSIGN", "set -x"):
+        assert bad not in TEXT, bad
+
+
+def test_the_repository_never_holds_the_env_file():
+    gi = (REPO / ".gitignore").read_text(encoding="utf-8")
+    assert not (REPO / "signing.env").exists() and "signing.env" in gi
+
+
+# ---- scripts/set_signing_password.sh: the user adds their own password ---------------------------------------------------------
+
+PWD_SCRIPT = REPO / "scripts" / "set_signing_password.sh"
+
+
+def _run_pwd(tmp_path, password, existing="ATP_SIGNING_KEY=/var/lib/atp-ui/signing/cosign.key\nCOSIGN_PASSWORD=\n"):
+    import os
+    envfile = tmp_path / "signing.env"
+    envfile.write_text(existing, encoding="utf-8")
+    os.chmod(envfile, 0o600) if os.name != "nt" else None
+    r = subprocess.run(["bash", str(PWD_SCRIPT)], input=password + "\n", capture_output=True, text=True,
+                       env={**os.environ, "ATP_SIGNING_ENV": str(envfile), "ATP_SKIP_ROOT_CHECK": "1"}, cwd=REPO)
+    return r, envfile
+
+
+def test_the_password_script_exists_with_valid_syntax_and_lf_only():
+    assert PWD_SCRIPT.is_file()
+    assert subprocess.run(["bash", "-n", "scripts/set_signing_password.sh"], capture_output=True, cwd=REPO).returncode == 0
+    assert b"\r" not in PWD_SCRIPT.read_bytes()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="runs the script with bash and POSIX paths; covered in the test container")
+def test_the_password_script_sets_only_the_password_line_and_prints_nothing_secret(tmp_path):
+    r, f = _run_pwd(tmp_path, "hunter2-secret")
+    assert r.returncode == 0, r.stderr
+    text = f.read_text(encoding="utf-8")
+    assert text.splitlines()[0] == "ATP_SIGNING_KEY=/var/lib/atp-ui/signing/cosign.key"
+    assert 'COSIGN_PASSWORD="hunter2-secret"' in text and text.count("COSIGN_PASSWORD") == 1
+    assert "hunter2-secret" not in r.stdout + r.stderr
+
+
+@pytest.mark.skipif(os.name == "nt", reason="runs the script with bash and POSIX paths; covered in the test container")
+def test_the_password_script_handles_quotes_backslashes_and_dollar_signs(tmp_path):
+    r, f = _run_pwd(tmp_path, 'a"b\\c$d e#f')                       # the password: a"b\c$d e#f
+    assert r.returncode == 0, r.stderr
+    # systemd quoting: " and \ are escaped, $ is literal
+    assert 'COSIGN_PASSWORD="a\\"b\\\\c$d e#f"' in f.read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="runs the script with bash and POSIX paths; covered in the test container")
+def test_the_password_script_keeps_mode_600_and_refuses_an_empty_password(tmp_path):
+    import os
+    r, f = _run_pwd(tmp_path, "pw")
+    if os.name != "nt":
+        assert (f.stat().st_mode & 0o777) == 0o600
+    r2, f2 = _run_pwd(tmp_path / "x" if (tmp_path / "x").mkdir() is None else tmp_path, "")
+    assert r2.returncode != 0 and "empty" in (r2.stdout + r2.stderr).lower()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="runs the script with bash and POSIX paths; covered in the test container")
+def test_the_password_script_fails_clearly_when_the_file_does_not_exist(tmp_path):
+    import os
+    r = subprocess.run(["bash", str(PWD_SCRIPT)], input="pw\n", capture_output=True, text=True,
+                       env={**os.environ, "ATP_SIGNING_ENV": str(tmp_path / "nope.env"), "ATP_SKIP_ROOT_CHECK": "1"}, cwd=REPO)
+    assert r.returncode != 0 and "start_ui_full.sh" in (r.stdout + r.stderr)

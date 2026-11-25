@@ -123,7 +123,7 @@ def _result(job, scan: dict, rubric: dict, model: dict) -> str:
         grade_sentence(eff, rubric) if eff.get("composite_grade") else "none (not rated)")
     from listing.states import LABELS
     quarantine = LABELS.get(job.listing_state, job.listing_state) if job.listing_state else "Not listed (no listing created)"
-    signed = "Result signed ✓" if scan.get("signed") else "Not signed (no signing key was configured)"
+    signed = "Result signed ✓" if scan.get("signed") else f"Not signed: {scan.get('signed_reason') or 'no attestation was made for this scan'}"
     total_time = steps.fmt_secs(model["elapsed"])
     parts = [
         f'<div class="card complete"><strong>All 7 phases finished</strong> · {model["done"]} of {model["total"]} '

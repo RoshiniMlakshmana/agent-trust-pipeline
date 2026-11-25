@@ -20,8 +20,8 @@
 # the sandbox; on both engines that is equivalent to root over docker, so keep the UI local and single-user.
 # Its Python environment is root-owned, so the UI cannot change its own code or dependencies.
 #
-# The NVIDIA_API_KEY for the judge and the COSIGN_PASSWORD for signing results (docs/attestation.md) are passed through the
-# environment only (WSLENV, then the unit by name); they are never written anywhere.
+# The NVIDIA_API_KEY for the judge is passed through the environment only (WSLENV, then the unit by name); it is never
+# written anywhere. The signing settings come from /etc/atp-ui/signing.env instead (docs/attestation.md, below).
 
 set -euo pipefail
 
@@ -39,7 +39,7 @@ if ! in_wsl; then
   # Git Bash path /c/Users/... -> WSL path /mnt/c/Users/...
   WREPO="$(printf '%s' "$REPO" | sed -E 's#^/([a-zA-Z])/#/mnt/\L\1/#')"
   export PORT
-  export WSLENV="NVIDIA_API_KEY/u:COSIGN_PASSWORD/u:ATP_SIGNING_KEY/u:PORT/u:ATP_UI_VENV/u:ATP_UI_USER/u:ATP_OUT/u${WSLENV:+:$WSLENV}"
+  export WSLENV="NVIDIA_API_KEY/u:PORT/u:ATP_UI_VENV/u:ATP_UI_USER/u:ATP_OUT/u${WSLENV:+:$WSLENV}"
   export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
   exec wsl.exe -d "$DISTRO" -u root -- bash "$WREPO/scripts/start_ui_full.sh"
 fi
@@ -63,9 +63,24 @@ fi
 usermod -aG docker "$UI_USER"
 install -d -o "$UI_USER" -g "$UI_USER" -m 700 "$UI_HOME"
 
-# The signing key lives in the UI user's private directory inside the distro, never in the repository (docs/attestation.md).
-# ATP_SIGNING_KEY overrides the path (a path inside the distro). Only the path is passed to the unit, never the key.
-SIGNING_KEY="${ATP_SIGNING_KEY:-$UI_HOME/signing/cosign.key}"
+# Signing settings (ATP_SIGNING_KEY = the path of the private key, COSIGN_PASSWORD = its password) live in
+# /etc/atp-ui/signing.env: owned by root, mode 600, never in the repository, never printed or logged. systemd reads it
+# (EnvironmentFile=) when it starts the unit, so the UI user cannot read the file itself and nothing passes through
+# the Windows environment. Created once, with an empty password, if it is missing; never overwritten. Add your password
+# with scripts/set_signing_password.sh. The key itself stays in the UI user's private directory inside the distro.
+SIGNING_ENV="${ATP_SIGNING_ENV:-/etc/atp-ui/signing.env}"
+SIGNING_KEY="$UI_HOME/signing/cosign.key"
+if [ ! -e "$SIGNING_ENV" ]; then
+  install -d -o root -g root -m 700 "$(dirname "$SIGNING_ENV")"
+  ( umask 077
+    printf 'ATP_SIGNING_KEY=%s\nCOSIGN_PASSWORD=\n' "$SIGNING_KEY" > "$SIGNING_ENV" )
+  chown root:root "$SIGNING_ENV"
+  chmod 600 "$SIGNING_ENV"
+  echo "created $SIGNING_ENV (root, mode 600) with an empty COSIGN_PASSWORD; add yours with scripts/set_signing_password.sh" >&2
+fi
+# the key path named in the file (read quietly: the password line is never read or shown)
+SIGNING_KEY="$(sed -n 's/^ATP_SIGNING_KEY=//p' "$SIGNING_ENV" | head -n1 | tr -d '"')"
+[ -n "$SIGNING_KEY" ] || die "$SIGNING_ENV has no ATP_SIGNING_KEY line"
 install -d -o "$UI_USER" -g "$UI_USER" -m 700 "$(dirname "$SIGNING_KEY")"
 if [ -f "$SIGNING_KEY" ]; then
   chown "$UI_USER:$UI_USER" "$SIGNING_KEY" "${SIGNING_KEY%.key}.pub" 2>/dev/null || true
@@ -145,7 +160,8 @@ RUN=(systemd-run --quiet --collect --wait --pipe --unit="$UNIT" --uid="$UI_USER"
   --setenv=GIT_AUTHOR_NAME=atp --setenv=GIT_AUTHOR_EMAIL=atp@example.invalid
   --setenv=GIT_COMMITTER_NAME=atp --setenv=GIT_COMMITTER_EMAIL=atp@example.invalid
   --setenv=GIT_CONFIG_NOSYSTEM=1 --setenv=GIT_CONFIG_GLOBAL=/dev/null
-  --setenv=NVIDIA_API_KEY --setenv=COSIGN_PASSWORD --setenv=ATP_SIGNING_KEY="$SIGNING_KEY")
+  --property=EnvironmentFile="$SIGNING_ENV"
+  --setenv=NVIDIA_API_KEY)
 
 echo "Agent Trust Pipeline UI (full flow, as $UI_USER) -> http://127.0.0.1:${PORT}/   (Ctrl+C to stop)"
 "${RUN[@]}" "$VENV/bin/python" -m web --host 127.0.0.1 --port "$PORT" --out "$OUT"

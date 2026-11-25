@@ -55,3 +55,4 @@ fixtures/malicious-intent/*
 
 # Local classifier weights (python -m intent fetch-classifier; see docs/intent.md): gated, never committed
 models/
+signing.env

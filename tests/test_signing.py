@@ -521,17 +521,17 @@ def test_keys_and_tools_are_git_ignored():
     assert re.search(r"^keys/", ig, re.M) and re.search(r"^tools/", ig, re.M)
 
 
-def test_the_ui_script_forwards_the_signing_settings_by_name_only():
+def test_the_ui_script_loads_the_signing_settings_from_the_root_owned_env_file_not_the_environment():
     text = (REPO / "scripts" / "start_ui_full.sh").read_text(encoding="utf-8")
-    assert "--setenv=COSIGN_PASSWORD" in text and "--setenv=COSIGN_PASSWORD=" not in text
-    assert "COSIGN_PASSWORD/u" in text and "ATP_SIGNING_KEY" in text and "ATP_COSIGN_KEY" not in text
+    assert "--property=EnvironmentFile=" in text and "/etc/atp-ui/signing.env" in text
+    assert "--setenv=COSIGN_PASSWORD" not in text and "--setenv=ATP_SIGNING_KEY" not in text
+    assert "COSIGN_PASSWORD/u" not in text and "ATP_COSIGN_KEY" not in text
 
 
 def test_the_ui_script_keeps_the_signing_key_in_the_ui_users_private_directory_not_the_repo():
     text = (REPO / "scripts" / "start_ui_full.sh").read_text(encoding="utf-8")
-    assert 'SIGNING_KEY="${ATP_SIGNING_KEY:-$UI_HOME/signing/cosign.key}"' in text      # default: /var/lib/atp-ui/signing/
+    assert 'SIGNING_KEY="$UI_HOME/signing/cosign.key"' in text                         # default: /var/lib/atp-ui/signing/
     assert 'install -d -o "$UI_USER" -g "$UI_USER" -m 700 "$(dirname "$SIGNING_KEY")"' in text
-    assert '--setenv=ATP_SIGNING_KEY="$SIGNING_KEY"' in text                           # a path, never the key
     assert "$REPO/keys" not in text
 
 

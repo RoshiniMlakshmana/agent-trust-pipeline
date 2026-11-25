@@ -237,35 +237,3 @@ def test_footer_has_hash_date_versions_and_the_verify_line():
     f = summary.footer(scan())
     assert SHA in f["hash"] and f["scanned_at"] == "2026-11-24 10:00 UTC"
     assert "public key" in f["verify"] and "safe" not in f["verify"].lower()
-
-
-# ---- "Result signed" only for an attestation that matches THIS result --------------------------------------------
-
-def _out_with_bundle(tmp_path, bundle_gate, score_gate="Passed"):
-    import base64
-    import json
-    from web import results
-    d = tmp_path / SHA / "no-manifest"
-    d.mkdir(parents=True)
-    (d / "score.json").write_text(json.dumps(score(score_gate)), encoding="utf-8")
-    (d / "intake.json").write_text(json.dumps(intake()), encoding="utf-8")
-    st = {"subject": [{"name": f"files:{SHA}", "digest": {"sha256": SHA}}],
-          "predicate": {"files_sha256": SHA, "final_gate": bundle_gate}}
-    payload = base64.b64encode(json.dumps(st).encode()).decode()
-    (d / "attestation.sigstore.json").write_text(json.dumps({"dsseEnvelope": {"payload": payload}}), encoding="utf-8")
-    return results.load_scan(tmp_path, SHA, "no-manifest")
-
-
-def test_signed_when_the_attestation_matches_the_result(tmp_path):
-    assert _out_with_bundle(tmp_path, "Passed")["signed"] is True
-
-
-def test_a_stale_attestation_for_a_different_gate_is_not_shown_as_signed(tmp_path):
-    assert _out_with_bundle(tmp_path, "Passed", score_gate="NotRated")["signed"] is False
-
-
-def test_an_unreadable_attestation_is_not_signed(tmp_path):
-    scan_doc = _out_with_bundle(tmp_path, "Passed")
-    (tmp_path / SHA / "no-manifest" / "attestation.sigstore.json").write_text("not json", encoding="utf-8")
-    from web import results
-    assert results.load_scan(tmp_path, SHA, "no-manifest")["signed"] is False
