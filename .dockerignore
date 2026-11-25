@@ -4,6 +4,7 @@
 !docker/
 !scripts/
 !sandbox/
+!intake/hostmatch.py
 sandbox/__pycache__/
 sandbox/proxy/__pycache__/
 docker/locks/Dockerfile.lockgen

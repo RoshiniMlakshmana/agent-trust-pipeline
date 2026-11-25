@@ -103,3 +103,8 @@ def test_the_proxy_image_ships_hostmatch_beside_the_allowlist():
 def test_the_allowlist_uses_intake_hostmatch():
     text = (REPO / "sandbox" / "allowlist.py").read_text(encoding="utf-8")
     assert "hostmatch" in text and "is_overbroad" in text
+
+
+def test_the_docker_build_context_lets_the_proxy_image_copy_hostmatch():
+    di = (REPO / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "!intake/hostmatch.py" in di and "*" in di          # one file only, not the whole intake package
