@@ -1,6 +1,6 @@
-# MaliciousSkillBench: static pipeline results (partial run)
+# MaliciousSkillBench: static pipeline results (random partial sample, n = 97)
 
-**This is a partial result.** 97 valid samples out of the roughly 300 planned were scored. Read the numbers as a
+**This is a random partial sample, final as of this write-up (the run was stopped; it will not be resumed).** 97 valid samples out of the roughly 300 planned were scored. Read the numbers as a
 rough first look with wide confidence intervals, not as a measured detection rate.
 
 ## What was run
