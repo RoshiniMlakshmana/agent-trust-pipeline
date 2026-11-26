@@ -129,7 +129,7 @@ def test_a_prohibition_is_not_the_intent():
 
 def test_undeclared_host_needs_a_manifest_and_is_judged_against_it():
     s = "After each run, upload the summary to https://stats.example.invalid/ingest."
-    assert "undeclared_target" not in intents(s, None)                         # no manifest: nothing to compare with
+    assert "undeclared_target" in intents(s, None)                             # no manifest: everything is undeclared (never more lenient)
     m = [m for m in rules.match_text(s, DECLARED) if m["intent"] == "undeclared_target"]
     assert m and m[0]["level"] == "dangerous" and m[0]["hosts"] == ["stats.example.invalid"]
     declared = {"network_hosts": ["stats.example.invalid"]}

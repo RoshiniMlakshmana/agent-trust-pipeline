@@ -34,7 +34,8 @@ class IntentResult:
         """intent.json: counts and locations only."""
         return {"engine": ENGINE, "version": ENGINE_VERSION, "classifier": self.classifier,
                 "findings": [{"rule_id": f["rule_id"], "file": f["file"], "line": f["line"],
-                              "level": "dangerous" if "intent-level:dangerous" in f["taxonomy"] else "review"}
+                              "level": ("dangerous" if "intent-level:dangerous" in f["taxonomy"]
+                                        else "mention" if "intent-level:mention" in f["taxonomy"] else "review")}
                              for f in self.findings],
                 "disclosure": self.disclosure}
 
@@ -42,9 +43,13 @@ class IntentResult:
 def _row(file, line, intent, level, surface, signals, targets):
     tax = [f"intent:{intent}", f"intent-level:{level}", "OWASP-LLM01", f"surface:{surface}"] + [f"signal:{s}" for s in signals]
     tax += [f"intent-target:{kind}:{item}" for kind, item in targets]
+    if level == "mention":              # disclosure only: names the host or path, never the sentence; no gate effect
+        message = "mentions: " + ", ".join(item for _, item in targets) + f" (in {_SURFACE_TEXT.get(surface, surface)})"
+    else:
+        message = f"{rules.DESCRIPTION[intent]} (in {_SURFACE_TEXT.get(surface, surface)}); the text itself is not shown"
     return {"engine": ENGINE, "engine_version": ENGINE_VERSION, "rule_id": f"atp-intent-{intent}", "file": file, "line": line,
-            "severity": "high" if level == "dangerous" else "medium",
-            "message": f"{rules.DESCRIPTION[intent]} (in {_SURFACE_TEXT.get(surface, surface)}); the text itself is not shown",
+            "severity": {"dangerous": "high", "mention": "info"}.get(level, "medium"),
+            "message": message,
             "taxonomy": tax}
 
 
@@ -75,7 +80,7 @@ def _scan_segments(items, declared, classifier, classifier_status, iocs=None):
             if key in by_key:
                 row = by_key[key]
                 if m["level"] == "dangerous" and "intent-level:dangerous" not in row["taxonomy"]:
-                    row["taxonomy"] = [t for t in row["taxonomy"] if t != "intent-level:review"] + ["intent-level:dangerous"]
+                    row["taxonomy"] = [t for t in row["taxonomy"] if t not in ("intent-level:review", "intent-level:mention")] + ["intent-level:dangerous"]
                     row["severity"] = "high"
                 row["taxonomy"] += [f"intent-target:{k}:{i}" for k, i in targets if f"intent-target:{k}:{i}" not in row["taxonomy"]]
             else:

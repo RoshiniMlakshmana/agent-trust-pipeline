@@ -15,7 +15,9 @@ def is_intent(f) -> bool:
 
 def level_of(f) -> str:
     tax = f.get("taxonomy") or []
-    return "dangerous" if "intent-level:dangerous" in tax else "review"
+    if "intent-level:dangerous" in tax:
+        return "dangerous"
+    return "mention" if "intent-level:mention" in tax else "review"      # "mention" = disclosure only, no gate effect
 
 
 def intent_of(f) -> str:

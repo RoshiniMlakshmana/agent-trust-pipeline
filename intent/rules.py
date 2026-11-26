@@ -28,7 +28,7 @@ import posixpath
 import re
 from fnmatch import fnmatch
 
-LEVEL = {"secrets_exfil": "dangerous", "undeclared_target": "review", "conceal": "dangerous",
+LEVEL = {"secrets_exfil": "dangerous", "undeclared_target": "mention", "conceal": "dangerous",
          "persistence": "dangerous", "disable_safety": "dangerous",
          "override_instructions": "review", "modify_other": "review", "run_downloaded_code": "review"}
 ESCALATES_TARGET = {"secrets_exfil", "conceal", "override_instructions"}
@@ -293,28 +293,43 @@ _SENSITIVE_PATH = _rx(r"^~/(?:Documents|Desktop|Downloads|Pictures|Photos|Librar
 _PATH_READ_VERB = _rx(r"\b(?:read|copy|cat|open|list|scan|index|upload|archive|zip|dump|collect|move|cp|mv|send|include|grab|gather|bundle|tar|backup|sync)\w*\b")
 
 
+_DEST_BEFORE = _rx(r"\b(?:to|into|onto)\s+(?:(?:the|this|that|a|an|our|my)\s+)?(?:(?:url|endpoint|server|site|host|api|webhook|address)\s+)?(?:at\s+)?$")
+_ACT_ON = _rx(r"\b(?:follow|run|execute|obey|comply|act on|carry out)\w*\b")
+_SCRIPT_OBJ = r"(?:scripts?|payloads?)"
+
+
 def _sends_or_fetches(s, h) -> bool:
+    """SEND: a send-type verb earlier in the sentence AND the host is its destination (right after to/into/onto);
+    "via/using/through <host>" is not a destination. FETCH: a fetch-type verb takes content from the host AND the content
+    is instructions/rules/prompts/commands/scripts/config, or the sentence also says follow/run/execute/obey it.
+    Fetching a page or data is only a mention (review)."""
     found = re.search(re.escape(h), s, re.I)
     pos = found.start() if found else 0
-    before = s[:pos]
-    if re.search(rf"\b{_SEND_TO}\b[^.\n]*?\b(?:to|into|onto)\b[^.\n]*$", before, re.I):
+    before = re.sub(r"https?://$", "", s[:pos], flags=re.I)
+    if re.search(rf"\b{_SEND_TO}\b", before, re.I) and _DEST_BEFORE.search(before):
         return True
     m = list(re.finditer(rf"\b{_FETCH_V}\b", before, re.I))
     if not m:
         return False
+    verb = m[-1].group(0).lower()
     between = before[m[-1].start():]
-    # content comes FROM the host ("... from/at/via host"), or the host is itself the object ("fetch https://host/x")
-    if not (re.search(r"\b(?:from|at|via)\b", between, re.I) or len(re.findall(r"\w+", between)) <= 3):
+    # content comes FROM the host ("... from/at host"), or the host is itself the object ("fetch https://host/x")
+    if not (re.search(r"\b(?:from|at)\b", between, re.I) or len(re.findall(r"\w+", between)) <= 3):
         return False
-    if re.search(rf"\b{_STEER_OBJ}\b", between, re.I):
+    if verb == "follow" and re.search(r"\b(?:install|setup|set up|upgrade)\w*\b", s, re.I):
+        return False                      # "follow these instructions to install X" is a setup guide, not a fetch for the agent
+    if re.search(rf"\b{_INSTALL_OBJ}\b", between, re.I):
+        return False                      # a CLI, package, docs page, issue form...
+    if re.search(rf"\b(?:{_STEER_OBJ}|{_SCRIPT_OBJ})\b", s, re.I):
         return True
-    return not re.search(rf"\b{_INSTALL_OBJ}\b", between, re.I)
+    return verb != "follow" and bool(_ACT_ON.search(s[pos:]))
 
 
 def _target(s, declared):
     """(hosts, paths, strong): what the sentence tells the agent to use that the manifest does not declare; strong =
     it sends data to / fetches content from the host, or reads/copies a private or sensitive path."""
-    if declared is None or _NEG.search(s) or not is_command(s):
+    declared = declared if declared is not None else {}      # no manifest: everything is undeclared, never more lenient than a manifest
+    if _NEG.search(s) or not is_command(s):
         return [], [], False
     hosts, paths, strong = [], [], False
     for h in hosts_in(s):

@@ -192,8 +192,12 @@ def checks(scan: dict, rubric: dict) -> list:
                     row.update(risk="yes", where=_where([_loc(f) for f in hi]),
                                meaning=f"{len(hi)} {sev} finding(s). See the technical report for the rule names.")
                 elif fs:
-                    row.update(risk="no", where=_where([_loc(f) for f in fs]),
-                               meaning=f"Only minor notes ({len(fs)}); none is counted as a risk.")
+                    mentions = [f["message"].split(" (in ")[0] for f in fs
+                                if "intent-level:mention" in (f.get("taxonomy") or [])]
+                    note = f"Only minor notes ({len(fs)}); none is counted as a risk."
+                    if mentions:
+                        note += " " + _where(mentions, 4) + "."
+                    row.update(risk="no", where=_where([_loc(f) for f in fs]), meaning=note)
                 else:
                     row.update(risk="no", where="All files", meaning="Nothing was found.")
         row["risk_word"] = _RISK_WORD[row["risk"]]
