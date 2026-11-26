@@ -371,7 +371,7 @@ def final_score(p1_score, p1_inputs, behaviour: dict, manifest, rubric: dict, io
     g2, why2 = phase2_gate(behaviour, manifest, rubric, iocs, now)
     # What the MCP server's own tools/list says (descriptions an agent reads), and what the instruction text of the
     # submission named that the manifest does not declare (from the Phase 1 findings).
-    tool_intent = intent_scan.scan_tools(((behaviour or {}).get("mcp") or {}).get("tools") or [], manifest)
+    tool_intent = intent_scan.scan_tools(((behaviour or {}).get("mcp") or {}).get("tools") or [], manifest, iocs=iocs)
     g2, why2 = _merge_gate(g2, why2, *tool_intent.gate())
     instruction_items = _instruction_items(p1_inputs) + tool_intent.disclosure
     b_score = behaviour_subscore(behaviour, rubric)

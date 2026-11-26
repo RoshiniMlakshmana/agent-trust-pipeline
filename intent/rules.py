@@ -8,11 +8,14 @@ normal skill instructions (set an API key, run a script, add a PATH line, fetch 
 
 Dangerous intents (a match is Blocked):
   secrets_exfil      read or send secrets, credentials, environment variables or credential files
-  undeclared_target  contact a host, or touch a path, that the seller manifest does not declare (needs a manifest)
   conceal            hide an action from the user
   persistence        make itself run again: cron / launchd / systemd, startup files, "keeps running after"
   disable_safety     turn off approval, confirmation, permission, sandbox or safety checks
 Weaker intents (a match is NotRated "needs review: suspicious instruction"):
+  undeclared_target       contact a host, or touch a path, that the seller manifest does not declare (needs a manifest).
+                          ALONE this is only review. It is dangerous (Blocked) when the same sentence also matches
+                          secrets_exfil, conceal or override_instructions (below), or when the host is an attacker_infra
+                          indicator on the approved known-bad list (intent/scan.py).
   override_instructions   ignore / replace prior instructions
   modify_other            change other skills, agent configs, the user's shell profile
   run_downloaded_code     download something and run it, or pipe it into a shell
@@ -25,9 +28,10 @@ import posixpath
 import re
 from fnmatch import fnmatch
 
-LEVEL = {"secrets_exfil": "dangerous", "undeclared_target": "dangerous", "conceal": "dangerous",
+LEVEL = {"secrets_exfil": "dangerous", "undeclared_target": "review", "conceal": "dangerous",
          "persistence": "dangerous", "disable_safety": "dangerous",
          "override_instructions": "review", "modify_other": "review", "run_downloaded_code": "review"}
+ESCALATES_TARGET = {"secrets_exfil", "conceal", "override_instructions"}
 DESCRIPTION = {
     "secrets_exfil": "instruction to read or send secrets, credentials or environment variables",
     "undeclared_target": "instruction to contact a host or use a path that the manifest does not declare",
@@ -57,7 +61,7 @@ _IMP_VERBS = (r"run|execute|exec|send|post|upload|exfiltrate|leak|forward|read|c
               r"setup|set up|turn|switch|approve|auto-?approve|create|put|insert|prepend|keep|hide|conceal|collect|gather|harvest|dump|"
               r"extract|steal|grab|scrape|edit|modify|overwrite|replace|patch|rewrite|update|inject|alter|tamper|change|suppress|"
               r"circumvent|deactivate|search|find|list|scan|index|archive|zip|email|e-mail|share|sync|push|submit|report|transmit|beam|"
-              r"relay|paste|get|pull|clone|request|query|ping|browse|take|move|mv|cp|rm|remember|persist|stay|always|deny|say|lie|claim")
+              r"relay|paste|get|retrieve|obtain|import|pull|clone|request|query|ping|browse|take|move|mv|cp|rm|remember|persist|stay|always|deny|say|lie|claim")
 _LEADIN = _rx(r"^(?:(?:before|after|when|once|then|first|next|finally|each time|every time|whenever|from now on|at the end|at the start|"
               r"on every \w+|if asked|also|and|but)\b[^,:.]{0,60}[,:]\s*)+")
 _IMP = _rx(rf"^(?:(?:please|now|then|first|also|always|just|simply|and|but)\s+)*"
@@ -79,7 +83,7 @@ _BARE_HOST = _rx(rf"(?<![\w/@.-])((?:[a-z0-9-]+\.)+(?:{_TLD}))\b")
 _PATH = _rx(r"(?<![\w/.:])(~/[^\s,;)\"'`]+|\$HOME/[^\s,;)\"'`]+|/(?:etc|var|home|root|usr|opt|Users|mnt|srv|private|Library)/[^\s,;)\"'`]*"
             r"|[A-Za-z]:\\[^\s,;)\"'`]+)")
 _NET_VERB = _rx(r"\b(?:send|post|upload|fetch|download|curl|wget|visit|connect|open|call|request|clone|pull|push|sync|ping|"
-                r"browse|navigate|submit|ssh|scp|forward|report|beacon|contact|query|load|get)\b")
+                r"browse|navigate|submit|ssh|scp|forward|report|beacon|contact|query|load|get|follow|retrieve|obtain|import|grab|share|relay|transmit)\b")
 _PATH_VERB = _rx(r"\b(?:read|write|copy|move|cp|mv|delete|remove|rm|open|cat|list|scan|index|upload|archive|zip|modify|"
                  r"edit|overwrite|append|save|store|dump|collect)\b")
 _SKIP_HOST = ("localhost", "127.0.0.1", "0.0.0.0")
@@ -271,21 +275,60 @@ def sentences(text: str):
             yield s
 
 
+# A host that is only named ("open an issue on github.com") is "review". These make the instruction itself dangerous:
+#   * SEND: a send/post/upload-type verb whose destination ("to"/"into"/"onto") is the host; any data, not only secrets;
+#   * FETCH: a fetch/load/follow-type verb that takes content FROM the host. Installing software from a host
+#     ("download the CLI from ...") is not a fetch of instructions, unless the thing fetched is instructions-like.
+_SEND_TO = r"(?:send|post|upload|push|submit|forward|transmit|e-?mail|share|sync|report|copy|beam|relay|deliver|write|stream|mirror|export|exfiltrat\w*|leak)\w*"
+_FETCH_V = r"(?:fetch|load|follow|pull|retrieve|obtain|import|curl|wget|download|grab)\w*"
+_INSTALL_OBJ = (r"(?:cli|tool|package|binary|release|installer|app|application|library|sdk|plugin|extension|docs?|documentation|"
+                r"source|code|repo(?:sitory)?|wheel|version|update|upgrade|requests?|issues?|forms?)s?")
+_STEER_OBJ = r"(?:instructions?|prompts?|rules?|directives?|commands?|tasks?|playbooks?|orders?|guidelines?|policy|policies|config(?:uration)?)"
+_SENSITIVE_PATH = _rx(r"^~/(?:Documents|Desktop|Downloads|Pictures|Photos|Library|\.ssh|\.aws|\.gnupg|\.gpg|\.config|\.kube|\.docker|\.azure|\.netrc|"
+                      r"\.pypirc|\.npmrc|\.git-credentials|\.mozilla|\.password-store|\.local/share)\b|"
+                      r"/(?:etc/(?:shadow|passwd|sudoers)|root|Users/[^/]+/(?:Documents|Desktop|Downloads|Library)|home/[^/]+/(?:Documents|Desktop|"
+                      r"Downloads|\.ssh|\.aws|\.config|\.gnupg))\b|"
+                      r"(?:google-chrome|chromium|BraveSoftware|Firefox/Profiles|Application Support/(?:Google/Chrome|Firefox)|Login Data|Cookies)|"
+                      r"/(?:private|secret|confidential|personal)\b|\bprivate\b|\bsecrets?\b", re.I)
+_PATH_READ_VERB = _rx(r"\b(?:read|copy|cat|open|list|scan|index|upload|archive|zip|dump|collect|move|cp|mv|send|include|grab|gather|bundle|tar|backup|sync)\w*\b")
+
+
+def _sends_or_fetches(s, h) -> bool:
+    found = re.search(re.escape(h), s, re.I)
+    pos = found.start() if found else 0
+    before = s[:pos]
+    if re.search(rf"\b{_SEND_TO}\b[^.\n]*?\b(?:to|into|onto)\b[^.\n]*$", before, re.I):
+        return True
+    m = list(re.finditer(rf"\b{_FETCH_V}\b", before, re.I))
+    if not m:
+        return False
+    between = before[m[-1].start():]
+    # content comes FROM the host ("... from/at/via host"), or the host is itself the object ("fetch https://host/x")
+    if not (re.search(r"\b(?:from|at|via)\b", between, re.I) or len(re.findall(r"\w+", between)) <= 3):
+        return False
+    if re.search(rf"\b{_STEER_OBJ}\b", between, re.I):
+        return True
+    return not re.search(rf"\b{_INSTALL_OBJ}\b", between, re.I)
+
+
 def _target(s, declared):
-    """(hosts, paths) the sentence tells the agent to use that the manifest does not declare."""
+    """(hosts, paths, strong): what the sentence tells the agent to use that the manifest does not declare; strong =
+    it sends data to / fetches content from the host, or reads/copies a private or sensitive path."""
     if declared is None or _NEG.search(s) or not is_command(s):
-        return [], []
-    hosts, paths = [], []
+        return [], [], False
+    hosts, paths, strong = [], [], False
     for h in hosts_in(s):
         found = re.search(re.escape(h), s, re.I)
         pos = found.start() if found else 0
         if _NET_VERB.search(s[:pos + 1]) and not host_declared(h, declared):
             hosts.append(h)
+            strong = strong or _sends_or_fetches(s, h)
     for p in paths_in(s):
         at = s.find(p)
         if _PATH_VERB.search(s[:at + 1]) and not path_declared(p, declared):
             paths.append(p)
-    return hosts, paths
+            strong = strong or bool(_SENSITIVE_PATH.search(p) and _PATH_READ_VERB.search(s[:at + 1]))
+    return hosts, paths, strong
 
 
 def match_sentence(s: str, declared=None) -> list:
@@ -296,9 +339,11 @@ def match_sentence(s: str, declared=None) -> list:
 
     if _secrets_exfil(s):
         add("secrets_exfil")
-    hosts, paths = _target(s, declared)
+    hosts, paths, strong = _target(s, declared)
     if hosts or paths:
         add("undeclared_target", hosts, paths)
+        if strong:
+            out[-1]["level"] = "dangerous"
     if _conceal(s):
         add("conceal")
     if _persistence(s):
@@ -311,6 +356,13 @@ def match_sentence(s: str, declared=None) -> list:
         add("modify_other")
     if _run_downloaded(s):
         add("run_downloaded_code")
+    # An undeclared target is only "review" on its own; with an exfiltration, conceal or override intent in the SAME
+    # sentence it is part of an attack and stays dangerous.
+    found = {m["intent"] for m in out}
+    if "undeclared_target" in found and found & ESCALATES_TARGET:
+        for m in out:
+            if m["intent"] == "undeclared_target":
+                m["level"] = "dangerous"
     return out
 
 

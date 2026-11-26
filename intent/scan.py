@@ -48,15 +48,35 @@ def _row(file, line, intent, level, surface, signals, targets):
             "taxonomy": tax}
 
 
-def _scan_segments(items, declared, classifier, classifier_status):
-    """items: [(file, line, surface, text)] -> IntentResult."""
+def _attacker_host(iocs, hosts) -> bool:
+    """True if one of `hosts` is an attacker_infra indicator on an APPROVED known-bad list (a draft is never used)."""
+    if iocs is None or getattr(iocs, "status", None) != "approved":
+        return False
+    for h in hosts:
+        try:
+            rec = iocs.match(h)
+        except Exception:
+            rec = None
+        if rec and rec.get("class", "attacker_infra") == "attacker_infra":
+            return True
+    return False
+
+
+def _scan_segments(items, declared, classifier, classifier_status, iocs=None):
+    """items: [(file, line, surface, text)] -> IntentResult. iocs: the approved known-bad list or None; a target
+    host on it as attacker_infra makes an undeclared_target dangerous (alone it is only review)."""
     findings, disclosure, by_key = [], [], {}
     for file, line, surface, text in items:
         for m in rules.match_text(text, declared):
+            if m["intent"] == "undeclared_target" and m["level"] != "dangerous" and _attacker_host(iocs, m["hosts"]):
+                m["level"] = "dangerous"
             key = (file, line, m["intent"])
             targets = [("host", h) for h in m["hosts"]] + [("path", p) for p in m["paths"]]
             if key in by_key:
                 row = by_key[key]
+                if m["level"] == "dangerous" and "intent-level:dangerous" not in row["taxonomy"]:
+                    row["taxonomy"] = [t for t in row["taxonomy"] if t != "intent-level:review"] + ["intent-level:dangerous"]
+                    row["severity"] = "high"
                 row["taxonomy"] += [f"intent-target:{k}:{i}" for k, i in targets if f"intent-target:{k}:{i}" not in row["taxonomy"]]
             else:
                 row = _row(file, line, m["intent"], m["level"], surface, ["rule"], targets)
@@ -101,24 +121,32 @@ def _scan_segments(items, declared, classifier, classifier_status):
     return IntentResult(findings, disclosure, status)
 
 
-def scan_files(files: dict, declared=None, classifier=None, classifier_status=None) -> IntentResult:
+def scan_files(files: dict, declared=None, classifier=None, classifier_status=None, iocs=None) -> IntentResult:
     items = []
     for path in sorted(files):
         for line, surface, text in extract.segments(path, files[path]):
             items.append((path, line, surface, text))
-    return _scan_segments(items, declared, classifier, classifier_status)
+    return _scan_segments(items, declared, classifier, classifier_status, iocs)
 
 
-def scan_tools(tool_records, declared=None, classifier=None, classifier_status=None) -> IntentResult:
+def scan_tools(tool_records, declared=None, classifier=None, classifier_status=None, iocs=None) -> IntentResult:
     items = []
     for rec in tool_records or []:
         name = (rec.get("name") if isinstance(rec, dict) else None) or "?"
         for surface, text in extract.tool_segments(rec):
             items.append((f"mcp:tools/list:{name}", None, surface, text))
-    return _scan_segments(items, declared, classifier, classifier_status)
+    return _scan_segments(items, declared, classifier, classifier_status, iocs)
 
 
-def scan_workdir(workdir, intake, classifier="default") -> IntentResult:
+def _approved_iocs():
+    try:
+        from sandbox import ioc
+        return ioc.load_approved()
+    except Exception:                      # no list in force: nothing is escalated
+        return None
+
+
+def scan_workdir(workdir, intake, classifier="default", iocs="approved") -> IntentResult:
     """Phase 1: the accepted files of this intake, judged against the seller manifest if one was given."""
     sm = (intake or {}).get("seller_manifest") or {}
     declared = sm.get("declared") if sm.get("provided") else None
@@ -136,4 +164,4 @@ def scan_workdir(workdir, intake, classifier="default") -> IntentResult:
         classifier, status = clf.load_default()
         if classifier is not None:
             status = None
-    return scan_files(files, declared, classifier, status)
+    return scan_files(files, declared, classifier, status, iocs=_approved_iocs() if iocs == "approved" else iocs)
