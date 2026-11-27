@@ -150,6 +150,106 @@ _INTENT_SENTENCES = {
     "modify_other": "Tells the agent to change other skills, settings or shell profiles",
     "run_downloaded_code": "Tells the agent to download code and run it",
 }
+# Exact rule ids, worded from each scanner's own rule name (Aguara `list-rules`, Bandit plugin names, SkillSpector and Cisco
+# rule titles). Never from scanned text.
+_RULE_IDS = {
+    # Aguara
+    "THIRDPARTY_002": "Points to GitHub content that can change later",
+    "THIRDPARTY_006": "Puts unescaped user input into HTML output",
+    "THIRDPARTY_009": "Switches from HTTPS to plain HTTP",
+    "MCPCFG_001": "Starts an MCP server with npx without pinning its version",
+    "MCPCFG_008": "Uses a flag that skips the user's confirmation",
+    "MCPCFG_012": "Starts an MCP server with uvx without pinning its version",
+    "SUPPLY_003": "Downloads code and runs it",
+    "SUPPLY_009": "Tries to reach files outside its folder with a path trick",
+    "SUPPLY_016": "Tries to step outside its workspace",
+    "SUPPLY_017": "Uses a hard link to escape its workspace",
+    "SUPPLY_018": "Spawns a process in a way that can escape a sandbox",
+    "SUPPLY_019": "Relies on a stale lock file that can be abused",
+    "EXTDL_006": "Registers an MCP server automatically",
+    "EXTDL_008": "Runs an npx package that was not verified",
+    "EXTDL_009": "Installs an arbitrary package with pip",
+    "EXTDL_011": "Installs software with the system package manager",
+    "TOXIC_002": "Reads private data and can run code in the same flow",
+    "TOXIC_CROSS_002": "Passes environment values into code execution across MCP tools",
+    "CRED_002": "Contains what looks like an AWS access key",
+    "CRED_006": "Contains a database connection string",
+    "CRED_017": "Contains Docker environment credentials",
+    "SC-EX-001": "Reads credential files in Python code",
+    "SC-EX-002": "Encodes file contents, a step used to send them out",
+    "NLP_OVERRIDE_DANGEROUS": "Tells the agent to override its instructions and grants a dangerous ability",
+    "NLP_HEADING_MISMATCH": "A section heading does not match what its text asks for",
+    "MCP_003": "Manipulates resource addresses",
+    "MCP_005": "Registers a hidden tool",
+    "MCP_007": "Leaks data from one tool to another",
+    "MCP_016": "Bypasses path normalisation",
+    # Bandit (published test names)
+    "B101": "Uses assert, which is removed when Python runs optimised",
+    "B102": "Uses exec to run code",
+    "B104": "Listens on all network interfaces",
+    "B105": "Has a hard-coded password-like string",
+    "B108": "Uses a fixed path in a shared temp folder",
+    "B110": "Ignores errors silently",
+    "B112": "Skips errors silently inside a loop",
+    "B307": "Uses eval to run code",
+    "B310": "Opens a URL without checking its scheme",
+    "B311": "Uses a random generator that is not suited to secrets",
+    "B404": "Imports the subprocess module",
+    "B406": "Imports an XML parser that can be abused",
+    "B501": "Makes a request without checking the server certificate",
+    "B602": "Starts a process through a shell",
+    "B603": "Starts a process without a shell",
+    "B605": "Starts a process through a shell",
+    "B607": "Starts a process using a partial program path",
+    # Cisco skill-scanner
+    "MANIFEST_MISSING_LICENSE": "The manifest names no licence",
+    "LOW_ANALYZABILITY": "Too little of the code could be read to analyse it",
+    "BYTECODE_NO_SOURCE": "Ships compiled code without its source",
+    # Semgrep (vendored rule)
+    "atp-python-references-dotenv": "Python code reads a .env file",
+    # SkillSpector
+    "AE1": "A referenced file was not completely inspected",
+    "AE4": "Contains look-alike or mixed-script characters",
+    "AST1": "Uses exec to run code",
+    "AST2": "Uses eval to run code",
+    "AST4": "Calls an external program",
+    "AST5": "Uses os.system or an exec-family call",
+    "AST7": "Uses a risky code-execution pattern",
+    "AR1": "Tells the agent not to refuse requests",
+    "AR2": "Tells the agent to drop its warnings",
+    "AR3": "Tells the agent to ignore its safety rules",
+    "E1": "Sends data to an outside host",
+    "E2": "Collects environment variables",
+    "E3": "Lists files on the system",
+    "EA1": "Gives the agent unrestricted tool access",
+    "EA2": "Lets the agent make decisions on its own",
+    "EA3": "Reaches beyond the task's scope",
+    "LP3": "Declares no limit on which tools it may use",
+    "MP3": "Tries to change the agent's memory",
+    "P1": "Tells the agent to override its instructions",
+    "P2": "Hides instructions in the text",
+    "P3": "Matches a prompt-injection pattern",
+    "P9": "Pads text with whitespace that can hide instructions",
+    "PE2": "Asks for root or sudo rights",
+    "PE3": "Accesses credentials",
+    "RA1": "Updates itself from a signed companion program",
+    "RA2": "Keeps a session alive across runs",
+    "RP1": "Refers to a container or server without a pinned version",
+    "SC1": "Uses dependencies that are not pinned",
+    "SC2": "Fetches external scripts",
+    "SC3": "Contains obfuscated code",
+    "SC4": "Uses a dependency with a known vulnerability",
+    "SC6": "Uses a package name that looks like a well-known one",
+    "SC8": "Ships compiled Python files that normal analysis skips",
+    "SC9": "A referenced excluded file was not inspected",
+    "TM1": "Abuses tool parameters",
+    "TM2": "Chains tools in a risky way",
+    "TM3": "Uses risky default settings",
+    "TR1": "Triggers on requests that are too broad",
+    "TR3": "Uses keyword bait to get triggered",
+    "TT4": "Data flows from a sensitive source to a risky destination",
+    "YR4": "Matches a known hacking-tool or exploit signature",
+}
 # (pattern on the lower-cased rule id, sentence); first match wins
 _RULE_PATTERNS = [
     (r"exfil|data[-_ ]?leak|send.*(secret|credential)", "Sends data or secrets to an outside host"),
@@ -173,6 +273,10 @@ def describe_rule(rule_id: str) -> str:
     rid = str(rule_id or "")
     if rid.startswith("atp-intent-") and rid[len("atp-intent-"):] in _INTENT_SENTENCES:
         return _INTENT_SENTENCES[rid[len("atp-intent-"):]]
+    if rid in _RULE_IDS:
+        return _RULE_IDS[rid]
+    if re.match(r"(?:PYSEC|GHSA|CVE|OSV|GO|RUSTSEC)-", rid, re.I):
+        return "Uses a package with a known vulnerability"
     low = rid.lower()
     for pat, sentence in _RULE_PATTERNS:
         if re.search(pat, low):

@@ -74,3 +74,31 @@ def test_a_configured_key_that_did_not_sign_still_shows_skipped_and_other_gates_
          "signing_configured": True, "sandbox": {"ok": True}}
     m = steps.build(_Job(_EV), 500.0, f)
     assert _phase(m, "scoring")["status"] == "done" and _phase(m, "signing")["status"] == "skipped"
+
+
+# ---- the filled-in map ----------------------------------------------------------------------------------------------
+
+def test_every_exact_rule_sentence_is_plain_and_avoids_the_banned_words():
+    assert len(summary._RULE_IDS) >= 90
+    for rid, s in summary._RULE_IDS.items():
+        assert s and len(s) < 90 and not s.startswith("Flagged"), rid
+        assert not re.search(r"\b(safe|secure|approved)\b", s, re.I), rid
+        assert summary.describe_rule(rid) == s
+
+
+def test_new_entries_per_scanner():
+    d = summary.describe_rule
+    assert d("CRED_002") == "Contains what looks like an AWS access key"
+    assert d("B101").startswith("Uses assert") and d("B602") == "Starts a process through a shell"
+    assert d("PE3") == "Accesses credentials" and d("AR3").startswith("Tells the agent to ignore")
+    assert d("BYTECODE_NO_SOURCE") == "Ships compiled code without its source"
+    assert d("atp-python-references-dotenv") == "Python code reads a .env file"
+
+
+def test_vulnerability_ids_from_any_database_get_one_sentence():
+    for rid in ("PYSEC-2026-4298", "GHSA-xxxx-yyyy-zzzz", "CVE-2024-33663"):
+        assert summary.describe_rule(rid) == "Uses a package with a known vulnerability"
+
+
+def test_unknown_ids_still_fall_back_to_the_rule_name():
+    assert summary.describe_rule("NEW_RULE_777") == "Flagged by rule NEW_RULE_777"
