@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import time
 
-from . import steps, summary
+from . import failures, steps, summary
 from .render import e, page
 
 _PHASE_NAMES = {p[0]: p[1] for p in steps.PHASES}
@@ -188,9 +188,14 @@ def scan_page(job, model: dict, scan: dict | None, rubric: dict | None) -> str:
     header += "</div>"
     extra = ""
     if job.status == "error":
+        phase = steps.failed_phase(job.events)
+        number = [k for k, _, _ in steps.PHASES].index(phase) + 1
+        label = next(l for k, l, _ in steps.PHASES if k == phase)
         extra = (f'<div class="banner do-not-list"><div class="banner-title">The scan did not complete</div>'
-                 f'<p>The scan did not complete: {e(job.error)}</p>'
-                 '<p class="muted">Nothing was rated. Fix the cause and scan again.</p></div>')
+                 f'<p>{e(failures.step_text(phase, label, number))}</p>'
+                 f'<p>{e(failures.plain_reason(job.error))}</p>'
+                 f'<p class="muted">Technical message: {e(failures.redact(job.error))}</p>'
+                 '<p class="muted">Nothing was rated: there is no verdict and no grade. Fix the cause and scan again.</p></div>')
     elif job.status == "done" and scan is not None:
         extra = _result(job, scan, rubric, model)
     elif job.status == "done":

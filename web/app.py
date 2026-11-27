@@ -296,7 +296,8 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
 
     @app.get("/history", response_class=HTMLResponse)
     def history():
-        return html(render.history(list_scans(out_root)))
+        from . import failures
+        return html(render.history(list_scans(out_root), failures.read(out_root)))
 
     @app.get("/evidence", response_class=HTMLResponse)
     def evidence():

@@ -548,3 +548,59 @@ def test_scan_page_intro_describes_the_full_flow(env):
         assert phrase in text, phrase
     for banned in ("safe", "secure", "approved"):
         assert not re.search(rf"\b{banned}\b", text), banned
+
+
+# ---------------------------------------------------------------------------
+# failure reporting: the step that failed, a plain reason, History and the log file
+# ---------------------------------------------------------------------------
+
+def _failing(exc, stage=None):
+    def run(source, commit, out_root, progress, source_name, manifest=None, judge=False):
+        if stage:
+            progress("stage", stage)
+        raise exc
+    return run
+
+
+def _text(page_html):
+    import html as _h
+    return _h.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", page_html)))
+
+
+def test_missing_or_private_repo_fails_step_1_with_a_plain_reason_and_a_history_entry(env):
+    from intake.fetch import GitFetchError
+    err = GitFetchError("git failed: fatal: could not read Username for 'https://github.com': terminal prompts disabled")
+    c, app = _client(env, runner=_failing(err, stage="fetching"))
+    job_id = _post_scan(c, {"kind": "git", "url": "https://github.com/someone/missing-repo"}).headers["location"].rsplit("/", 1)[1]
+    assert _wait(app, job_id).status == "error"
+    t = _text(c.get(f"/scans/{job_id}").text)
+    assert "Failed: couldn't download repo" in t
+    assert "Repository not found or private: check the link." in t
+    assert "Not run" in t and "Hidden-text check Failed" not in t
+    assert "Ready to list" not in t and "Grade" not in t
+    h = _text(c.get("/history").text)
+    assert "someone/missing-repo" in h and "Step 1" in h and "Repository not found or private" in h
+    log = (env["out"] / "scan-failures.log").read_text(encoding="utf-8")
+    assert "someone/missing-repo" in log and '"step": 1' in log
+
+
+def test_an_intake_error_fails_step_2_and_is_recorded(env):
+    c, app = _client(env, runner=_failing(RuntimeError("intake exploded"), stage="intake"))
+    job_id = _post_scan(c, {"kind": "folder", "folder": "demo/greeter"}).headers["location"].rsplit("/", 1)[1]
+    assert _wait(app, job_id).status == "error"
+    t = _text(c.get(f"/scans/{job_id}").text)
+    assert "Intake checks Failed" in t and "Upload received Done" in t and "Static scans Not run" in t
+    h = _text(c.get("/history").text)
+    assert "demo/greeter" in h and "Step 2" in h and "Intake checks" in h
+    assert '"step": 2' in (env["out"] / "scan-failures.log").read_text(encoding="utf-8")
+
+
+def test_a_token_in_an_error_is_never_shown_or_logged(env):
+    secret = "ghp_" + "A1b2C3d4E5f6G7h8I9j0"
+    err = RuntimeError(f"git failed: https://user:{secret}@github.com/x/y token={secret} Bearer {secret}")
+    c, app = _client(env, runner=_failing(err, stage="fetching"))
+    job_id = _post_scan(c, {"kind": "folder", "folder": "demo/greeter"}).headers["location"].rsplit("/", 1)[1]
+    _wait(app, job_id)
+    for body in (c.get(f"/scans/{job_id}").text, c.get("/history").text,
+                 (env["out"] / "scan-failures.log").read_text(encoding="utf-8")):
+        assert secret not in body and "user:" not in body

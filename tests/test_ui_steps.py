@@ -117,7 +117,8 @@ def test_a_failed_job_marks_the_active_phase_failed_and_the_rest_skipped():
     ev = [(101.0, "stage", "intake"), (103.0, "stage", "scanning"), (103.0, "engine_start", "aguara")]
     m = steps.build(job(ev, status="error", finished=110.0), 500.0)
     assert phase(m, "static")["status"] == "failed"
-    assert phase(m, "sandbox")["status"] == "skipped" and phase(m, "signing")["status"] == "skipped"
+    assert phase(m, "sandbox")["status"] == "notrun" and phase(m, "signing")["status"] == "notrun"
+    assert phase(m, "upload")["status"] == "done" and phase(m, "intake")["status"] == "done"
 
 
 def test_header_counts_while_running():
@@ -136,6 +137,20 @@ def test_pill_text():
     assert steps.pill_text("skipped", None) == "Skipped"
 
 
-def test_a_job_that_failed_before_any_stage_marks_intake_failed():
+def test_a_job_that_failed_before_any_stage_marks_step_1_failed_and_the_rest_not_run():
     m = steps.build(job([], status="error", finished=101.0), 500.0)
-    assert phase(m, "intake")["status"] == "failed" and phase(m, "static")["status"] == "skipped"
+    assert phase(m, "upload")["status"] == "failed" and phase(m, "upload")["subtitle"] == "Failed: couldn't download repo"
+    assert phase(m, "intake")["status"] == "notrun" and phase(m, "static")["status"] == "notrun"
+    assert child(m, "static", "hidden")["status"] == "notrun"
+
+
+def test_failed_phase_follows_the_last_stage():
+    assert steps.failed_phase([]) == "upload"
+    assert steps.failed_phase([(1.0, "stage", "fetching")]) == "upload"
+    assert steps.failed_phase([(1.0, "stage", "fetching"), (2.0, "stage", "intake")]) == "intake"
+    assert steps.failed_phase([(1.0, "stage", "scanning")]) == "static"
+    assert steps.failed_phase([(1.0, "stage", "sandbox")]) == "sandbox"
+
+
+def test_not_run_label():
+    assert steps.pill_text("notrun", None) == "Not run"

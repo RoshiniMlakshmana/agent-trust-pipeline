@@ -31,8 +31,23 @@ SANDBOX_STEPS = [("start", "Start sandbox"), ("run", "Run the agent"), ("network
                  ("secrets", "Fake-secret check"), ("trace", "File and process trace")]
 LABELS = {"waiting": "Waiting", "running": "Running", "done": "Done", "na": "Not applicable",
           "skipped": "Skipped", "failed": "Failed",
-          "blocked": "Done: blocked at gate", "notsetup": "Not set up"}
-SETTLED = ("done", "na", "skipped", "failed", "blocked", "notsetup")
+          "blocked": "Done: blocked at gate", "notsetup": "Not set up", "notrun": "Not run"}
+SETTLED = ("done", "na", "skipped", "failed", "blocked", "notsetup", "notrun")
+
+# The job's last stage event -> the step (PHASES key) that was running when it failed. Downloading the repository
+# ("fetching") and quarantining the files are part of step 1.
+_STAGE_PHASE = {"fetching": "upload", "quarantine": "upload", "intake": "intake", "staging": "static",
+                "scanning": "static", "scoring": "static", "judge": "judge", "report": "judge", "sandbox": "sandbox",
+                "final gate": "scoring", "signing": "signing", "listing": "signing"}
+PHASE_TITLES = {k: f"{i}  {label}" for i, (k, label, _) in enumerate(PHASES, 1)}
+
+
+def failed_phase(events) -> str:
+    last = None
+    for _, ev, val in events:
+        if ev == "stage" and val in _STAGE_PHASE:
+            last = val
+    return _STAGE_PHASE.get(last, "upload")
 
 
 def pill_text(status: str, secs) -> str:
@@ -127,19 +142,23 @@ def build(job, now: float, final: dict | None = None) -> dict:
             st, secs = phases[key]
             if st == "waiting":
                 phases[key] = ("skipped", None)
-            elif errored and st == "running":
-                phases[key] = ("failed", secs)
         if errored:
-            # the phase that was running when the job failed
-            running = [k for k, (s, _) in phases.items() if s == "done" and k not in ("upload",)]
-            if running:
-                last = running[-1]
-                phases[last] = ("failed", phases[last][1])
-            else:                                                  # it failed before reporting any stage
-                first = next((k for k in ("intake", "static", "judge", "sandbox", "scoring", "signing")
-                              if phases[k][0] == "skipped"), None)
-                if first:
-                    phases[first] = ("failed", None)
+            # The step where it actually failed comes from the last stage event; the steps before it are done, the
+            # ones after it were not run.
+            failed = failed_phase(ev)
+            order = [k for k, _, _ in PHASES]
+            at = order.index(failed)
+            for k in order:
+                i = order.index(k)
+                st, secs = phases[k]
+                if i < at:
+                    phases[k] = ("done", secs) if st in ("skipped", "waiting", "running", "failed") else (st, secs)
+                elif i == at:
+                    phases[k] = ("failed", secs)
+                elif k == "judge" and not job.judge:
+                    phases[k] = ("skipped", None)
+                else:
+                    phases[k] = ("notrun", None)
         if final is not None and final.get("signed") is False and phases["signing"][0] == "done":
             phases["signing"] = ("skipped", phases["signing"][1])
         # Display only: the gate ran even if no "final gate" event was seen; no signing key is "not set up", not "skipped"
@@ -176,12 +195,17 @@ def build(job, now: float, final: dict | None = None) -> dict:
             st = final["tools"][key]
             secs = None if st in ("na", "failed") else secs
         if finished and st in ("waiting", "running"):
-            st = "skipped"
+            st = "notrun" if errored else "skipped"
+        if errored and phases["static"][0] == "notrun":
+            st = "notrun"
         tools.append({"key": key, "label": label, "status": st, "secs": secs})
     sub = []
     sb_status, sb_secs = phases["sandbox"]
     for key, label in SANDBOX_STEPS:
-        st = {"waiting": "waiting", "running": "running", "done": "done", "skipped": "skipped", "failed": "failed"}.get(sb_status, "done")
+        st = {"waiting": "waiting", "running": "running", "done": "done", "skipped": "skipped", "failed": "failed",
+              "notrun": "notrun"}.get(sb_status, "done")
+        if errored and sb_status == "failed":
+            st = "notrun"
         secs = None
         if final is not None and sb_status == "done":
             fail = (final.get("sandbox") or {})
@@ -192,6 +216,10 @@ def build(job, now: float, final: dict | None = None) -> dict:
     phase_rows = []
     for key, label, subtitle in PHASES:
         st, secs = phases[key]
+        if key == "upload" and st == "failed":
+            last = [v for _, e, v in ev if e == "stage"]
+            subtitle = ("Failed: files were not accepted" if last and last[-1] == "quarantine"
+                        else "Failed: couldn't download repo")
         children = tools if key == "static" else sub if key == "sandbox" else []
         phase_rows.append({"key": key, "label": label, "subtitle": subtitle, "status": st, "secs": secs,
                            "children": children, "detail": SANDBOX_SUBTITLE if key == "sandbox" else ""})

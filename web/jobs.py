@@ -11,6 +11,8 @@ import traceback
 import uuid
 from dataclasses import dataclass, field
 
+from . import failures, steps
+
 # Adapter groups (run.py _ADAPTERS) -> what the progress page shows.
 ENGINE_LABELS = {
     "gitleaks": "gitleaks",
@@ -142,9 +144,14 @@ class ScanJobs:
                     job.status = "done"
             except Exception as exc:          # the UI must survive any scan failure
                 with self._lock:
-                    job.error = f"{type(exc).__name__}: {exc}"
+                    job.error = failures.redact(f"{type(exc).__name__}: {exc}")
                     job.status = "error"
                 traceback.print_exc()
+                job.finished = time.time()
+                phase = steps.failed_phase(job.events)
+                number = [k for k, _, _ in steps.PHASES].index(phase) + 1
+                label = next(l for k, l, _ in steps.PHASES if k == phase)
+                failures.record(self._out_root, job, phase, label, number)       # History + out/scan-failures.log
             finally:
                 with self._lock:
                     job.finished = time.time()

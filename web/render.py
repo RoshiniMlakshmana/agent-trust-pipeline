@@ -448,9 +448,20 @@ def _judge_html(doc) -> str:
 # history + evidence + errors
 # ---------------------------------------------------------------------------
 
-def history(scans) -> str:
+def _failed_table(failed) -> str:
+    if not failed:
+        return ""
+    rows = "".join(f"<tr><td>{e(f.get('target'))}</td><td>{e(f.get('time'))}</td><td>{e(f.get('step_text'))}</td>"
+                   f"<td>{e(f.get('reason'))}<br><span class=\"muted\">{e(f.get('error'))}</span></td></tr>"
+                   for f in failed)
+    return ("<h2>Scans that did not complete</h2><p class=\"muted\">No verdict and no grade: nothing was rated.</p>"
+            "<div class=\"tablewrap\"><table><thead><tr><th>target</th><th>when</th><th>failed at</th><th>why</th></tr></thead>"
+            f"<tbody>{rows}</tbody></table></div>")
+
+
+def history(scans, failed=()) -> str:
     if not scans:
-        return page("History", "<h1>History</h1><p>No scans yet.</p>")
+        return page("History", "<h1>History</h1><p>No scans yet.</p>" + _failed_table(failed))
     def short(key):
         return key if key == "no-manifest" else key[:12]
 
@@ -468,7 +479,7 @@ def history(scans) -> str:
             "has run for a scan; the phase 2 column is the sandbox gate alone.</p>"
             "<table><thead><tr><th>target</th><th>scanned</th><th>gate</th>"
             "<th>phase 2</th><th>grade</th><th>files hash</th><th>manifest hash</th></tr></thead>"
-            f"<tbody>{rows}</tbody></table>")
+            f"<tbody>{rows}</tbody></table>" + _failed_table(failed))
     return page("History", body)
 
 
