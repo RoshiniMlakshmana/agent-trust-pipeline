@@ -142,7 +142,7 @@ def test_per_file_entry_does_not_trigger():
 
 
 def test_blocked_wins_over_incomplete():
-    d = score_submission([finding("aguara", "scripts/run.py", "critical")], skill_and_deps(),
+    d = score_submission([finding("aguara", "scripts/run.py", "critical"), finding("semgrep", "scripts/run.py", "high")], skill_and_deps(),
                          not_evaluated=[ne("gitleaks")])
     assert d["gate"] == "Blocked"
     assert "incomplete_scan" not in d["gate_reason"]["rules"]
@@ -170,7 +170,7 @@ def test_not_applicable_always_recorded_and_sorted():
 
 def test_rubric_v16_lists_applicability():
     r = load_rubric()
-    assert r["rubric_version"] in ("v1.6", "v1.7")   # applicability added in v1.6
+    assert r["rubric_version"] in ("v1.6", "v1.7", "v1.8")   # applicability added in v1.6
     app = r["applicability"]
     assert app["skill_engines"] == ["cisco-skill-scanner"]
     assert set(app["dependency_engines"]) == {"osv-scanner", "syft", "grype"}

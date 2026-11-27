@@ -15,6 +15,7 @@ sub-score is excluded from the composite entirely.
 from __future__ import annotations
 
 import json
+import re
 from fnmatch import fnmatch
 from pathlib import Path, PurePosixPath
 
@@ -81,7 +82,7 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
     # agent instruction file) whose category is not prompt-injection/hidden-unicode/
     # evasion-padding: that is downgraded to NotRated "needs review".
     kw = rubric.get("human_doc_critical", {}).get("still_blocks_keywords", [])
-    block_crit, review_crit = [], []
+    block_crit, review_crit, hidden_crit = [], [], []
     for f in findings:
         if f.get("severity") != "critical":
             continue
@@ -92,10 +93,24 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
             review_crit.append(f)
         else:
             block_crit.append(f)
-    if block_crit:
+            # "command_injection" / "sql_injection" (code-level) is not a hidden-text category: it needs the 2nd engine
+            plain = re.sub(r"(?:command|sql|code|os|shell|argument|template|ldap|path|xss)[ _-]?injection|potential injection",
+                           "", text)
+            if any(k in plain for k in kw):
+                hidden_crit.append(f)      # hidden text / unicode / padding / prompt injection is hard evidence: stays Blocked
+    # v1.8: a critical from ONE engine only is "needs review" (NotRated), not Blocked, unless a second engine flags
+    # high-or-worse on the same file (the sandbox can still confirm it later: Blocked beats NotRated in phase2).
+    single_crit = []
+    confirmed_crit = []
+    for f in block_crit:
+        others = {g.get("engine") for g in findings
+                  if g.get("file") == f.get("file") and g.get("engine") != f.get("engine")
+                  and _is_high_or_worse(g.get("severity", ""))}
+        (confirmed_crit if (others or f in hidden_crit) else single_crit).append(f)
+    if confirmed_crit:
         rules.append("critical_finding")
-        triggers += [f"critical: {f.get('engine')} {f.get('rule_id')} @ {f.get('file')}"
-                     for f in block_crit]
+        triggers += [f"critical: {f.get('engine')} {f.get('rule_id')} @ {f.get('file')} (confirmed by a second engine or a hard-evidence category)"
+                     for f in confirmed_crit]
 
     reject_subs = rubric["hard_gate_rejection_reasons"]
     for rj in intake.get("rejected_files", []):
@@ -130,11 +145,8 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
         triggers += intent_why["triggers"]
 
     # corroborated high -- runtime files only (non-runtime findings don't corroborate).
+    # v1.8: corroborated high (2+ engines, runtime files only) alone is "needs review", not Blocked.
     corr = corroborated_high_files([f for f in findings if runtime(f)])
-    if corr:
-        rules.append("corroborated_high")
-        for fp, engs in sorted(corr.items()):
-            triggers.append(f"high from {len(engs)} engines on {fp}: {','.join(sorted(engs))}")
 
     if rules:
         seen = []
@@ -146,6 +158,16 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
     # --- NotRated tier (if nothing blocked) ---
     nr_rules: list = []
     nr_triggers: list = []
+
+    if single_crit:
+        nr_rules.append("single_engine_critical_needs_review")
+        for f in single_crit:
+            nr_triggers.append(f"critical from one engine only: {f.get('engine')} {f.get('rule_id')} @ {f.get('file')} "
+                               "-- needs review (no second engine or sandbox result confirms it)")
+    if corr:
+        nr_rules.append("corroborated_high_needs_review")
+        for fp, engs in sorted(corr.items()):
+            nr_triggers.append(f"high from {len(engs)} engines on {fp}: {','.join(sorted(engs))} -- needs review")
 
     # A lone critical in a human doc -> needs review.
     if review_crit:

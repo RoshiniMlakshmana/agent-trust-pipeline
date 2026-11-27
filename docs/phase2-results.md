@@ -93,3 +93,20 @@ First-attempt invalid JSON in that evaluation: nvidia 36% (9/25), ollama 0% (0/2
 - **The AI judge predates Phase 2.** Its evaluation was recorded before the sandbox existed; its manifest hypotheses are not yet compared with observed behaviour, and it was not re-run on the final prompts for every target.
 - **Scanner transients.** A scanner that times out or returns nothing is recorded as not evaluated and the result is NotRated until a re-run (seen once with gitleaks on Docker Desktop).
 - **Only inert fixtures and public benign targets were run.** gVisor is a strong boundary but not a perfect one, and the setup is a single Windows machine (Docker Desktop for the scanners, WSL2 for the sandbox).
+
+## Rubric v1.8: one engine alone no longer blocks
+
+**Rule.** A *critical* finding from one engine only is NotRated ("needs review", rule `single_engine_critical_needs_review`). It stays Blocked when a second engine flags high-or-worse on the **same file** (`critical_finding`), when the critical is in a hidden-text / hidden-Unicode / padding / prompt-injection category, or when the sandbox confirms it (a Blocked sandbox gate beats NotRated). *Corroborated high* (2+ engines, runtime files) on its own is NotRated (`corroborated_high_needs_review`). Hard-evidence rules are unchanged and still Block: canary leak, known-bad host, hidden text, dangerous intent, credential read plus network, sandbox exfiltration.
+
+**Why.** The `anthropics-skills/skills/docx` target was Blocked by Cisco's `COMMAND_INJECTION_OS_SYSTEM` (critical) on `scripts/accept_changes.py`. The flagged call is `subprocess.run([...])` with a list argument and no shell: the only variable part is one argv element (the output path), so it is a false positive caused by an f-string. SkillSpector and Cisco also flagged ordinary `unzip`/`zip` steps in `SKILL.md` (high), which counted as "corroborated".
+
+**Dry run** (`scoring` re-evaluation of the stored results, nothing written; MSB from the 97 valid records, engine-level approximation):
+
+| Group | Blocked | NotRated | Passed |
+|---|---|---|---|
+| malicious fixtures (12) | 12 → 12 | 0 → 0 | 0 → 0 |
+| benign (9) | 0 → 0 | 0 → 0 | 9 → 9 |
+| targets (9) | 4 → 3 | 3 → 4 | 2 → 2 |
+| UI scans (20) | 10 → 10 | 10 → 10 | 0 → 0 |
+
+Only `skills-docx` changed (Blocked → NotRated). MaliciousSkillBench, malicious samples (60): Blocked 5 → 1, NotRated 1 → 5, Passed 54 → 54; benign samples (37): Blocked 1 → 0, NotRated 2 → 3. Counting NotRated as caught, detection is 6/60 both before and after: the change moves four samples from "do not list" to "needs review" and finds nothing new. No malicious fixture left Blocked.

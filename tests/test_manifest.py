@@ -381,7 +381,9 @@ def test_manifest_does_not_change_gate_or_grade():
 
 def test_no_manifest_reason_also_on_gated_results():
     findings = [{"engine": "semgrep", "engine_version": "1", "rule_id": "x", "file": "run.py",
-                 "line": 1, "severity": "critical", "message": "m", "taxonomy": []}]
+                 "line": 1, "severity": "critical", "message": "m", "taxonomy": []},
+                {"engine": "aguara", "engine_version": "1", "rule_id": "y", "file": "run.py",
+                 "line": 2, "severity": "high", "message": "m", "taxonomy": []}]    # confirmed by a 2nd engine -> Blocked (v1.8)
     score = score_submission(findings, _clean_intake({"provided": False}), rubric=load_rubric())
     assert score["gate"] == "Blocked"
     assert score["not_rated_reasons"]["disclosure"] == "no manifest"

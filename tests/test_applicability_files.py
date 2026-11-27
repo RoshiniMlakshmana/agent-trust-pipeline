@@ -139,7 +139,7 @@ def test_pipeline_typescript_only_target(tmp_path):
 # --- rubric ------------------------------------------------------------------
 
 def test_rubric_v17_file_applicability():
-    assert RUBRIC["rubric_version"] == "v1.7"
+    assert RUBRIC["rubric_version"] == "v1.8"
     app = RUBRIC["applicability"]
     assert app["bandit_extensions"] == [".py"]
     assert app["gitleaks"] == "any_text_file"

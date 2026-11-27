@@ -16,6 +16,8 @@ _GATE_TITLE = {"Passed": READY, "NotRated": REVIEW, "Blocked": DO_NOT}
 RULE_SENTENCES = {
     "critical_finding": "A scanner found a critical problem in the code or instructions.",
     "corroborated_high": "More than one scanner independently flagged a serious problem in the code that runs.",
+    "corroborated_high_needs_review": "More than one scanner flagged a serious problem in the code that runs, so a person must review it.",
+    "single_engine_critical_needs_review": "One scanner reported a critical problem that no second scanner or sandbox run confirms, so a person must review it.",
     "intake_hidden_instruction": "Instructions were hidden in the files in a way a reader would not see.",
     "intake_hidden_unicode": "The files contain hidden or invisible characters that can disguise text.",
     "intake_evasion_padding": "The files are padded with blank space that can hide text.",
@@ -49,7 +51,7 @@ _PHASE_OF_RULE = {
     "intake_": "Phase 2 · Intake checks",
     "dangerous_instruction_intent": "Phase 3 · Static scans",
 }
-_STATIC_RULES = {"critical_finding", "corroborated_high", "secrets_exfil", "suspicious_instruction",
+_STATIC_RULES = {"critical_finding", "corroborated_high", "corroborated_high_needs_review", "single_engine_critical_needs_review", "secrets_exfil", "suspicious_instruction",
                  "skillspector_needs_review", "needs_behaviour_check", "human_doc_critical_needs_review",
                  "incomplete_scan", "phase1_result_missing", "dangerous_instruction_intent"}
 _NETWORK_RULES = {"undeclared_network_attempt", "known_bad_host", "known_abused_host", "direct_ip_connect",

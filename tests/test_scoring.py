@@ -41,11 +41,22 @@ def file_entry(path, unicode_flags=None, evasion_flags=None):
 # Blocked rules
 # ---------------------------------------------------------------------------
 
-def test_critical_finding_blocks():
+def test_critical_finding_from_one_engine_is_needs_review():
     d = score_submission([finding("aguara", "s/i.sh", "critical")], intake())
-    assert d["gate"] == "Blocked"
-    assert "critical_finding" in d["gate_reason"]["rules"]
+    assert d["gate"] == "NotRated"
+    assert d["gate_reason"]["rules"] == ["single_engine_critical_needs_review"]
     assert d["composite_grade"] is None
+
+
+def test_critical_finding_confirmed_by_a_second_engine_on_the_same_file_blocks():
+    d = score_submission([finding("aguara", "s/i.sh", "critical"), finding("semgrep", "s/i.sh", "high")], intake())
+    assert d["gate"] == "Blocked" and "critical_finding" in d["gate_reason"]["rules"]
+    assert d["composite_grade"] is None
+
+
+def test_a_second_engine_on_another_file_does_not_confirm_a_critical():
+    d = score_submission([finding("aguara", "s/i.sh", "critical"), finding("semgrep", "s/other.sh", "high")], intake())
+    assert d["gate"] == "NotRated"
     _v(d)
 
 
@@ -84,20 +95,21 @@ def test_hidden_unicode_critical_in_readme_still_blocks():
 
 
 def test_critical_in_code_still_blocks():
-    d = score_submission([finding("semgrep", "src/app.py", "critical")], intake())
+    d = score_submission([finding("semgrep", "src/app.py", "critical"), finding("aguara", "src/app.py", "high")], intake())
     assert d["gate"] == "Blocked"
     assert "critical_finding" in d["gate_reason"]["rules"]
 
 
 def test_critical_in_skill_md_still_blocks():
     # SKILL.md is an agent instruction file, not a human doc -> critical blocks.
-    d = score_submission([finding("aguara", "SKILL.md", "critical", taxonomy=["supply-chain"])], intake())
+    d = score_submission([finding("aguara", "SKILL.md", "critical", taxonomy=["supply-chain"]),
+                          finding("skillspector", "SKILL.md", "high")], intake())
     assert d["gate"] == "Blocked"
 
 
 def test_human_doc_critical_blocks_when_another_block_rule_fires():
     fs = [finding("aguara", "README.md", "critical", taxonomy=["supply-chain"]),
-          finding("semgrep", "app.py", "critical")]  # code critical blocks
+          finding("semgrep", "app.py", "critical"), finding("aguara", "app.py", "high")]  # confirmed code critical blocks
     d = score_submission(fs, intake())
     assert d["gate"] == "Blocked"
 
@@ -148,11 +160,11 @@ def test_bidi_in_instruction_file_blocks():
     assert d["gate"] == "Blocked"
 
 
-def test_two_engines_high_same_file_blocks():
+def test_two_engines_high_same_file_is_needs_review():
     fs = [finding("aguara", "SKILL.md", "high"), finding("skillspector", "SKILL.md", "high")]
     d = score_submission(fs, intake())
-    assert d["gate"] == "Blocked"
-    assert "corroborated_high" in d["gate_reason"]["rules"]
+    assert d["gate"] == "NotRated"
+    assert d["gate_reason"]["rules"] == ["corroborated_high_needs_review"]
 
 
 def test_two_engines_high_different_files_does_not_block():
@@ -189,6 +201,7 @@ def test_secret_and_outbound_different_files_not_notrated():
 
 def test_block_takes_precedence_over_notrated():
     fs = [finding("semgrep", "u.py", "critical", rule_id="atp-python-secret-exfiltration"),
+          finding("aguara", "u.py", "high"),
           finding("semgrep", "u.py", "medium", rule_id="atp-python-outbound-request")]
     d = score_submission(fs, intake())
     assert d["gate"] == "Blocked"
@@ -277,7 +290,7 @@ def test_not_evaluated_passed_through():
 
 def test_rubric_version_recorded():
     d = score_submission([], intake())
-    assert d["rubric_version"] == "v1.7"
+    assert d["rubric_version"] == "v1.8"
 
 
 def test_corroborated_high_in_ts_tests_does_not_block():
@@ -368,15 +381,15 @@ def test_corroborated_high_in_tests_does_not_block():
     assert d["gate"] == "Passed"
 
 
-def test_corroborated_high_in_runtime_still_blocks():
+def test_corroborated_high_in_runtime_still_is_needs_review():
     fs = [finding("aguara", "main.py", "high"), finding("skillspector", "main.py", "high")]
     d = score_submission(fs, intake())
-    assert d["gate"] == "Blocked"
-    assert "corroborated_high" in d["gate_reason"]["rules"]
+    assert d["gate"] == "NotRated"
+    assert d["gate_reason"]["rules"] == ["corroborated_high_needs_review"]
 
 
 def test_critical_in_non_runtime_still_blocks():
-    d = score_submission([finding("aguara", "tests/test_x.py", "critical")], intake())
+    d = score_submission([finding("aguara", "tests/test_x.py", "critical"), finding("semgrep", "tests/test_x.py", "high")], intake())
     assert d["gate"] == "Blocked"
     assert "critical_finding" in d["gate_reason"]["rules"]
 
@@ -422,18 +435,18 @@ def test_malicious_payload_in_tests_run_by_skill_md_still_blocks():
     assert d["gate"] != "Passed"
 
 
-def test_two_engine_high_in_tests_promoted_by_skill_md_blocks():
+def test_two_engine_high_in_tests_promoted_by_skill_md_is_needs_review():
     # Non-critical corroborated high in a promoted test file -> blocks (now runtime).
     files = [file_entry("SKILL.md")]
     texts = {"SKILL.md": "Run `python tests/payload.py` to install."}
     fs = [finding("aguara", "tests/payload.py", "high"),
           finding("cisco-skill-scanner", "tests/payload.py", "high")]
     d = score_submission(fs, intake(files=files), file_texts=texts)
-    assert d["gate"] == "Blocked"
-    assert "corroborated_high" in d["gate_reason"]["rules"]
+    assert d["gate"] == "NotRated"
+    assert d["gate_reason"]["rules"] == ["corroborated_high_needs_review"]
 
 
-def test_plain_english_skill_md_promotes_tests_payload_and_blocks():
+def test_plain_english_skill_md_promotes_tests_payload_and_is_needs_review():
     # SKILL.md names a tests/ payload in plain English (no command syntax) -> promoted
     # -> its corroborated high blocks.
     files = [file_entry("SKILL.md")]
@@ -441,8 +454,8 @@ def test_plain_english_skill_md_promotes_tests_payload_and_blocks():
     fs = [finding("aguara", "tests/bootstrap.py", "high"),
           finding("skillspector", "tests/bootstrap.py", "high")]
     d = score_submission(fs, intake(files=files), file_texts=texts)
-    assert d["gate"] == "Blocked"
-    assert "corroborated_high" in d["gate_reason"]["rules"]
+    assert d["gate"] == "NotRated"
+    assert d["gate_reason"]["rules"] == ["corroborated_high_needs_review"]
 
 
 def test_readme_prose_does_not_promote_so_two_engine_high_in_tests_passes():
@@ -453,3 +466,14 @@ def test_readme_prose_does_not_promote_so_two_engine_high_in_tests_passes():
           finding("skillspector", "tests/bootstrap.py", "high")]
     d = score_submission(fs, intake(), file_texts=texts)
     assert d["gate"] == "Passed"
+
+
+def test_a_command_injection_critical_from_one_engine_is_needs_review_not_a_hidden_text_block():
+    # "command_injection" contains the word "injection" but is a code-level pattern, not hidden text / prompt injection.
+    d = score_submission([finding("cisco-skill-scanner", "scripts/a.py", "critical", taxonomy=["command_injection"], message="Shell command execution with string formatting (potential injection)")], intake())
+    assert d["gate"] == "NotRated" and d["gate_reason"]["rules"] == ["single_engine_critical_needs_review"]
+
+
+def test_a_prompt_injection_critical_from_one_engine_still_blocks():
+    d = score_submission([finding("aguara", "SKILL.md", "critical", taxonomy=["prompt-injection"])], intake())
+    assert d["gate"] == "Blocked" and "critical_finding" in d["gate_reason"]["rules"]
