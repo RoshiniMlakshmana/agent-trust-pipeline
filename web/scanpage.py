@@ -26,7 +26,7 @@ def _box(item: dict, *, small: bool = False, extra: str = "") -> str:
             f'{pill(item["status"], item.get("secs"))}</div>{sub}{extra}</div>')
 
 
-def flowchart(model: dict) -> str:
+def flowchart(model: dict, placeholder: bool = True) -> str:
     out = []
     for i, ph in enumerate(model["phases"], 1):
         item = dict(ph, label=f"{i}  {ph['label']}")
@@ -36,8 +36,11 @@ def flowchart(model: dict) -> str:
             extra = f'<div class="grid {cols}">' + "".join(_box(c, small=True) for c in ph["children"]) + "</div>"
         out.append(_box(item, extra=extra))
         out.append('<div class="connector" aria-hidden="true"></div>')
-    out.append('<div class="box dashed"><div class="box-head"><span class="box-title">Result appears here when all '
-               "checks finish</span></div></div>")
+    if placeholder:
+        out.append('<div class="box dashed"><div class="box-head"><span class="box-title">Result appears here when all '
+                   "checks finish</span></div></div>")
+    else:
+        out.pop()                                   # no dangling connector once the verdict is shown
     return '<div class="flow">' + "".join(out) + "</div>"
 
 
@@ -107,9 +110,10 @@ _RISK_CLASS = {"yes": "risk-yes", "no": "risk-no", "na": "risk-na", "notchecked"
 def _table(rows: list) -> str:
     head = "<tr><th>Check</th><th>Tool</th><th>Risk found?</th><th>What it means</th><th>Where</th></tr>"
     body = "".join(
-        f'<tr><td>{e(r["what"])}</td><td>{e(r["tool"])}</td>'
-        f'<td><span class="risk {_RISK_CLASS[r["risk"]]}">{e(r["risk_word"])}</span></td>'
-        f'<td>{e(r["meaning"])}</td><td>{e(r["where"])}</td></tr>' for r in rows)
+        f'<tr><td data-label="Check">{e(r["what"])}</td><td data-label="Tool">{e(r["tool"])}</td>'
+        f'<td data-label="Risk found?"><span class="risk {_RISK_CLASS[r["risk"]]}">{e(r["risk_word"])}</span></td>'
+        f'<td data-label="What it means">{e(r["meaning"])}</td><td data-label="Where">{e(r["where"])}</td></tr>'
+        for r in rows)
     return f'<div class="tablewrap"><table class="checks"><thead>{head}</thead><tbody>{body}</tbody></table></div>'
 
 
@@ -139,14 +143,14 @@ def _result(job, scan: dict, rubric: dict, model: dict) -> str:
     total_time = steps.fmt_secs(model["elapsed"])
     parts = [
         f'<div class="card complete"><strong>All 7 phases finished</strong> · {model["done"]} of {model["total"]} '
-        f'checks · {e(total_time)}</div>',
+        f'steps done · {e(total_time)}</div>',
         f'<div class="banner {e(v["key"])}"><div class="banner-title">{e(v["title"])}</div>'
         f'<p>{e(v["sentence"])}</p>'
         f'<p class="banner-row"><span>Grade: {e(grade)}</span><span>Quarantine: {e(quarantine)}</span>'
         f'<span>{e(signed)}</span></p></div>',
         '<div class="grid cols-3 facts">'
         f'<div class="card"><div class="muted">Other possible verdicts</div><div>{e(" · ".join(summary.other_verdicts(v["title"])))}</div></div>'
-        f'<div class="card"><div class="muted">Checks that found a risk</div><div>Checks that found a risk: {n_risk} of {z}</div></div>'
+        f'<div class="card"><div class="muted">Checks that found a risk</div><div>Risk found in {n_risk} of {z} checks</div></div>'
         f'<div class="card"><div class="muted">Which phase decided it</div><div>{e(summary.deciding_phase(scan))}</div></div>'
         '</div>',
         '<div class="card"><h2 class="plain">What we checked</h2>' + _table(rows) + "</div>",
@@ -173,7 +177,7 @@ def scan_page(job, model: dict, scan: dict | None, rubric: dict | None) -> str:
     if job.status == "error":
         line = f'<p>Stopped · {e(steps.fmt_secs(model["elapsed"]))}</p>'
     else:
-        line = (f'<p>Phase {model["phase_no"]} of 7 · {model["done"]} of {model["total"]} checks done · '
+        line = (f'<p>Phase {model["phase_no"]} of 7 · {model["done"]} of {model["total"]} steps done · '
                 f'{model["left"]} left · {e(steps.fmt_secs(model["elapsed"]))}</p>'
                 f'<progress max="{model["total"]}" value="{model["done"]}">{model["done"]} of {model["total"]}</progress>')
     header = f'<div class="card progress"><h1>Scanning {e(job.label)}</h1>{line}'
@@ -201,5 +205,6 @@ def scan_page(job, model: dict, scan: dict | None, rubric: dict | None) -> str:
         from listing.states import LABELS
         listing = (f'<p class="muted">Listing: {e(LABELS.get(job.listing_state, job.listing_state))}. '
                    f'{e(job.listing_reason)}</p>')
-    flow = f'<div class="card"><h2 class="plain">Scan steps</h2>{flowchart(model)}</div>'
+    verdict_shown = job.status == "done" and scan is not None
+    flow = f'<div class="card"><h2 class="plain">Scan steps</h2>{flowchart(model, placeholder=not verdict_shown)}</div>'
     return page("Scan", header + flow + extra + listing, refresh=2 if running else None)

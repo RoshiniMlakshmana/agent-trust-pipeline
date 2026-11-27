@@ -46,9 +46,9 @@ button, a.button { display: inline-block; background: var(--accent); color: #0d1
 
 .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
         white-space: nowrap; background: var(--wait-bg); color: var(--wait-fg); }
-.pill.done { background: var(--done-bg); color: var(--done-fg); }
+.pill.done, .pill.blocked { background: var(--done-bg); color: var(--done-fg); }
 .pill.running { background: var(--run-bg); color: var(--run-fg); }
-.pill.waiting, .pill.na, .pill.skipped { background: var(--wait-bg); color: var(--wait-fg); }
+.pill.waiting, .pill.na, .pill.skipped, .pill.notsetup { background: var(--wait-bg); color: var(--wait-fg); }
 .pill.failed { background: var(--fail-bg); color: var(--fail-fg); }
 
 .flow { display: flex; flex-direction: column; align-items: stretch; }
@@ -83,7 +83,14 @@ table { border-collapse: collapse; width: 100%; margin: 8px 0; background: var(-
 th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 th { background: var(--code); }
 table.kv { width: auto; }
-table.checks td:nth-child(5) { white-space: nowrap; }
+table.checks { table-layout: auto; }
+table.checks th:nth-child(1), table.checks td:nth-child(1) { min-width: 130px; }
+table.checks th:nth-child(2), table.checks td:nth-child(2) { min-width: 100px; }
+table.checks th:nth-child(3), table.checks td:nth-child(3) { min-width: 80px; }
+table.checks th:nth-child(4), table.checks td:nth-child(4) { min-width: 220px; }
+table.checks th:nth-child(5), table.checks td:nth-child(5) { min-width: 140px; word-break: break-word; overflow-wrap: anywhere; }
+table.checks td, table.checks th { overflow-wrap: break-word; word-break: normal; }
+table.checks td:nth-child(5) { overflow-wrap: anywhere; word-break: break-word; }
 .risk { font-weight: 700; }
 .risk-yes { color: var(--fail-fg); }
 .risk-no { color: var(--done-fg); }
@@ -102,4 +109,10 @@ tr.sev-medium td:nth-child(3) { color: var(--notrated); }
   .cols-3, .cols-5 { grid-template-columns: 1fr; }
   .banner-title { font-size: 22px; }
   nav { gap: 12px; }
+  /* the checks table becomes one card per row */
+  table.checks, table.checks tbody, table.checks tr, table.checks td { display: block; width: 100%; }
+  table.checks thead { display: none; }
+  table.checks tr { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 10px; padding: 4px 0; background: var(--card); }
+  table.checks td { border: 0; padding: 4px 12px; min-width: 0 !important; }
+  table.checks td::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
 }

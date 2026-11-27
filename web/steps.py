@@ -30,13 +30,14 @@ TOOLS = [
 SANDBOX_STEPS = [("start", "Start sandbox"), ("run", "Run the agent"), ("network", "Network check"),
                  ("secrets", "Fake-secret check"), ("trace", "File and process trace")]
 LABELS = {"waiting": "Waiting", "running": "Running", "done": "Done", "na": "Not applicable",
-          "skipped": "Skipped", "failed": "Failed"}
-SETTLED = ("done", "na", "skipped", "failed")
+          "skipped": "Skipped", "failed": "Failed",
+          "blocked": "Done: blocked at gate", "notsetup": "Not set up"}
+SETTLED = ("done", "na", "skipped", "failed", "blocked", "notsetup")
 
 
 def pill_text(status: str, secs) -> str:
     base = LABELS[status]
-    if secs is not None and status in ("done", "running", "failed"):
+    if secs is not None and status in ("done", "running", "failed", "blocked"):
         return f"{base} · {fmt_secs(secs)}"
     return base
 
@@ -141,6 +142,12 @@ def build(job, now: float, final: dict | None = None) -> dict:
                     phases[first] = ("failed", None)
         if final is not None and final.get("signed") is False and phases["signing"][0] == "done":
             phases["signing"] = ("skipped", phases["signing"][1])
+        # Display only: the gate ran even if no "final gate" event was seen; no signing key is "not set up", not "skipped"
+        if final is not None and not errored and final.get("gate") in ("Blocked", "NotRated", "Passed"):
+            secs = phases["scoring"][1]
+            phases["scoring"] = ("blocked" if final["gate"] == "Blocked" else "done", secs)
+        if final is not None and not errored and final.get("signing_configured") is False and final.get("signed") is not True:
+            phases["signing"] = ("notsetup", None)
 
     # --- children -------------------------------------------------------------------------------------------------
     tools = []
@@ -174,7 +181,7 @@ def build(job, now: float, final: dict | None = None) -> dict:
     sub = []
     sb_status, sb_secs = phases["sandbox"]
     for key, label in SANDBOX_STEPS:
-        st = {"waiting": "waiting", "running": "running", "done": "done", "skipped": "skipped", "failed": "failed"}[sb_status]
+        st = {"waiting": "waiting", "running": "running", "done": "done", "skipped": "skipped", "failed": "failed"}.get(sb_status, "done")
         secs = None
         if final is not None and sb_status == "done":
             fail = (final.get("sandbox") or {})

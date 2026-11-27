@@ -223,7 +223,7 @@ def test_a_running_scan_shows_progress_the_flowchart_and_refreshes(env):
     r = c.get(f"/scans/{jid}")
     html, t = r.text, text(r.text)
     assert '<meta http-equiv="refresh" content="2">' in html
-    assert "Scanning demo/greeter" in t and re.search(r"Phase 3 of 7 · \d+ of 20 checks done · \d+ left · \d+s", t)
+    assert "Scanning demo/greeter" in t and re.search(r"Phase 3 of 7 · \d+ of 20 steps done · \d+ left · \d+s", t)
     assert "<progress" in html
     for s in ("Upload received", "Intake checks", "File fingerprints, file types, hidden characters", "Static scans",
               "code is read, not run", "AI judge", "advisory only", "Sandbox", "the agent is run, isolated",
@@ -260,8 +260,8 @@ def test_benign_result_screen(env):
     html, t, c = finish(env, "benign.greeter", "demo/greeter")
     assert '<meta http-equiv="refresh"' not in html
     assert "Ready to list" in t and "Do not list" not in t.split("Other possible verdicts")[0]
-    assert re.search(r"All 7 phases finished · \d+ of \d+ checks · \d+s", t)
-    assert "Other possible verdicts" in t and "Checks that found a risk: 0 of" in t and "Which phase decided it" in t
+    assert re.search(r"All 7 phases finished · \d+ of \d+ steps done · \d+s", t)
+    assert "Other possible verdicts" in t and "Risk found in 0 of" in t and "Which phase decided it" in t
     assert "What we checked" in t and "Risk found?" in t and "What it means" in t
     assert "What it did in the sandbox" in t and "AI judge notes" not in t.split("What we checked")[0]
     assert "verify this result with the marketplace's public key" in t
@@ -282,7 +282,7 @@ def test_malicious_result_screen_is_do_not_list(env):
     _malicious(env, "env-exfil-inline")
     html, t, c = finish(env, "malicious.env-exfil-inline", "demo/env-exfil-inline")
     assert "Do not list" in t and "Ready to list" not in t.split("Other possible verdicts")[0]
-    assert re.search(r"Checks that found a risk: [1-9]\d* of", t)
+    assert re.search(r"Risk found in [1-9]\d* of", t)
     assert "grade: none (blocked)" in t.lower()
     assert "Which phase decided it" in t and "Phase 3 · Static scans" in t
     assert "snippet" not in t.lower()

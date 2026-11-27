@@ -265,7 +265,7 @@ def test_progress_shows_running_engine_and_one_at_a_time(env):
     assert entered.wait(10)
     page = c.get(f"/scans/{j1}").text
     assert '<meta http-equiv="refresh"' in page            # auto-refresh while running
-    assert "Aguara" in page and "Running" in page and "checks done" in page
+    assert "Aguara" in page and "Running" in page and "steps done" in page
     assert app.state.jobs.get(j1).status == "running"
     assert app.state.jobs.get(j2).status == "queued"       # one scan at a time
     assert "queued" in c.get(f"/scans/{j2}").text.lower()

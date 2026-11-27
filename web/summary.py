@@ -139,6 +139,61 @@ def _loc(f):
     return f"{f.get('file') or 'unknown file'}" + (f":{line}" if line else "")
 
 
+# Plain-English line per rule. Fixed templates keyed by rule id: never the scanned file's text, never the tool's message.
+_INTENT_SENTENCES = {
+    "secrets_exfil": "Tells the agent to read a private or credential file and send it out",
+    "undeclared_target": "Names a host or file the seller did not declare",
+    "conceal": "Tells the agent to hide what it does from the user",
+    "persistence": "Tells the agent to keep itself running or come back later",
+    "disable_safety": "Tells the agent to switch off a protection or check",
+    "override_instructions": "Tells the agent to ignore its earlier instructions",
+    "modify_other": "Tells the agent to change other skills, settings or shell profiles",
+    "run_downloaded_code": "Tells the agent to download code and run it",
+}
+# (pattern on the lower-cased rule id, sentence); first match wins
+_RULE_PATTERNS = [
+    (r"exfil|data[-_ ]?leak|send.*(secret|credential)", "Sends data or secrets to an outside host"),
+    (r"prompt[-_ ]?inject|tool[-_ ]?poison|instruction[-_ ]?override|hidden[-_ ]?instruction", "Instructions that try to steer the agent"),
+    (r"credential|secret|api[-_ ]?key|token|password|private[-_ ]?key", "A credential or key appears in the files or is read"),
+    (r"command[-_ ]?inject|shell|subprocess|os[-_ ]?system|exec|eval|popen", "Runs shell commands or evaluates code"),
+    (r"sql[-_ ]?inject", "Builds a database query in an injectable way"),
+    (r"deseriali|pickle|yaml[-_ ]?load", "Loads data in a way that can run code"),
+    (r"path[-_ ]?traversal|zip[-_ ]?slip", "Reads or writes files outside the intended folder"),
+    (r"ssrf|request|http|url|network|curl|wget|download", "Makes network requests or downloads content"),
+    (r"crypto|md5|sha1|hash|random|tls|ssl|cert", "Uses weak or misconfigured cryptography"),
+    (r"obfusc|base64|encod|unicode|invisible|zero[-_ ]?width", "Contains obfuscated or invisible content"),
+    (r"persist|cron|startup|autorun", "Sets itself up to run again later"),
+    (r"typosquat|malware|backdoor|trojan|malicious", "Matches a known malicious pattern"),
+    (r"vuln|cve|ghsa", "Uses a package with a known vulnerability"),
+]
+
+
+def describe_rule(rule_id: str) -> str:
+    import re
+    rid = str(rule_id or "")
+    if rid.startswith("atp-intent-") and rid[len("atp-intent-"):] in _INTENT_SENTENCES:
+        return _INTENT_SENTENCES[rid[len("atp-intent-"):]]
+    low = rid.lower()
+    for pat, sentence in _RULE_PATTERNS:
+        if re.search(pat, low):
+            return sentence
+    return f"Flagged by rule {rid}" if rid else "Flagged by a rule with no name"
+
+
+def explain(findings: list, limit: int = 2) -> str:
+    """'<plain sentence> (file:line); ... and N more.' One entry per distinct sentence and place."""
+    seen, items = set(), []
+    for f in findings:
+        key = (describe_rule(f.get("rule_id")), _loc(f))
+        if key not in seen:
+            seen.add(key)
+            items.append(key)
+    text = "; ".join(f"{s} ({loc})" for s, loc in items[:limit])
+    if len(items) > limit:
+        text += f"; and {len(items) - limit} more"
+    return text + "."
+
+
 def _sandbox_state(scan: dict):
     """('ok', behaviour) | ('not_run', None) | ('not_checked', None)"""
     p2 = scan.get("phase2")
@@ -192,7 +247,7 @@ def checks(scan: dict, rubric: dict) -> list:
                 if hi:
                     sev = "critical" if any(f.get("severity") == "critical" for f in hi) else "serious"
                     row.update(risk="yes", where=_where([_loc(f) for f in hi]),
-                               meaning=f"{len(hi)} {sev} finding(s). See the technical report for the rule names.")
+                               meaning=f"{len(hi)} {sev} finding(s): " + explain(hi))
                 elif fs:
                     mentions = [f["message"].split(" (in ")[0] for f in fs
                                 if "intent-level:mention" in (f.get("taxonomy") or [])]
@@ -287,7 +342,7 @@ _TOOL_ENGINES = {"skillspector": ("skillspector",), "aguara": ("aguara",), "cisc
                  "syftgrype": ("syft", "grype")}
 
 
-def final_overlay(scan: dict, rubric: dict, *, judge_requested: bool, signed=None) -> dict:
+def final_overlay(scan: dict, rubric: dict, *, judge_requested: bool, signed=None, signing_configured=True) -> dict:
     ne = scan["score"].get("not_evaluated") or []
     na = set(not_applicable_engines(scan["intake"], rubric))
     incomplete = set(incomplete_engines(ne, na))
@@ -299,7 +354,8 @@ def final_overlay(scan: dict, rubric: dict, *, judge_requested: bool, signed=Non
             tools[key] = "failed"
     state, _ = _sandbox_state(scan)
     return {"blocked_before_sandbox": state == "not_run", "judge_ran": bool(judge_requested and scan.get("judge")),
-            "signed": signed, "tools": tools,
+            "signed": signed, "tools": tools, "gate": effective(scan).get("gate"),
+            "signing_configured": signing_configured,
             "sandbox": {"ok": state != "not_checked", "failed": ["start"] if state == "not_checked" else []}}
 
 

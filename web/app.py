@@ -240,7 +240,10 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
                                                                   "triggers": []}}
         if scan_doc is not None and not scan_doc.get("untrusted"):
             scan_doc["signed"], scan_doc["signed_reason"] = signed_status(job, scan_doc)
-            final = summary.final_overlay(scan_doc, rubric(), judge_requested=job.judge, signed=scan_doc["signed"])
+            import os
+            from signing.attest import KEY_ENV
+            final = summary.final_overlay(scan_doc, rubric(), judge_requested=job.judge, signed=scan_doc["signed"],
+                                          signing_configured=bool(signing_key or os.environ.get(KEY_ENV)))
         model = steps.build(job, now, final)
         return html(scanpage.scan_page(job, model, scan_doc, rubric() if scan_doc is not None else None))
 
