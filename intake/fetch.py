@@ -110,7 +110,38 @@ def _copy_file(src: Path, dest: Path) -> None:
     shutil.copy2(src, dest)
 
 
-def copy_local(src: Path, dest: Path) -> list[dict]:
+# A copy refused with "Operation not permitted" / "Permission denied" / "busy" is often momentary (another process holds
+# the file, an antivirus is scanning it). Retried ONCE; an antivirus block, a bad name or any other error is never retried.
+_TRANSIENT_ERRNOS = (errno.EPERM, errno.EACCES, errno.EBUSY)
+_RETRY_PAUSE = 0.3
+
+
+def _is_transient_copy_error(exc: BaseException, rel: str) -> bool:
+    return (isinstance(exc, OSError) and getattr(exc, "errno", None) in _TRANSIENT_ERRNOS
+            and classify_copy_error(rel, exc) == "unreadable")
+
+
+def _copy_with_retry(s: Path, d: Path, rel: str, retries) -> None:
+    try:
+        _copy_file(s, d)
+        return
+    except OSError as exc:
+        if not _is_transient_copy_error(exc, rel):
+            raise
+        first = _describe(exc)
+    import time
+    time.sleep(_RETRY_PAUSE)
+    try:
+        _copy_file(s, d)
+    except OSError:
+        if retries is not None:
+            retries.append({"step": "copy", "path": rel, "error": first, "outcome": "failed"})
+        raise
+    if retries is not None:
+        retries.append({"step": "copy", "path": rel, "error": first, "outcome": "recovered"})
+
+
+def copy_local(src: Path, dest: Path, retries: list | None = None) -> list[dict]:
     """Copy a local folder into dest. Symlinks are preserved (not followed); .git skipped.
 
     A file or directory that cannot be copied (a name this OS cannot write, or a file the OS or an antivirus
@@ -147,7 +178,7 @@ def copy_local(src: Path, dest: Path) -> list[dict]:
                 if s.is_symlink():
                     os.symlink(os.readlink(s), target_dir / name)
                 else:
-                    _copy_file(s, target_dir / name)
+                    _copy_with_retry(s, target_dir / name, rel, retries)
             except OSError as exc:
                 fail(rel, exc)
     # Like shutil.copytree: give every copied directory its source's mode and times, deepest first. A directory made

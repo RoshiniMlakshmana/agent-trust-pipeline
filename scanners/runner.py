@@ -63,6 +63,39 @@ def not_evaluated(engine: str, reason: str, *, check: str | None = None,
     return entry
 
 
+# ---- one automatic retry for a TRANSIENT scan failure -------------------------------------------------------------------
+# A scanner that timed out, could not be launched, or printed nothing at all is retried ONCE. A parse error, a non-zero
+# exit, a version problem or any real finding is never retried: that would hide a real result or repeat a real failure.
+_TRANSIENT_MARKERS = ("scan not completed", "timed out", "timeout", "no output from", "could not run scanner")
+_NEVER_RETRY_MARKERS = ("unparsable", "unexpected json", "exit code", "version metadata", "staging integrity")
+RETRY_PAUSE = 1.0
+
+
+def is_transient(result) -> bool:
+    """True if `result` is a whole-engine failure (no findings, only not-evaluated entries) that looks transient."""
+    if result.findings or not result.not_evaluated:
+        return False
+    reasons = [str(n.get("reason", "")).lower() for n in result.not_evaluated]
+    if any(m in r for r in reasons for m in _NEVER_RETRY_MARKERS):
+        return False
+    return all(any(m in r for m in _TRANSIENT_MARKERS) for r in reasons)
+
+
+def run_with_retry(call, engine: str, log: list, pause: float | None = None):
+    """call() -> ScanResult. If the result is a transient failure, call it once more. Each retry is appended to `log`
+    as {"step", "engine", "reason", "outcome": "recovered" | "failed"}; the second result is the one returned."""
+    import time
+    first = call()
+    if not is_transient(first):
+        return first
+    reason = str(first.not_evaluated[0].get("reason", ""))[:200]
+    time.sleep(RETRY_PAUSE if pause is None else pause)
+    second = call()
+    log.append({"step": "scan", "engine": engine, "reason": reason,
+                "outcome": "failed" if (not second.findings and second.not_evaluated) else "recovered"})
+    return second
+
+
 class VersionMetadataMissing(ToolError):
     """The scanner image carries no usable version metadata for a tool."""
 

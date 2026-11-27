@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .allowlist import looks_binary, reject_reason_for_extension
@@ -43,6 +43,7 @@ UNREADABLE_PREFIX = {"filename": "unreadable (unsupported filename on this OS)",
 class IntakeResult:
     data: dict
     work_dir: Path
+    retries: list = field(default_factory=list)      # transient copy failures that were retried once (logged in meta.json)
 
 
 def _iter_files(root: Path):
@@ -130,13 +131,14 @@ def run_intake(source: str, commit: str | None = None,
         work_dir.mkdir(parents=True, exist_ok=True)
 
     unreadable: list = []
+    copy_retries: list = []
     if is_git_url(source):
         resolved = clone_git(source, commit, work_dir)
         src = Source(kind="git", location=source, commit=resolved)
     else:
         if commit is not None:
             raise ValueError("commit is only valid for a git URL source")
-        unreadable = copy_local(Path(source), work_dir)
+        unreadable = copy_local(Path(source), work_dir, retries=copy_retries)
         src = Source(kind="local", location=str(source), commit=None)
 
     files, rejected, all_hashes = _scan_tree(work_dir)
@@ -158,7 +160,7 @@ def run_intake(source: str, commit: str | None = None,
 
     if validate:
         _validate(data)
-    return IntakeResult(data=data, work_dir=work_dir)
+    return IntakeResult(data=data, work_dir=work_dir, retries=copy_retries)
 
 
 def _validate(data: dict) -> None:

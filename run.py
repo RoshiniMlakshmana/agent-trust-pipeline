@@ -24,7 +24,7 @@ from report import build_report
 from scanners import aguara, cisco_skill, deps, gitleaks, scan_cache, semgrep_bandit, skillspector
 from scanners.runner import (DEFAULT_IMAGE, ScanResult, StagingIntegrityError, ToolError,
                              ToolTimeout, docker_scan, image_metadata,
-                             remove_volume, stage_target_volume)
+                             remove_volume, run_with_retry, stage_target_volume)
 from scanners.runner import not_evaluated as make_not_evaluated  # `not_evaluated` is a local below
 from scoring import classify_roles, load_rubric, score_submission
 
@@ -209,6 +209,7 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     progress("stage", "intake")
     result = run_intake(source, commit=commit, work_dir=work_dir, manifest=manifest)
     workdir, intake = result.work_dir, result.data
+    retries = list(result.retries)       # transient failures retried once (file copy, scanners); logged in meta.json
     file_texts = _collect_file_texts(workdir)
     semgrep_ruleset = (_REPO / "scanners" / "semgrep" / "rules" / "VERSION").read_text(encoding="utf-8").strip()
 
@@ -256,7 +257,7 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
                         hit = scan_cache.load(cache_dir, key)
                         if hit is not None:
                             return name, ScanResult(hit["findings"], hit["not_evaluated"], hit["summary"])
-                    r = adapter.run(workdir, scan_fn=active_scan_fn, image=image)
+                    r = run_with_retry(lambda: adapter.run(workdir, scan_fn=active_scan_fn, image=image), name, retries)
                     if cache_dir and key:
                         scan_cache.store(cache_dir, key, {"findings": r.findings,
                                                           "not_evaluated": r.not_evaluated,
@@ -334,7 +335,7 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     # What the web UI needs to rebuild the evidence card from out/ (not in the files above).
     meta = {"source_name": source_name, "scanned_at": scanned_at, "versions": versions,
             "semgrep_ruleset": semgrep_ruleset, "grype_db": grype_db,
-            "rubric_version": score["rubric_version"], "roles": roles}
+            "rubric_version": score["rubric_version"], "roles": roles, "retries": retries}
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     progress("stage", "done")
     return out_dir, score, report_md
