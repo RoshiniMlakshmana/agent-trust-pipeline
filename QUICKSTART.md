@@ -1,109 +1,134 @@
 # Quickstart
 
-Run the Agent Trust Pipeline on your own machine and scan a GitHub repository. This was developed on Windows 11
-with Docker Desktop and an Ubuntu WSL2 distro; other setups are untested. Everything here is free and open source.
-Nothing below needs a secret in a file: keys go in environment variables or in a key file outside the repository.
+For someone who has never seen this project. About an hour the first time, most of it downloads and image builds.
 
-## 1. Prerequisites
+## 1. What it does
 
-| You need | Why |
+A seller submits an AI agent, skill or MCP server. The pipeline reads the files with free static scanners (offline), runs
+the agent for a short time inside a locked-down gVisor sandbox with planted fake secrets, and gives one of three verdicts
+with an evidence report. It is a **prototype**: a result is evidence from specific tools on specific files, never a
+guarantee. Everything it uses is free and open source.
+
+## 2. Requirements
+
+Developed and tested on **one Windows 11 machine**. Linux and macOS are untested.
+
+| You need | Notes |
 |---|---|
-| Windows 11 with WSL2 and an **Ubuntu** distro (`wsl --install -d Ubuntu`) | the sandbox runs on Ubuntu's own Docker Engine |
+| Windows 11 with **WSL2** and an **Ubuntu** distro | `wsl --install -d Ubuntu`. The UI and the sandbox run inside Ubuntu (24.04 was used). |
 | **Docker Desktop** (WSL2 backend, Ubuntu integration on) | runs the offline scanner containers |
-| **gVisor (`runsc`)** on Ubuntu's own Docker Engine | isolates the submitted agent while it runs |
-| Git Bash (comes with Git for Windows) | to run the scripts |
-| Python 3.11+ on Windows | tests and the CLI |
-| An NVIDIA API key (free, from build.nvidia.com) | optional: only for the AI judge |
+| **Docker Engine installed inside Ubuntu** | a second, separate engine just for the sandbox (install it from Docker's apt instructions; the repo does not script this step) |
+| **gVisor (`runsc`)** on that Ubuntu engine | installed by `scripts/sandbox_setup_gvisor.sh` below |
+| Git Bash (comes with Git for Windows) | to run the `.sh` scripts from Windows |
+| **Python 3.11 or newer** | only needed inside Ubuntu (`python3`, `python3-venv`; Ubuntu 24.04's 3.12 works). Windows Python is optional |
+| Disk and RAM | the scanner image and the sandbox images are large downloads. Memory use is high while scanning: an out-of-memory kill happened on the dev machine, so give WSL as much RAM as you can (see Troubleshooting) |
+| NVIDIA API key | **optional**, free, only for the AI judge |
 
-Install gVisor once (as root in the Ubuntu distro; it pins the version and checks the signing-key fingerprint):
+## 3. Install, step by step
 
-```sh
-wsl -d Ubuntu -u root -- bash scripts/sandbox_setup_gvisor.sh
-```
-
-Details and the verification commands are in `docs/sandbox-setup.md`. Without gVisor the sandbox stage does not run
-and results end in "needs review", never "passed".
-
-## 2. Get the code and build the scanner image
+Run these from **Git Bash** in the repository folder unless it says otherwise.
 
 ```sh
 git clone https://github.com/RoshiniMlakshmana/agent-trust-pipeline.git
 cd agent-trust-pipeline
-pip install -e .                       # Python 3.11+; installs the pipeline dependencies
-bash scripts/build_scanner_image.sh    # builds agent-trust-scanners:phase1, pins every tool version
+
+# 1. gVisor on Ubuntu's own Docker Engine (as root inside Ubuntu; pins the version and checks the signing-key fingerprint)
+wsl -d Ubuntu -u root -- bash scripts/sandbox_setup_gvisor.sh
+
+# 2. the offline scanner image (pins every tool version; takes a while)
+bash scripts/build_scanner_image.sh                 # builds agent-trust-scanners:phase1
+
+# 3. the sandbox's proxy image, on Ubuntu's engine
+wsl -d Ubuntu -u root -- bash -c "cd /mnt/c/Users/<you>/agent-trust-pipeline && docker --host unix:///run/docker-native.sock build -f docker/Dockerfile.sandbox-proxy -t atp-sandbox-proxy:latest ."
 ```
 
-The vulnerability database is baked into the image at build time and every report shows its build date.
-**Rebuild the image at least weekly.**
+(Replace `<you>` with your Windows user name.) Python MCP servers also need a dependency image each
+(`docker/Dockerfile.sandbox-mcp`, see `docs/sandbox-setup.md`); plain skills do not.
 
-## 3. Keys (optional judge, your own signing key)
+The vulnerability database is baked into the scanner image, and every report shows its build date. **Rebuild the image
+at least weekly.** Details and verification commands for gVisor: `docs/sandbox-setup.md`.
 
-```sh
-export NVIDIA_API_KEY='nvapi-...'      # judge only; read from the environment, never written to disk
-```
-
-Results are signed with a key that **you** create; no key is shipped in the repository (see `docs/attestation.md`):
+**Signing key (optional but recommended).** Results are signed with a key you create; none ships in the repository
+(`docs/attestation.md`). Inside Ubuntu, in the repository folder:
 
 ```sh
-python -m signing install-cosign                       # pinned release, checksum verified
-export COSIGN_PASSWORD='choose-a-password'             # only for this one command
-export ATP_SIGNING_KEY=/var/lib/atp-ui/signing/cosign.key    # a path inside Ubuntu, outside the repo
+python -m signing install-cosign                              # pinned release, checksum verified
+export COSIGN_PASSWORD='choose-a-password'                    # this one command only
+export ATP_SIGNING_KEY=/var/lib/atp-ui/signing/cosign.key
 python -m signing keygen
 ```
 
-The UI service reads these two settings from `/etc/atp-ui/signing.env` (root-owned, mode 600), which
-`scripts/start_ui_full.sh` creates with an empty password. Put your password in it without typing it on a command line:
+The UI reads the key path and password from `/etc/atp-ui/signing.env` (root-owned, mode 600). `scripts/start_ui_full.sh`
+creates it with an empty password; add yours without typing it on a command line:
+`wsl -d Ubuntu -u root -- bash scripts/set_signing_password.sh`. Without a key, scans still work and the page says
+"Not signed: <reason>".
+
+## 4. Optional: the AI judge
+
+The judge is advisory: it can add notes, never remove a finding or change a verdict to Passed. Get a free key from
+build.nvidia.com and put it in the **environment only**:
 
 ```sh
-wsl -d Ubuntu -u root -- bash /mnt/c/Users/<you>/agent-trust-pipeline/scripts/set_signing_password.sh
+export NVIDIA_API_KEY='nvapi-...'     # in the shell that starts the UI. Never put it in a file or commit it.
 ```
 
-Keep the private key and password to yourself. Without a working key, scans still work and the page shows
-"Not signed: <reason>". "Result signed ✓" appears only when the attestation matches the scan's files hash, manifest,
-final gate and detection versions and verifies against the current public key.
+Without it the judge is simply skipped.
 
-## 4. Start the UI
+## 5. Start the UI
 
 ```sh
-bash scripts/start_ui_full.sh          # from Git Bash; re-runs itself inside Ubuntu
+bash scripts/start_ui_full.sh         # from Git Bash; it re-runs itself inside Ubuntu and sets up a dedicated UI user
 ```
 
-Open <http://127.0.0.1:8000/> (or <http://localhost:8000/>). The UI is local and single-user: it listens on
-127.0.0.1 only. Stop it with Ctrl+C.
+Open **http://127.0.0.1:8000/** in **Chrome or Edge** (a normal browser tab, not a preview pane inside another app).
+The UI listens on 127.0.0.1 only and is for one local user. Stop it with Ctrl+C, or
+`wsl -d Ubuntu -u root -- systemctl stop atp-ui-web`. Another port: `PORT=8080 bash scripts/start_ui_full.sh`.
 
-## 5. Scan a GitHub repository
+## 6. Scan something
 
-1. On the **Scan** page choose *Public git repository*, paste `https://github.com/owner/repo`, optionally a commit SHA.
-2. Leave the judge on if you set `NVIDIA_API_KEY`. Optionally pick a seller manifest.
-3. Press scan and wait. A scan runs in stages: static scanners (offline), the behaviour check in the gVisor sandbox,
-   then the advisory judge. Use a pinned commit SHA when you can: results are tied to the SHA-256 of the exact files.
+1. On the Scan page choose **Paste a public GitHub link** and paste `https://github.com/<owner>/<repo>` (a commit SHA is
+   optional; use one if you can, results are tied to the exact files). Press **Start scan**.
+2. **A test you can rely on:** choose **Pick a folder** and select `fixtures/benign/greeter` (with manifest
+   `benign/greeter.json`). Expect **Ready to list**. Then `fixtures/malicious/env-exfil` should end **Do not list**.
+   (Do not open the files under `fixtures/malicious/`; they are test payloads aimed at AI agents.)
+3. A scan runs in steps you can watch: intake checks, static scanners, optional judge, sandbox, final gate.
 
-Command-line alternative (static scan only): `python run.py <folder-or-git-url> --manifest manifests/x.json`.
+> **Known problem found while writing this:** a GitHub-link scan failed at "Intake checks" on the dev machine because
+> `git clone` into the output folder on a Windows drive stopped with `chmod ... Operation not permitted`. Folder and
+> `.zip` scans work. If a GitHub scan fails like this, use a folder or zip until it is fixed.
 
-## 6. Read the result
+Command line alternative (static scan only, no sandbox): `python run.py <folder-or-git-url> --manifest manifests/x.json`.
 
-- **Gate** comes first: **Blocked** (a malicious verdict or critical finding), **Not rated** (something could not be
-  checked, or needs a human look) or **Passed** ("No blocking issues found by tools X, Y, Z on hash H at date D").
-  Passed is never a statement that the code is safe.
-- **Not rated** is never a pass. The report lists exactly what was not evaluated and why.
-- The report shows the files hash, every tool's version, the vulnerability database date, findings with file and line,
-  the sandbox's observed network and file behaviour, and the judge's advisory notes (the judge can add findings, never
-  remove one or lower a severity).
-- Files are in `out/<files-sha256>/<manifest>/`: `report.md`, `score.json`, `findings.json`, `intake.json`.
-- A listing page shows the signed attestation and the public-key fingerprint (`/signing/cosign.pub`).
+## 7. What the three verdicts mean
 
-## 7. Known limits
+| Verdict (page headline) | Gate | Meaning |
+|---|---|---|
+| **Ready to list** | Passed | No blocking issues found by the listed tools on this exact set of files, on this date. Not a statement that it is safe. |
+| **Needs human review** | Not rated | Something could not be checked, or looks suspicious and a person must decide. It is never a pass. The page says exactly why. |
+| **Do not list** | Blocked | A hard rule fired: a malicious verdict confirmed by more than one source, hidden or dangerous instructions, a planted secret leaving the sandbox, a known-bad host, and similar. |
 
-- It is a **prototype**. A pass means the listed tools found nothing blocking; it does not mean the code is safe.
-- Static rules and the judge are heuristic: they miss things and flag benign things. On the MaliciousSkillBench
-  held-out split the static pipeline alone missed a large share of malicious skills (numbers in `docs/benchmark.md`).
-- The sandbox runs the agent inside gVisor, but a container is not a proof of isolation. Treat real malware with the
-  care you would anywhere else, and prefer a dedicated machine. Only fake planted secrets ever enter it.
-- The dependency lookup is the one networked step and sends only package names and versions.
-- Windows Defender may quarantine malicious test samples. Such a file cannot be scanned and the scan ends Not rated
-  or, if nothing remains, "no files received".
-- Only public GitHub repositories and local folders are supported. Local, single-user: do not expose the UI to a
-  network.
-- The local prompt classifier (Meta Prompt Guard 2) needs gated weights you download yourself; without them it is
-  reported as "not evaluated".
-- Tested on one Windows 11 machine. Linux and macOS are untested.
+Files land in `out/<files-sha256>/<manifest>/`: `report.md`, `score.json`, `findings.json`, `intake.json`.
+
+## 8. Limits
+
+Read `docs/benchmark.md`. In short: on an outside benchmark (static only, 97 samples) the pipeline flagged about 10% of
+malicious samples and raised few false alarms; on our own fixtures it catches everything, but those were written next to
+the rules. A lone critical from one scanner, or two scanners agreeing on a high, now means "needs review", not "do not
+list". Only public GitHub repositories, folders and zips are supported. Never expose the UI to a network.
+
+## 9. Troubleshooting
+
+- **Out of memory, scans killed, WSL unresponsive.** Run `wsl --shutdown` from Windows, wait a few seconds, then start
+  again. Run one scan at a time, and consider raising WSL's memory in `%UserProfile%\.wslconfig` (`[wsl2]` then
+  `memory=...`).
+- **"Cross-site requests are not accepted."** The form must be posted from the page itself. Open
+  `http://127.0.0.1:8000/` or `http://localhost:8000/` in a normal browser tab, not through another host name or a
+  preview pane, and reload the page before submitting.
+- **Connection refused.** The UI is not running. Start it with `bash scripts/start_ui_full.sh` and look for
+  "Application startup complete". Check it with `wsl -d Ubuntu -u root -- systemctl status atp-ui-web`. If you used
+  another port, use that port in the address.
+- **Windows Defender blocks a sample.** Defender may quarantine malicious test files. That file cannot be copied, so
+  the scan ends **Needs human review** ("file blocked by the OS or antivirus"), never a pass. Add an exclusion for the
+  repository's `fixtures` folder only if you understand the risk, or skip those fixtures.
+- **"scanner image not found" or "runtime runsc-trace is not reachable".** Run steps 1 and 2 of the install again.
+  Without gVisor the sandbox does not run and results end in Needs human review, never Passed.

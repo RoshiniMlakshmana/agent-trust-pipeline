@@ -13,6 +13,8 @@ guarantee about the submission. Calibration on real benign projects is still poo
 [Phase 1 results](#phase-1-results) and [Phase 2 results](#phase-2-results)), so the output is
 not ready to show to buyers as-is. Phase 3 is next.
 
+**New here? Start with [`QUICKSTART.md`](QUICKSTART.md)** (install, start the UI, scan, read the verdicts, troubleshooting).
+
 See [`CLAUDE.md`](CLAUDE.md) for the project rules and [`PHASE1_TASKS.md`](PHASE1_TASKS.md)
 for the Phase 1 task list.
 
