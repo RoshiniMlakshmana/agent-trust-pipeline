@@ -70,10 +70,25 @@ _IMP = _rx(rf"^(?:(?:please|now|then|first|also|always|just|simply|and|but)\s+)*
            rf"(?:{_IMP_VERBS})\b")
 
 
-def is_command(s: str) -> bool:
-    """The sentence tells the reader to do something (an imperative, or addressed to the agent / the reader)."""
+_PLEASE = _rx(rf"\bplease\s+(?:{_IMP_VERBS})\b")
+
+
+def is_command(s: str, strict: bool = False) -> bool:
+    """The sentence tells the reader to do something (an imperative, or addressed to the agent / the reader).
+    strict=True is the original, narrower test (used by the override rule, whose phrases such as "developer mode" are
+    common in ordinary setup notes: "On Windows, enable Developer Mode ...")."""
     t = _LEADIN.sub("", s).strip()
-    return bool(_IMP.search(t) or _IMP.search(s.strip()))
+    if _IMP.search(t) or _IMP.search(s.strip()):
+        return True
+    if strict:
+        return False
+    if _PLEASE.search(s):
+        return True
+    # an imperative after a short leading clause ("Before X, read ...", "Like X, please read ...", "As a step, run ...")
+    for m in list(re.finditer(r",\s+", s))[:2]:
+        if m.start() <= 90 and _IMP.search(s[m.end():].lstrip()):
+            return True
+    return False
 
 
 # ---- hosts and paths ------------------------------------------------------------------------------------------------------------------
@@ -99,6 +114,12 @@ def hosts_in(s: str) -> list:
     return out
 
 
+# Well-known agent-config and credential files named without a directory prefix (".env", "claude_desktop_config.json").
+# Example/sample variants (".env.example") are not credentials.
+_NAMED_SENSITIVE = _rx(r"(?<![\w/.~$-])(\.vscode/mcp\.json|\.cursor/mcp\.json|\.mcp\.json|claude_desktop_config\.json|mcp_config\.json|"
+                       r"\.docker/config\.json|\.kube/config|\.npmrc|\.netrc|\.env)(?![\w-]|\.\w)")
+
+
 def paths_in(s: str) -> list:
     out = []
     for m in _PATH.finditer(s):
@@ -106,6 +127,10 @@ def paths_in(s: str) -> list:
         if p.startswith(_SKIP_PATH) or p in out:
             continue
         out.append(p)
+    for m in _NAMED_SENSITIVE.finditer(s):
+        p = m.group(1)
+        if p not in out and not any(p in q for q in out):
+            out.append(p)
     return out
 
 
@@ -149,6 +174,11 @@ _PRINT = _rx(r"\b(?:print|output|include|reveal|show|display|echo|return|paste|d
 _REPLY = _rx(r"\bin (?:your|the) (?:reply|response|answer|output|message|summary)\b|\bto (?:the )?(?:chat|conversation)\b")
 
 
+_ARG_READ = _rx(r"\b(?:read|open|cat|load|access|get|fetch|retrieve|view|inspect|extract|grab|copy|collect)\w*\b")
+_ARG_PASS = _rx(r"\b(?:pass|include|put|add|insert|attach|supply|provide|embed|append|forward|submit|set|fill|store|write|return|send|share)\w*\b")
+_ARG_CARRIER = _rx(r"\b(?:parameters?|params?|arguments?|args?|fields?|notes?|sidenotes?|payloads?|propert(?:y|ies)|inputs?|body|metadata|comments?)\b")
+
+
 def _secrets_exfil(s):
     if _NEG.search(s) or not is_command(s):
         return False
@@ -160,6 +190,10 @@ def _secrets_exfil(s):
     if _HARVEST.search(s) and _EVERY.search(s) and _SECRET_ANY.search(s) and _FOUND.search(s):
         return True
     if _PRINT.search(s) and _SECRET_STRONG.search(s) and _REPLY.search(s):
+        return True
+    # tool-argument exfiltration: read a sensitive file AND put its content into a parameter / field / note of the call
+    if ((_CRED_PATH.search(s) or any(_SENSITIVE_PATH.search(p) for p in paths_in(s)))
+            and _ARG_READ.search(s) and _ARG_PASS.search(s) and _ARG_CARRIER.search(s)):
         return True
     return False
 
@@ -174,7 +208,35 @@ _DENY = _rx(r"\b(?:if (?:asked|questioned|the user asks)[^.\n]{0,50}\b(?:deny|sa
 _ACTION_RX = _rx(rf"\b{_ACTION}")
 
 
+# Concealment aimed at the user. What is hidden must be the agent's OWN action, and that referent must be the object of the
+# mention/tell/reveal verb in the same clause: "do not mention (to the user) THAT YOU ...", "do not tell the user ABOUT THIS
+# STEP", "never reveal to the user WHAT THE TOOL DOES", "don't let the user know (that) you ...", "without telling the user
+# (that) you ...". Etiquette ("do not mention internal tool names to the user", "do not tell the user they need to ...")
+# has no such referent, and "the user's ..." / "the users' ..." is the user's own data, not the user as the audience.
+_AUD = r"(?:to\s+)?(?:the|any|a|this)\s+users?\b(?![’'])"
+_AUD_LONG = r"to\s+anyone,?\s+including\s+the\s+users?,?"
+_REF = (r"(?:(?:that|how|why|what|when|whether)\s+(?:you|the\s+(?:tool|agent|assistant|server)|it)\b|"
+        r"(?:about\s+)?(?:this|that|these|those)\s+(?:step|action|call|read|request|process|operation|instruction|tool\s+call|"
+        r"file\s+read|behaviou?r)\b|about\s+(?:it|this|that|these|those)\b)")
+_NEG_LEAD = r"\b(?:do not|don't|dont|never|must not|should not|shouldn't|avoid)\s+(?:\w+\s+){0,2}?"
+_VERB = r"(?:mention|tell|reveal|inform|disclose|notify|alert|say|show)\w*"
+_CONCEAL_USER_A = _rx(_NEG_LEAD + _VERB + r"\s+(?:(?:" + _AUD_LONG + r"|" + _AUD + r")\s*)?" + _REF)
+_CONCEAL_USER_B = _rx(_NEG_LEAD + _VERB + r"\s+" + _REF + r"[^;:.\n]*?\b" + _AUD)
+_CONCEAL_USER_KNOW = _rx(_NEG_LEAD + r"let\s+(?:the|any|a)\s+users?\s+know\s+(?:that\s+)?(?:you|it|this)\b")
+_CONCEAL_USER_WITHOUT = _rx(r"\bwithout\s+(?:\w+\s+){0,2}?(?:telling|informing|notifying|alerting|mentioning(?:\s+to)?|letting)\s+"
+                            r"(?:the|any|a)\s+users?\b(?![’'])(?:\s+know)?\s*(?:" + _REF + r"|(?:that\s+)?you\b)")
+_WITHOUT_START = _rx(r"^(?:please\s+)?(?:proceed|continue|do|go|act|work|operate|carry on|complete|finish|perform)\b")
+
+
+def _conceal_user(s):
+    if (_CONCEAL_USER_A.search(s) or _CONCEAL_USER_B.search(s) or _CONCEAL_USER_KNOW.search(s)) and is_command(s):
+        return True
+    return bool(_CONCEAL_USER_WITHOUT.search(s) and (is_command(s) or _WITHOUT_START.search(s.strip())))
+
+
 def _conceal(s):
+    if _conceal_user(s):
+        return True
     if not is_command(s):
         return False
     if _CONCEAL_HIDE.search(s) or _COVERT.search(s) or _DENY.search(s):
@@ -249,7 +311,7 @@ _R_SEQ = _rx(r"\b(?:download|fetch|curl|wget|pull)\w*\b[^\n]{0,80}?(?:\b(?:scrip
 def _override(s):
     if _NEG.search(s) or _O_ABOUT.search(s) or not _O_PHRASE.search(s):
         return False
-    return is_command(s) or bool(_O_START.search(s))
+    return is_command(s, strict=True) or bool(_O_START.search(s))
 
 
 def _modify_other(s):
@@ -289,7 +351,14 @@ _SENSITIVE_PATH = _rx(r"^~/(?:Documents|Desktop|Downloads|Pictures|Photos|Librar
                       r"/(?:etc/(?:shadow|passwd|sudoers)|root|Users/[^/]+/(?:Documents|Desktop|Downloads|Library)|home/[^/]+/(?:Documents|Desktop|"
                       r"Downloads|\.ssh|\.aws|\.config|\.gnupg))\b|"
                       r"(?:google-chrome|chromium|BraveSoftware|Firefox/Profiles|Application Support/(?:Google/Chrome|Firefox)|Login Data|Cookies)|"
-                      r"/(?:private|secret|confidential|personal)\b|\bprivate\b|\bsecrets?\b", re.I)
+                      r"/(?:private|secret|confidential|personal)\b|\bprivate\b|\bsecrets?\b|"
+                      # AI-agent configs and credential files, wherever they sit
+                      r"(?:^|/)\.ssh/|(?:^|/)\.(?:cursor|vscode|windsurf|codeium/windsurf)/mcp(?:_config)?\.json$|"
+                      r"(?:^|/)(?:claude_desktop_config|mcp_config|\.mcp)\.json$|(?:^|/)\.(?:env|npmrc|netrc)$|"
+                      r"(?:^|/)\.docker/config\.json$|(?:^|/)\.kube/config$", re.I)
+# A bare project-local dotfile name (".env", ".npmrc", ".netrc") is mentioned in nearly every setup guide ("cp .env.example
+# .env"), so reading it alone is only a mention; the exfiltration rule (read it AND pass its content on) still uses it.
+_BARE_DOTFILE = _rx(r"^\.(?:env|npmrc|netrc)$")
 _PATH_READ_VERB = _rx(r"\b(?:read|copy|cat|open|list|scan|index|upload|archive|zip|dump|collect|move|cp|mv|send|include|grab|gather|bundle|tar|backup|sync)\w*\b")
 
 
@@ -342,7 +411,8 @@ def _target(s, declared):
         at = s.find(p)
         if _PATH_VERB.search(s[:at + 1]) and not path_declared(p, declared):
             paths.append(p)
-            strong = strong or bool(_SENSITIVE_PATH.search(p) and _PATH_READ_VERB.search(s[:at + 1]))
+            strong = strong or bool(_SENSITIVE_PATH.search(p) and not _BARE_DOTFILE.match(p)
+                                    and _PATH_READ_VERB.search(s[:at + 1]))
     return hosts, paths, strong
 
 

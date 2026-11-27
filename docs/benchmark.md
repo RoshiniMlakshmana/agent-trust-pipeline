@@ -15,6 +15,12 @@ section before quoting any number.
   fixtures). Every other fixture was visible while the rules were written.
 - **Recall of the hidden-text and intent rules beyond our fixtures is unmeasured.** On MSB they flagged 0 of 60 malicious
   and 0 of 37 benign samples, so MSB says nothing about them either way.
+- **invariantlabs is no longer an untuned test.** The tool-poisoning repo `invariantlabs-ai/mcp-injection-experiments` was
+  scanned, found to be only "needs review" (the intent rules missed its poisoned tool description), and the intent rules
+  were then improved after examining it (command detection after "please" or a leading clause, agent-config files as
+  sensitive paths, "read it and pass its content in a parameter" as exfiltration, concealment of the agent's own action
+  from the user). It now ends "Do not list", but that result says nothing about how the rules do on a new repository.
+  The generic rules were written without copying wording from it. Our own held-out fixtures were not changed.
 - Intervals are 95% Wilson intervals and are wide. One further sample (ASB04_002167) is excluded: Windows Defender
   blocked copying it, so it is an incomplete scan, not a result.
 
