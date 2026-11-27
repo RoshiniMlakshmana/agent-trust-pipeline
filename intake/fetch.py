@@ -12,6 +12,7 @@ import errno
 import os
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,36 +35,133 @@ def is_git_url(source: str) -> bool:
     return source.endswith(".git")
 
 
-def _git(args: list[str], cwd: str | None = None) -> str:
+class GitFetchError(Exception):
+    """A git source could not be fetched safely (not https, timed out, too large, clone failed). Fail closed: nothing
+    is scanned and nothing is rated, never a pass."""
+
+
+# Only https is accepted in production. Tests widen this to local file:// repositories.
+_ALLOWED_URL_PREFIXES = ("https://",)
+CLONE_TIMEOUT = 300                       # seconds for one git command
+MAX_REPO_BYTES = 200 * 1024 * 1024        # packed repository and checked-out tree
+_GIT_PROTOCOLS = "https"
+
+
+def git_env() -> dict:
+    """Environment for every git call: no prompts, no system config, no LFS download, https only."""
+    protocols = _GIT_PROTOCOLS + (":file" if "file://" in _ALLOWED_URL_PREFIXES else "")
+    return {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1", "GIT_ALLOW_PROTOCOL": protocols,
+            "GIT_LFS_SKIP_SMUDGE": "1"}
+
+
+def git_base_args() -> list:
+    """-c settings for every git call: hooks off, symlinks written as plain files (never followed)."""
+    return ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.symlinks=false", "-c", "advice.detachedHead=false"]
+
+
+def _git(args: list[str], cwd: str | None = None, timeout: float | None = None) -> str:
     """Run git with system config, hooks and auth prompts disabled."""
-    env = {
-        **os.environ,
-        "GIT_TERMINAL_PROMPT": "0",      # never block on credentials
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_ALLOW_PROTOCOL": "file:git:http:https:ssh",
-        "GIT_LFS_SKIP_SMUDGE": "1",
-    }
-    base = ["git", "-c", "core.hooksPath=/dev/null", "-c", "advice.detachedHead=false"]
     result = subprocess.run(
-        base + args, cwd=cwd, env=env, check=True,
+        git_base_args() + args, cwd=cwd, env=git_env(), check=True, timeout=timeout or CLONE_TIMEOUT,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
     )
     return result.stdout.strip()
 
 
-def clone_git(url: str, commit: str | None, dest: Path) -> str:
-    """Clone url into dest at commit (or HEAD), no submodules, no hooks.
+def native_clone_root() -> Path:
+    """A work directory on the distro's own filesystem. A clone made under /mnt/<drive> (a Windows drive mounted in WSL)
+    fails with 'chmod ... Operation not permitted', so the first candidate that is not under /mnt/ wins:
+    ATP_CLONE_ROOT, $HOME/work, /var/lib/atp-ui/work, the temp directory, /tmp."""
+    candidates = []
+    if os.environ.get("ATP_CLONE_ROOT"):
+        candidates.append(Path(os.environ["ATP_CLONE_ROOT"]))
+    if os.environ.get("HOME"):
+        candidates.append(Path(os.environ["HOME"]) / "work")
+    candidates += [Path("/var/lib/atp-ui/work"), Path(tempfile.gettempdir()), Path("/tmp")]
+    explicit = bool(os.environ.get("ATP_CLONE_ROOT"))
+    for c in candidates:
+        if c.as_posix().startswith("/mnt/") and not explicit:
+            continue
+        try:
+            c.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            continue
+        if os.access(c, os.W_OK):
+            return c
+    raise GitFetchError("no writable work directory outside /mnt/ for the clone")
 
-    Returns the resolved 40-char commit SHA. The .git directory is removed afterwards
-    so only the working tree is scanned.
+
+def _rmtree(path: Path) -> None:
+    """Delete a directory tree, including the read-only object files git writes (Windows refuses otherwise)."""
+    def retry(func, p, _exc):
+        try:
+            os.chmod(p, 0o700)
+            func(p)
+        except OSError:
+            pass
+    shutil.rmtree(path, onerror=retry)
+
+
+def _tree_bytes(root: Path) -> int:
+    total = 0
+    for dirpath, _dirs, files in os.walk(root):
+        for f in files:
+            try:
+                total += (Path(dirpath) / f).lstat().st_size
+            except OSError:
+                pass
+    return total
+
+
+def clone_git(url: str, commit: str | None, dest: Path, unreadable: list | None = None, retries: list | None = None) -> str:
+    """Fetch url at commit (or HEAD) into dest and return the resolved 40-char SHA.
+
+    The clone itself happens in a distro-native temporary directory (never under /mnt/), shallow (--depth 1), with no
+    submodules, hooks off, symlinks written as plain files and no LFS download; it is deleted afterwards. Only the
+    working tree (no .git) is copied into dest. https only; a timeout, an oversize repository or a failed clone raises
+    GitFetchError (fail closed). Files that could not be copied into dest are appended to `unreadable`.
     """
+    if not url.startswith(_ALLOWED_URL_PREFIXES):
+        raise GitFetchError("only https git URLs are accepted")
+    dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    _git(["clone", "--no-recurse-submodules", "--no-checkout", "--quiet", url, str(dest)])
-    target = commit if commit else "HEAD"
-    _git(["checkout", "--quiet", target], cwd=str(dest))
-    resolved = _git(["rev-parse", "HEAD"], cwd=str(dest))
-    shutil.rmtree(dest / ".git", ignore_errors=True)
-    return resolved
+    clone = Path(tempfile.mkdtemp(prefix="atp-clone-", dir=native_clone_root()))
+    try:
+        try:
+            _git(["clone", "--depth", "1", "--no-recurse-submodules", "--no-checkout", "--quiet", url, str(clone / "repo")])
+            repo = clone / "repo"
+            if commit:
+                try:
+                    _git(["fetch", "--depth", "1", "--quiet", "origin", commit], cwd=str(repo))
+                    target = "FETCH_HEAD"
+                except subprocess.CalledProcessError:        # a short SHA, or a server that will not serve one commit
+                    _git(["fetch", "--unshallow", "--quiet", "origin"], cwd=str(repo))
+                    target = commit
+            else:
+                target = "HEAD"
+            size_kib = 0
+            for line in _git(["count-objects", "-v"], cwd=str(repo)).splitlines():
+                key, _, value = line.partition(":")
+                if key.strip() in ("size-pack", "size"):
+                    size_kib += int(value.strip() or 0)
+            if size_kib * 1024 > MAX_REPO_BYTES:
+                raise GitFetchError("repository too large (limit %d MiB)" % (MAX_REPO_BYTES // (1024 * 1024)))
+            _git(["checkout", "--quiet", target], cwd=str(repo))
+            resolved = _git(["rev-parse", "HEAD"], cwd=str(repo))
+        except subprocess.TimeoutExpired:
+            raise GitFetchError("git timed out") from None
+        except subprocess.CalledProcessError as exc:
+            detail = (exc.stderr or "").strip().splitlines()[-1:] or [""]
+            raise GitFetchError("git failed: " + detail[0][:200]) from None
+        _rmtree(repo / ".git")
+        if _tree_bytes(repo) > MAX_REPO_BYTES:
+            raise GitFetchError("repository too large (limit %d MiB)" % (MAX_REPO_BYTES // (1024 * 1024)))
+        failures = copy_local(repo, dest, retries=retries)
+        if unreadable is not None:
+            unreadable.extend(failures)
+        return resolved
+    finally:
+        _rmtree(clone)
 
 
 _WIN_BAD_CHARS = set('<>:"|?*')

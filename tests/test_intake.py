@@ -206,7 +206,9 @@ def _run_git(args, cwd, env=None):
 
 
 @pytest.mark.skipif(not HAS_GIT, reason="git not available")
-def test_git_clone_at_commit_no_submodules_no_hooks(tmp_path):
+def test_git_clone_at_commit_no_submodules_no_hooks(tmp_path, monkeypatch):
+    from intake import fetch
+    monkeypatch.setattr(fetch, "_ALLOWED_URL_PREFIXES", ("https://", "file://"))     # production accepts https only
     origin = tmp_path / "origin"
     origin.mkdir()
     env = {**os.environ,

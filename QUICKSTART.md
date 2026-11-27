@@ -93,9 +93,9 @@ The UI listens on 127.0.0.1 only and is for one local user. Stop it with Ctrl+C,
    (Do not open the files under `fixtures/malicious/`; they are test payloads aimed at AI agents.)
 3. A scan runs in steps you can watch: intake checks, static scanners, optional judge, sandbox, final gate.
 
-> **Known problem found while writing this:** a GitHub-link scan failed at "Intake checks" on the dev machine because
-> `git clone` into the output folder on a Windows drive stopped with `chmod ... Operation not permitted`. Folder and
-> `.zip` scans work. If a GitHub scan fails like this, use a folder or zip until it is fixed.
+A GitHub scan clones the repository into a work folder on Ubuntu's own disk (never on the Windows drive), shallow, with
+hooks, submodules and LFS off and symlinks written as plain files, then deletes the clone. Only `https://` links are
+accepted, and a clone that times out (5 minutes) or is larger than 200 MiB stops the scan: nothing is rated.
 
 Command line alternative (static scan only, no sandbox): `python run.py <folder-or-git-url> --manifest manifests/x.json`.
 

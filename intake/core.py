@@ -133,7 +133,7 @@ def run_intake(source: str, commit: str | None = None,
     unreadable: list = []
     copy_retries: list = []
     if is_git_url(source):
-        resolved = clone_git(source, commit, work_dir)
+        resolved = clone_git(source, commit, work_dir, unreadable=unreadable, retries=copy_retries)
         src = Source(kind="git", location=source, commit=resolved)
     else:
         if commit is not None:
