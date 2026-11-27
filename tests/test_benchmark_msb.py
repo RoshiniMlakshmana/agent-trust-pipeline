@@ -59,3 +59,9 @@ def test_old_records_without_the_field_still_classify():
 
 def test_blocked_still_wins_over_incomplete():
     assert msb.classify({**META, "gate": "Blocked", "rules": ["x"], "incomplete": ["aguara"]}) == "blocked"
+
+
+def test_the_v18_needs_review_rules_count_as_needs_review_not_incomplete():
+    for rule in ("single_engine_critical_needs_review", "corroborated_high_needs_review"):
+        assert msb.classify({**META, "gate": "NotRated", "rules": [rule], "incomplete": []}) == "review"
+    assert msb.classify({**META, "gate": "NotRated", "rules": ["incomplete_scan"], "incomplete": []}) == "incomplete"

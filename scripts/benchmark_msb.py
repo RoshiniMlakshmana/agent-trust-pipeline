@@ -27,7 +27,8 @@ sys.path.insert(0, str(REPO))
 from scoring import load_rubric                                       # noqa: E402
 from scoring.score import incomplete_engines, not_applicable_engines  # noqa: E402
 SHUFFLE_SEED = 42
-REVIEW_RULES = {"suspicious_instruction", "human_doc_critical_needs_review", "skillspector_needs_review", "needs_behaviour_check"}
+REVIEW_RULES = {"suspicious_instruction", "human_doc_critical_needs_review", "skillspector_needs_review", "needs_behaviour_check",
+                "single_engine_critical_needs_review", "corroborated_high_needs_review"}
 
 
 def stage(dataset: Path, samples: Path, manifest: Path | None) -> None:
