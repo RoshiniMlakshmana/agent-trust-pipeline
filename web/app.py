@@ -157,7 +157,7 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
         try:
             manifest = validate_manifest_choice(form.get("manifest"), manifests_root)
             manifest = str(manifest) if manifest is not None else None
-            judge = form.get("judge") == "1"
+            judge = True            # the advisory AI judge runs on every scan, whatever the verdict
             if kind == "git":
                 try:
                     url, ref, subpath = parse_github_link(form.get("url"))
@@ -267,6 +267,7 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
                                                                   "triggers": []}}
         if scan_doc is not None and not scan_doc.get("untrusted"):
             scan_doc["signed"], scan_doc["signed_reason"] = signed_status(job, scan_doc)
+            scan_doc["judge_requested"] = bool(job.judge)
             import os
             from signing.attest import KEY_ENV
             final = summary.final_overlay(scan_doc, rubric(), judge_requested=job.judge, signed=scan_doc["signed"],

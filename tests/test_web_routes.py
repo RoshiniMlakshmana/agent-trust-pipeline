@@ -438,14 +438,12 @@ def test_markdown_lite_escapes_html():
 JUDGE_LABEL = "AI judge — advisory (does not affect the score)"
 
 
-def test_home_has_judge_checkbox_on_by_default(env):
-    """P3-10: the UI runs the full flow, which includes the advisory judge; the box can still be unticked."""
+def test_home_has_no_judge_switch_the_judge_always_runs(env):
     t = _client(env)[0].get("/").text
-    assert 'type="checkbox" name="judge" value="1"' in t
-    assert 'name="judge" value="1" checked' in t
+    assert 'name="judge"' not in t and "AI judge: runs on every scan" in t
 
 
-@pytest.mark.parametrize("form,expected", [({}, False), ({"judge": "1"}, True)])
+@pytest.mark.parametrize("form,expected", [({}, True), ({"judge": "1"}, True)])   # the judge always runs
 def test_judge_choice_is_passed_to_the_runner(env, form, expected):
     seen = {}
 

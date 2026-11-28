@@ -122,8 +122,8 @@ def test_home_has_three_options_start_button_and_the_judge_line(env):
     for name in ('name="url"', 'name="folder"', 'name="zipfile"', 'name="kind"'):
         assert name in html
     assert 'enctype="multipart/form-data"' in html and '<form method="post" action="/scan"' in html
-    assert "Start scan" in t and "AI judge: on (advisory)" in t and "Seller manifest" in t
-    assert 'name="judge" value="1" checked' in html
+    assert "Start scan" in t and "AI judge: runs on every scan" in t and "Seller manifest" in t
+    assert 'name="judge"' not in html                       # no switch: the advisory judge always runs
 
 
 def test_home_previews_the_seven_phases_waiting(env):

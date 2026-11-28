@@ -102,3 +102,57 @@ def test_vulnerability_ids_from_any_database_get_one_sentence():
 
 def test_unknown_ids_still_fall_back_to_the_rule_name():
     assert summary.describe_rule("NEW_RULE_777") == "Flagged by rule NEW_RULE_777"
+
+
+# ---- the AI judge: always runs, advisory, and never shown as Done when it could not run ----------------------------------
+
+_EVALUATED = {"judges": [{"provider": "nemotron", "model": "m", "status": "evaluated", "role": "primary", "timestamp": "t",
+                          "prompt_sha256": "p", "verdict": {"summary": "Explains the finding.", "finding_assessments": [],
+                                                            "missed_issues": []}}],
+              "findings_shown": [], "hypotheses": [], "claims_dropped": []}
+_DOWN = {"judges": [{"provider": "nemotron", "model": "m", "status": "not_evaluated", "role": "primary", "timestamp": "t",
+                     "prompt_sha256": "p", "reason": "no API key"}], "findings_shown": [], "hypotheses": [], "claims_dropped": []}
+
+
+def test_judge_evaluated_needs_a_judge_that_really_evaluated():
+    assert summary.judge_evaluated(_EVALUATED) and not summary.judge_evaluated(_DOWN)
+    assert not summary.judge_evaluated(None) and not summary.judge_evaluated({"judges": []})
+
+
+def _scan(doc, gate="Blocked"):
+    from tests.test_ui_summary import scan, score
+    return scan(score(gate, ["critical_finding"] if gate == "Blocked" else []), judge=doc)
+
+
+def test_overlay_marks_an_unavailable_judge_and_a_working_one():
+    from tests.test_ui_summary import RUBRIC
+    down = summary.final_overlay(_scan(_DOWN), RUBRIC, judge_requested=True)
+    assert down["judge_unavailable"] is True and down["judge_ran"] is False
+    missing = summary.final_overlay(_scan(None), RUBRIC, judge_requested=True)
+    assert missing["judge_unavailable"] is True
+    ok = summary.final_overlay(_scan(_EVALUATED), RUBRIC, judge_requested=True)
+    assert ok["judge_unavailable"] is False and ok["judge_ran"] is True
+
+
+def test_an_unavailable_judge_step_says_so_and_is_never_done():
+    f = {"blocked_before_sandbox": True, "judge_ran": False, "judge_unavailable": True, "signed": True, "tools": {},
+         "gate": "Blocked"}
+    m = steps.build(_Job(_EV), 500.0, f)
+    ph = _phase(m, "judge")
+    assert ph["status"] == "unavailable" and steps.pill_text("unavailable", 0.0) == "AI judge unavailable"
+    ok = steps.build(_Job(_EV), 500.0, {**f, "judge_ran": True, "judge_unavailable": False})
+    assert _phase(ok, "judge")["status"] == "done"
+
+
+def test_notes_on_a_blocked_scan_explain_and_an_unavailable_judge_is_stated_not_faked():
+    s = _scan(_EVALUATED)
+    s["judge_requested"] = True
+    n = summary.judge_notes(s)
+    assert n["pill"] == summary.JUDGE_PILL and "Explains the finding." in " ".join(n["lines"])
+    d = _scan(_DOWN)
+    d["judge_requested"] = True
+    n = summary.judge_notes(d)
+    assert n["pill"] == "AI judge unavailable" and "no API key" in " ".join(n["lines"])
+    m = _scan(None)
+    m["judge_requested"] = True
+    assert summary.judge_notes(m)["pill"] == "AI judge unavailable"

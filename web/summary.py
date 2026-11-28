@@ -447,6 +447,12 @@ _TOOL_ENGINES = {"skillspector": ("skillspector",), "aguara": ("aguara",), "cisc
                  "syftgrype": ("syft", "grype")}
 
 
+def judge_evaluated(doc) -> bool:
+    """True only if at least one judge really evaluated this scan. A judge that was not evaluated (no key, no network,
+    bad reply) is "unavailable", never "done"."""
+    return bool(doc) and any(isinstance(j, dict) and j.get("status") == "evaluated" for j in doc.get("judges", []))
+
+
 def final_overlay(scan: dict, rubric: dict, *, judge_requested: bool, signed=None, signing_configured=True) -> dict:
     ne = scan["score"].get("not_evaluated") or []
     na = set(not_applicable_engines(scan["intake"], rubric))
@@ -458,7 +464,9 @@ def final_overlay(scan: dict, rubric: dict, *, judge_requested: bool, signed=Non
         elif set(engines) & incomplete:
             tools[key] = "failed"
     state, _ = _sandbox_state(scan)
-    return {"blocked_before_sandbox": state == "not_run", "judge_ran": bool(judge_requested and scan.get("judge")),
+    judge_ok = judge_evaluated(scan.get("judge"))
+    return {"blocked_before_sandbox": state == "not_run", "judge_ran": bool(judge_requested and judge_ok),
+            "judge_unavailable": bool(judge_requested and not judge_ok),
             "signed": signed, "tools": tools, "gate": effective(scan).get("gate"),
             "signing_configured": signing_configured,
             "sandbox": {"ok": state != "not_checked", "failed": ["start"] if state == "not_checked" else []}}
@@ -467,9 +475,20 @@ def final_overlay(scan: dict, rubric: dict, *, judge_requested: bool, signed=Non
 JUDGE_PILL = "Advisory only · did not change the verdict"
 
 
+JUDGE_UNAVAILABLE = "AI judge unavailable"
+
+
 def judge_notes(scan: dict):
     doc = scan.get("judge")
-    if not doc:
+    if not judge_evaluated(doc):
+        if scan.get("judge_requested"):
+            why = ""
+            if doc:
+                from report.report import judge_view
+                why = next((j["reason"] for j in judge_view(doc)["judges"] if j.get("reason")), "")
+            return {"pill": JUDGE_UNAVAILABLE, "providers": [],
+                    "lines": ["The AI judge could not run for this scan, so there is no AI explanation. "
+                              "The verdict does not depend on it." + (f" Reason: {why}" if why else "")]}
         return None
     from report.report import judge_view
     v = judge_view(doc)

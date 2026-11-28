@@ -80,8 +80,9 @@ def test_home_offers_targets_and_fixture_folders(env):
         assert f'value="{folder}"' in html
 
 
-def test_the_judge_box_is_on_by_default_because_it_is_part_of_the_flow(env):
-    assert 'name="judge" value="1" checked' in env[0].get("/").text
+def test_there_is_no_judge_switch_because_the_judge_always_runs(env):
+    t = env[0].get("/").text
+    assert 'name="judge"' not in t and "AI judge: runs on every scan" in t
 
 
 @pytest.mark.parametrize("bad", ["fixtures/benign/../../targets/demo/skill", "fixtures/benign", "fixtures/nope/x",
@@ -138,7 +139,7 @@ def test_judge_choice_and_manifest_reach_the_flow(env, tmp_path):
     scan(env, kind="folder", folder="fixtures/benign/greeter", judge="1")
     assert fk.calls[0][1]["judge"] is True
     scan(env, kind="folder", folder="fixtures/benign/greeter")
-    assert fk.calls[2][1]["judge"] is False
+    assert fk.calls[2][1]["judge"] is True                   # whatever the form says, the judge runs
 
 
 def test_job_label_becomes_the_source_name(env):

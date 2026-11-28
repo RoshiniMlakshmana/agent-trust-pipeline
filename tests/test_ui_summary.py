@@ -223,7 +223,7 @@ def test_judge_notes_none_when_not_run():
 
 
 def test_judge_notes_are_advisory_and_text_comes_from_the_masked_view():
-    doc = {"judges": [{"provider": "nemotron", "model": "m", "status": "ok", "role": "primary", "timestamp": "t",
+    doc = {"judges": [{"provider": "nemotron", "model": "m", "status": "evaluated", "role": "primary", "timestamp": "t",
                        "prompt_sha256": "p", "verdict": {"summary": "Looks like a greeting skill.", "finding_assessments": [],
                                                          "missed_issues": [{"file": "SKILL.md", "line": 2, "severity": "low",
                                                                             "description": "Mentions a URL."}]}}],

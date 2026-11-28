@@ -31,8 +31,8 @@ SANDBOX_STEPS = [("start", "Start sandbox"), ("run", "Run the agent"), ("network
                  ("secrets", "Fake-secret check"), ("trace", "File and process trace")]
 LABELS = {"waiting": "Waiting", "running": "Running", "done": "Done", "na": "Not applicable",
           "skipped": "Skipped", "failed": "Failed",
-          "blocked": "Done: blocked at gate", "notsetup": "Not set up", "notrun": "Not run"}
-SETTLED = ("done", "na", "skipped", "failed", "blocked", "notsetup", "notrun")
+          "blocked": "Done: blocked at gate", "notsetup": "Not set up", "notrun": "Not run", "unavailable": "AI judge unavailable"}
+SETTLED = ("done", "na", "skipped", "failed", "blocked", "notsetup", "notrun", "unavailable")
 
 # The job's last stage event -> the step (PHASES key) that was running when it failed. Downloading the repository
 # ("fetching") and quarantining the files are part of step 1.
@@ -135,7 +135,9 @@ def build(job, now: float, final: dict | None = None) -> dict:
 
     if finished and final is not None and final.get("blocked_before_sandbox"):
         phases["sandbox"] = ("skipped", None)
-    if finished and final is not None and not final.get("judge_ran", job.judge):
+    if finished and final is not None and final.get("judge_unavailable"):
+        phases["judge"] = ("unavailable", None)          # it was asked to run and could not: never shown as Done
+    elif finished and final is not None and not final.get("judge_ran", job.judge):
         phases["judge"] = ("skipped", None)
     if finished:
         for key in ("intake", "static", "judge", "sandbox", "scoring", "signing"):

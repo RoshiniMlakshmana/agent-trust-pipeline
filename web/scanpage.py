@@ -56,7 +56,6 @@ def home(folders, *, manifests=(), error: str | None = None, values: dict | None
                     '<p class="muted">No scannable folders found.</p><input type="hidden" name="folder" value="">')
     kind = v.get("kind", "git")
     chk = {k: " checked" if kind == k else "" for k in ("git", "folder", "zip")}
-    judge = " checked" if (v.get("judge") == "1" or not v) else ""
     err = f'<p class="error" role="alert">{e(error)}</p>' if error else ""
     body = f"""
 {err}
@@ -95,7 +94,7 @@ def home(folders, *, manifests=(), error: str | None = None, values: dict | None
     <button type="submit">Start scan</button>
     <span class="muted">Seller manifest:
       <select name="manifest" id="manifest" class="inline">{mopts}</select></span>
-    <label class="inline-check"><input type="checkbox" name="judge" value="1"{judge}> AI judge: on (advisory)</label>
+    <span class="muted">AI judge: runs on every scan (advisory only)</span>
   </div>
 </form>
 <div class="card">
