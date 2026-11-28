@@ -66,13 +66,16 @@ creates it with an empty password; add yours without typing it on a command line
 ## 4. Optional: the AI judge
 
 The judge is advisory: it can add notes, never remove a finding or change a verdict to Passed. Get a free key from
-build.nvidia.com and put it in the **environment only**:
+build.nvidia.com. The start script creates `/etc/atp-ui/judge.env` (owned by root, readable by root only) with an empty
+`NVIDIA_API_KEY=` line. Open it **inside WSL**, paste the key after the `=` (no quotes, no spaces), save, and start the UI
+again:
 
 ```sh
-export NVIDIA_API_KEY='nvapi-...'     # in the shell that starts the UI. Never put it in a file or commit it.
+wsl -d Ubuntu -u root -- nano /etc/atp-ui/judge.env
 ```
 
-Without it the judge is simply skipped.
+systemd reads that file when it starts the UI; the key never appears in the repository, the Windows environment or
+`systemctl cat`. Without a key the judge step shows **AI judge unavailable** and the verdict does not change.
 
 ## 5. Start the UI
 

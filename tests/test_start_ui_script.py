@@ -30,9 +30,10 @@ def test_from_windows_it_reruns_inside_the_ubuntu_distro_as_root():
     assert "/mnt/" in TEXT                                           # converts the repo path for WSL
 
 
-def test_it_passes_the_api_key_by_environment_only():
-    assert "NVIDIA_API_KEY" in TEXT and "WSLENV" in TEXT
-    assert not re.search(r"NVIDIA_API_KEY\s*=\s*\S", TEXT)           # never assigned a value
+def test_the_judge_key_comes_from_a_root_only_env_file_never_from_the_windows_environment():
+    assert "NVIDIA_API_KEY" in TEXT and 'JUDGE_ENV="${ATP_JUDGE_ENV:-/etc/atp-ui/judge.env}"' in TEXT
+    assert "NVIDIA_API_KEY/u" not in TEXT                                      # not passed through WSLENV any more
+    assert not re.search(r"NVIDIA_API_KEY=[^\s\\]", TEXT)                      # never assigned a value (only the empty line)
     assert "nvapi-" not in TEXT and ">>" not in TEXT.replace(">>/dev/null", "")
 
 
@@ -96,8 +97,17 @@ def test_docker_access_is_checked_as_the_ui_user_before_starting():
     assert "setpriv" in TEXT and TEXT.index("setpriv") < TEXT.index("systemd-run")
 
 
-def test_the_api_key_is_forwarded_into_the_unit_by_name_only():
-    assert "--setenv=NVIDIA_API_KEY" in TEXT and "--setenv=NVIDIA_API_KEY=" not in TEXT
+def test_the_unit_loads_the_judge_key_by_environment_file_and_has_no_environment_line_for_it():
+    assert '--property=EnvironmentFile="$JUDGE_ENV"' in TEXT
+    assert "--setenv=NVIDIA_API_KEY" not in TEXT                               # so `systemctl cat` cannot show it
+
+
+def test_the_judge_env_file_is_created_root_owned_mode_600_empty_and_never_overwritten():
+    i = TEXT.index('if [ ! -e "$JUDGE_ENV" ]')
+    block = TEXT[i:i + 700]
+    assert "install -d -o root -g root -m 700" in block and "umask 077" in block
+    assert "chmod 600" in block and "chown root:root" in block and "NVIDIA_API_KEY=\\n" in block
+    assert "echo" in block and "NVIDIA_API_KEY=$" not in block
 
 
 def test_the_script_cleans_up_the_unit_on_exit():

@@ -20,8 +20,9 @@
 # the sandbox; on both engines that is equivalent to root over docker, so keep the UI local and single-user.
 # Its Python environment is root-owned, so the UI cannot change its own code or dependencies.
 #
-# The NVIDIA_API_KEY for the judge is passed through the environment only (WSLENV, then the unit by name); it is never
-# written anywhere. The signing settings come from /etc/atp-ui/signing.env instead (docs/attestation.md, below).
+# The NVIDIA_API_KEY for the judge is read by systemd from /etc/atp-ui/judge.env (root, mode 600; EnvironmentFile=), like
+# the signing settings in /etc/atp-ui/signing.env (docs/attestation.md, below). It never passes through the Windows
+# environment, the unit's own Environment= lines, a command line or the repository, so `systemctl cat` does not show it.
 
 set -euo pipefail
 
@@ -39,7 +40,7 @@ if ! in_wsl; then
   # Git Bash path /c/Users/... -> WSL path /mnt/c/Users/...
   WREPO="$(printf '%s' "$REPO" | sed -E 's#^/([a-zA-Z])/#/mnt/\L\1/#')"
   export PORT
-  export WSLENV="NVIDIA_API_KEY/u:PORT/u:ATP_UI_VENV/u:ATP_UI_USER/u:ATP_OUT/u${WSLENV:+:$WSLENV}"
+  export WSLENV="PORT/u:ATP_UI_VENV/u:ATP_UI_USER/u:ATP_OUT/u${WSLENV:+:$WSLENV}"
   export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
   exec wsl.exe -d "$DISTRO" -u root -- bash "$WREPO/scripts/start_ui_full.sh"
 fi
@@ -69,6 +70,17 @@ install -d -o "$UI_USER" -g "$UI_USER" -m 700 "$UI_HOME"
 # the Windows environment. Created once, with an empty password, if it is missing; never overwritten. Add your password
 # with scripts/set_signing_password.sh. The key itself stays in the UI user's private directory inside the distro.
 SIGNING_ENV="${ATP_SIGNING_ENV:-/etc/atp-ui/signing.env}"
+# The judge key lives in its own root-owned file, created once with an empty value (a comment line shows where it goes) and
+# never overwritten. Add yours by hand: wsl -d Ubuntu -u root -- nano /etc/atp-ui/judge.env  (docs: QUICKSTART section 4). Never printed here.
+JUDGE_ENV="${ATP_JUDGE_ENV:-/etc/atp-ui/judge.env}"
+if [ ! -e "$JUDGE_ENV" ]; then
+  install -d -o root -g root -m 700 "$(dirname "$JUDGE_ENV")"
+  ( umask 077
+    printf '# The AI judge key: put it after the = sign on the next line, no quotes, no spaces.\nNVIDIA_API_KEY=\n' > "$JUDGE_ENV" )
+  chown root:root "$JUDGE_ENV"
+  chmod 600 "$JUDGE_ENV"
+  echo "created $JUDGE_ENV (root, mode 600) with an empty NVIDIA_API_KEY; the judge reports 'AI judge unavailable' until you add yours" >&2
+fi
 SIGNING_KEY="$UI_HOME/signing/cosign.key"
 if [ ! -e "$SIGNING_ENV" ]; then
   install -d -o root -g root -m 700 "$(dirname "$SIGNING_ENV")"
@@ -146,8 +158,7 @@ RUN=(systemd-run --quiet --collect --wait --pipe --unit="$UNIT" --uid="$UI_USER"
   --setenv=GIT_AUTHOR_NAME=atp --setenv=GIT_AUTHOR_EMAIL=atp@example.invalid
   --setenv=GIT_COMMITTER_NAME=atp --setenv=GIT_COMMITTER_EMAIL=atp@example.invalid
   --setenv=GIT_CONFIG_NOSYSTEM=1 --setenv=GIT_CONFIG_GLOBAL=/dev/null
-  --property=EnvironmentFile="$SIGNING_ENV"
-  --setenv=NVIDIA_API_KEY)
+  --property=EnvironmentFile="$SIGNING_ENV" --property=EnvironmentFile="$JUDGE_ENV")
 
 echo "Agent Trust Pipeline UI (full flow, as $UI_USER) -> http://127.0.0.1:${PORT}/   (Ctrl+C to stop)"
 "${RUN[@]}" "$VENV/bin/python" -m web --host 127.0.0.1 --port "$PORT" --out "$OUT"
