@@ -88,9 +88,8 @@ def test_the_python_environment_is_root_owned_so_the_ui_cannot_change_its_own_co
     assert install < TEXT.index("systemd-run")                         # installed by root before the drop
 
 
-def test_an_unwritable_output_root_falls_back_to_a_fresh_one_with_a_notice():
-    assert "out-ui" in TEXT and "not writable" in TEXT.lower()
-    assert "out-ui" in (REPO / ".gitignore").read_text(encoding="utf-8")
+def test_an_unwritable_output_root_stops_the_start_instead_of_falling_back_to_the_repository():
+    assert "is not writable by $UI_USER" in TEXT and "out-ui" not in TEXT       # no fallback folder in the repo (a Windows drive)
 
 
 def test_docker_access_is_checked_as_the_ui_user_before_starting():
@@ -109,25 +108,21 @@ def test_the_unit_starts_in_the_repository_so_the_web_module_is_found():
     assert re.search(r'--working-directory="?\$REPO"?', TEXT)
 
 
-def test_only_the_output_root_is_remounted_with_the_ui_users_uid():
-    """On a Windows drive every file is owned by one uid, so a non-owner cannot chmod/utime what it copies (copytree
-    fails). Only the output root is mounted again, as drvfs, with the UI user's uid; never the repository or the drive."""
-    assert "mount -t drvfs" in TEXT and 'wslpath -w "$OUT"' in TEXT
-    assert "uid=$UI_UID" in TEXT and "gid=$UI_GID" in TEXT
-    assert re.search(r"/mnt/\[a-z\]/\*\)", TEXT)                      # only for paths on a Windows drive
-    assert re.search(r'mount -t drvfs "\$\(wslpath -w "\$OUT"\)" "\$OUT"', TEXT)
-    assert not re.search(r"mount -t drvfs\s+['\"]?[A-Za-z]:['\"]?\s+/mnt", TEXT)        # never the whole drive
-    assert 'mount -t drvfs "$(wslpath -w "$REPO")"' not in TEXT
+def test_the_output_root_is_on_the_wsl_disk_and_a_windows_drive_is_refused():
+    """A Windows drive refuses chmod/utime and random copies, so the root is /var/lib/atp-ui/out (or ATP_OUT) and nothing
+    is remounted: no drvfs mount, and ATP_OUT under /mnt/ fails closed."""
+    assert 'OUT="${ATP_OUT:-$UI_HOME/out}"' in TEXT
+    assert "mount -t drvfs" not in TEXT and "umount" not in TEXT
+    assert re.search(r'case "\$OUT" in /mnt\|/mnt/\*\) die', TEXT)
+    assert TEXT.index('realpath -m "$OUT"') < TEXT.index("install -d -o \"$UI_USER\" -g \"$UI_USER\" -m 755 \"$OUT\"")
 
 
-def test_the_remount_is_idempotent():
-    assert "findmnt" in TEXT and "umount" in TEXT
+def test_the_unit_gets_the_output_root_by_environment_and_it_is_the_one_writable_place():
+    assert '--setenv=ATP_OUT="$OUT"' in TEXT and '--property=ReadWritePaths="$OUT"' in TEXT
 
 
-def test_the_remount_uses_metadata_so_ownership_can_be_set_and_claims_the_output_root_once():
-    assert "metadata,uid=$UI_UID,gid=$UI_GID" in TEXT
-    assert re.search(r'chown -R "\$UI_USER:\$UI_USER" "\$OUT"', TEXT)
-    assert "metadata" in TEXT[TEXT.index("findmnt"):TEXT.index("findmnt") + 200]     # an old mount without it is replaced
+def test_the_script_points_at_the_one_time_migration_of_older_results():
+    assert "scripts/migrate_out.py" in TEXT and (REPO / "scripts" / "migrate_out.py").is_file()
 
 
 # ---- signing settings come from /etc/atp-ui/signing.env, loaded by systemd; never from the repo, never printed -------------

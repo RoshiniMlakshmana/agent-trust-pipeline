@@ -16,7 +16,7 @@
 # Who runs the UI: this script runs as root only to set things up. The UI itself runs as a dedicated system user
 # (default atp-ui: no login shell, no password, no extra groups except docker) inside a systemd unit with
 # NoNewPrivileges, an empty capability set, a read-only filesystem (the repository is read-only too), and exactly
-# one writable place: the output root (on a Windows drive it is mounted again with the UI user's uid; see below). The docker group is what lets it start the hardened scanner containers and
+# one writable place: the output root, on the distro's own disk (never a Windows drive; see below). The docker group is what lets it start the hardened scanner containers and
 # the sandbox; on both engines that is equivalent to root over docker, so keep the UI local and single-user.
 # Its Python environment is root-owned, so the UI cannot change its own code or dependencies.
 #
@@ -115,33 +115,19 @@ if ! "$VENV/bin/python" -c "import fastapi, uvicorn, jsonschema, yaml" >/dev/nul
 fi
 chmod -R go-w "$VENV" 2>/dev/null || true
 
-# The one writable place: the output root. If it is not writable by the UI user (older entries written through
-# Docker Desktop are root-owned and cannot be re-owned on this mount), use a fresh one.
+# The one writable place: the output root. It lives on the distro's own disk (default $UI_HOME/out = /var/lib/atp-ui/out),
+# NEVER on a Windows drive: /mnt/<drive> refuses chmod/utime and random file copies ("Operation not permitted"), which
+# made scans unreadable. Fail closed if ATP_OUT points under /mnt/. Move older results over once with
+#   python3 scripts/migrate_out.py     (copies and verifies; the old folder is left for you to delete)
 probe() { as_ui bash -c 'mkdir -p "$1/.work/tmp" && touch "$1/.write-probe" && rm -f "$1/.write-probe"' _ "$1" 2>/dev/null; }
-OUT="${ATP_OUT:-$REPO/out}"
-install -d -o "$UI_USER" -g "$UI_USER" -m 755 "$OUT" 2>/dev/null || true
-case "$OUT" in
-  /mnt/[a-z]/*)
-    # On a Windows drive every file shows one owner (uid 1000) and chown/chmod do nothing, so a non-owner user
-    # cannot chmod/utime what it copies (shutil.copytree fails). Mount ONLY the output root again, as drvfs, with the
-    # UI user's uid. The rest of the drive and the repository are not touched. Idempotent.
-    UI_UID="$(id -u "$UI_USER")"; UI_GID="$(id -g "$UI_USER")"
-    if ! findmnt -no OPTIONS --mountpoint "$OUT" 2>/dev/null | grep -q "uid=$UI_UID;.*metadata\|metadata.*uid=$UI_UID;"; then
-      mountpoint -q "$OUT" && umount "$OUT"
-      # "metadata" lets chown/chmod work here; entries written earlier through Docker Desktop are root-owned and
-      # would otherwise block the UI user, so the output root is claimed once, right after it is mounted.
-      mount -t drvfs "$(wslpath -w "$OUT")" "$OUT" -o "metadata,uid=$UI_UID,gid=$UI_GID,noatime"         || die "could not mount $OUT for $UI_USER"
-      chown -R "$UI_USER:$UI_USER" "$OUT"
-      echo "output root $OUT mounted for $UI_USER (uid $UI_UID); nothing else on the drive is changed"
-    fi
-    ;;
-esac
-if ! probe "$OUT"; then
-  echo "NOTE: $OUT is not writable by $UI_USER (root-owned entries from earlier container runs)." >&2
-  OUT="$REPO/out-ui"
-  echo "      The UI will keep its scans and listings in $OUT instead." >&2
-  install -d -o "$UI_USER" -g "$UI_USER" -m 755 "$OUT"
-  probe "$OUT" || die "$OUT is not writable by $UI_USER either"
+OUT="${ATP_OUT:-$UI_HOME/out}"
+case "$OUT" in /mnt|/mnt/*) die "ATP_OUT=$OUT is under /mnt/ (a Windows drive). Use a folder on the WSL disk, e.g. $UI_HOME/out." ;; esac
+OUT="$(realpath -m "$OUT")"
+case "$OUT" in /mnt|/mnt/*) die "ATP_OUT resolves to $OUT, under /mnt/ (a Windows drive). Use a folder on the WSL disk." ;; esac
+install -d -o "$UI_USER" -g "$UI_USER" -m 755 "$OUT"
+probe "$OUT" || die "$OUT is not writable by $UI_USER"
+if [ -d "$REPO/out" ] && [ -z "$(ls -A "$OUT" 2>/dev/null | grep -v '^\.work$')" ]; then
+  echo "NOTE: $OUT is empty but $REPO/out has older results; copy them once with: python3 $REPO/scripts/migrate_out.py" >&2
 fi
 
 # Deterministic git identity; never read host git config (intake clones submissions with hooks disabled).
@@ -156,7 +142,7 @@ RUN=(systemd-run --quiet --collect --wait --pipe --unit="$UNIT" --uid="$UI_USER"
   --property=LockPersonality=yes
   --working-directory="$REPO"
   --property=ReadOnlyPaths="$REPO" --property=ReadWritePaths="$OUT" --property=ReadWritePaths="$UI_HOME"
-  --setenv=HOME="$UI_HOME" --setenv=TMPDIR="$OUT/.work/tmp" --setenv=PYTHONDONTWRITEBYTECODE=1
+  --setenv=HOME="$UI_HOME" --setenv=TMPDIR="$OUT/.work/tmp" --setenv=ATP_OUT="$OUT" --setenv=PYTHONDONTWRITEBYTECODE=1
   --setenv=GIT_AUTHOR_NAME=atp --setenv=GIT_AUTHOR_EMAIL=atp@example.invalid
   --setenv=GIT_COMMITTER_NAME=atp --setenv=GIT_COMMITTER_EMAIL=atp@example.invalid
   --setenv=GIT_CONFIG_NOSYSTEM=1 --setenv=GIT_CONFIG_GLOBAL=/dev/null

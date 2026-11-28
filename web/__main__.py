@@ -19,7 +19,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m web", description="Agent Trust Pipeline UI")
     p.add_argument("--host", default="127.0.0.1", help="bind address (default 127.0.0.1)")
     p.add_argument("--port", type=int, default=8000, help="port (default 8000)")
-    p.add_argument("--out", default=str(REPO / "out"), help="scan output root")
+    p.add_argument("--out", default=None, help="scan output root (default: $ATP_OUT, else /var/lib/atp-ui/out; "
+                                               "never under /mnt/)")
     p.add_argument("--targets", default=str(REPO / "targets"), help="folders offered for scanning")
     return p
 
@@ -40,9 +41,15 @@ def main(argv=None) -> int:
         print(f"refusing to bind {args.host}: the UI listens on 127.0.0.1 only", file=sys.stderr)
         return 2
     sys.path.insert(0, str(REPO))
+    from outroot import OutRootError, resolve_out_root
+    try:
+        out_root = resolve_out_root(args.out)           # fail closed: a Windows-drive output root is refused
+    except OutRootError as exc:
+        print(f"refusing to start: {exc}", file=sys.stderr)
+        return 2
     import uvicorn
     from web.app import create_app
-    app = create_app(repo_root=REPO, targets_root=args.targets, out_root=args.out)
+    app = create_app(repo_root=REPO, targets_root=args.targets, out_root=out_root)
     print(f"Agent Trust Pipeline UI: http://127.0.0.1:{args.port}/", flush=True)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return 0

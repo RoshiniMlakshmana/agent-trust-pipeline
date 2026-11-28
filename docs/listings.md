@@ -71,8 +71,9 @@ systemd unit (`atp-ui-web`) with `NoNewPrivileges`, an empty capability set, a r
 read-only, and one writable place: the output root. The docker group is what lets it start the scanner containers and the
 sandbox; on both engines that is equivalent to root over docker, so keep the UI local and single-user. Its Python
 environment (`/opt/atp-ui-venv`, hash-locked deps) is root-owned, so the UI cannot change its own code or dependencies.
-On a Windows drive every file shows one owner and `chown` does nothing, so the output root (`out/`) alone is mounted again
-as drvfs with `metadata` and the UI user's uid and claimed once; nothing else on the drive changes. Stop it with Ctrl+C or
+The output root lives on the WSL disk (`/var/lib/atp-ui/out`, or `$ATP_OUT`), never on a Windows drive: the UI refuses to
+start with an output folder under `/mnt/` (`outroot.py`). Older results are copied over once with
+`scripts/migrate_out.py` (verified by SHA-256; the old folder is left for you to delete). Stop it with Ctrl+C or
 `wsl -d Ubuntu -u root -- systemctl stop atp-ui-web`. `NVIDIA_API_KEY` reaches the judge through `WSLENV` and the unit by
 name, never a file. Why inside the distro: the gVisor engine is only reachable from there. The isolation of submitted code
 is the sandbox, which is unchanged. In the form pick `fixtures/benign/greeter` (ends **Passed (listed)**) or

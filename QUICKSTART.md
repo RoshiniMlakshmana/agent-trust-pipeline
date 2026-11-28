@@ -107,7 +107,15 @@ Command line alternative (static scan only, no sandbox): `python run.py <folder-
 | **Needs human review** | Not rated | Something could not be checked, or looks suspicious and a person must decide. It is never a pass. The page says exactly why. |
 | **Do not list** | Blocked | A hard rule fired: a malicious verdict confirmed by more than one source, hidden or dangerous instructions, a planted secret leaving the sandbox, a known-bad host, and similar. |
 
-Files land in `out/<files-sha256>/<manifest>/`: `report.md`, `score.json`, `findings.json`, `intake.json`.
+Results land in `/var/lib/atp-ui/out/<files-sha256>/<manifest>/` (`report.md`, `score.json`, `findings.json`,
+`intake.json`), together with the History, listings, `scan-failures.log` and all work files. This is the WSL disk, never
+a Windows drive: a drive under `/mnt/` refuses file copies at random (`Operation not permitted`) and the UI and the CLI
+refuse to start with an output folder under `/mnt/`. To use another WSL folder set `ATP_OUT` (for example
+`ATP_OUT=/var/lib/atp-ui/other bash scripts/start_ui_full.sh`).
+
+**Moving older results (once):** if you used an earlier version, your results are in `out/` inside the repository. Copy
+them with `wsl -d Ubuntu -u root -- python3 /mnt/c/Users/<you>/agent-trust-pipeline/scripts/migrate_out.py`. It copies,
+checks every file by SHA-256 and leaves the old folder untouched; delete it yourself when you are happy.
 
 ## 8. Limits
 

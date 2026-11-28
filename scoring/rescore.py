@@ -83,7 +83,7 @@ def write_report(run_dir: Path, p1, inputs, final, behaviour, rubric) -> bool:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Re-score saved results under rubric v2.0.")
-    ap.add_argument("--out", default="out")
+    ap.add_argument("--out", default=None, help="default: $ATP_OUT, else /var/lib/atp-ui/out; never under /mnt/")
     ap.add_argument("--summary", help="write the table to this markdown file")
     ap.add_argument("--intel-dir", default=str(ioc.INTEL_DIR),
                     help="folder with the approved known-bad host list (intel/approved.json)")
@@ -92,6 +92,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
+    from outroot import OutRootError, resolve_out_root
+    try:
+        a.out = str(resolve_out_root(a.out))
+    except OutRootError as exc:
+        print(f"refusing to start: {exc}", file=sys.stderr)
+        return 2
     for stream in (sys.stdout, sys.stderr):              # the table uses an em dash
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")

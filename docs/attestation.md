@@ -4,7 +4,7 @@ Each **final** result (Passed, Blocked or NotRated from an actual evaluation) is
 (free, Apache-2.0), using a **local key pair**. A result that could not be completed (the sandbox was down) is not a final
 result and is not signed.
 
-An attestation is an in-toto statement in a Sigstore bundle, `out/<files-sha256>/<manifest-key>/attestation.sigstore.json`.
+An attestation is an in-toto statement in a Sigstore bundle, `<out>/<files-sha256>/<manifest-key>/attestation.sigstore.json`.
 It is signed offline: an empty signing config means no transparency log and no timestamp service, so nothing is
 published and nothing leaves the machine. The trade-off is that the signing time (`signed_at`) is the signer's own claim,
 not independently witnessed. What it binds:

@@ -20,7 +20,7 @@ for the Phase 1 task list.
 
 ## What it does
 
-`python run.py <folder-or-git-url>` writes `out/<sha256>/<manifest-sha256 or no-manifest>/` (a different seller manifest for the same files is a separate result; the scanner cache is keyed by the files only):
+`python run.py <folder-or-git-url>` writes `<out>/<sha256>/<manifest-sha256 or no-manifest>/` (`<out>` is `--out`, else `$ATP_OUT`, else `/var/lib/atp-ui/out` on the WSL disk; a folder under `/mnt/` is refused) (a different seller manifest for the same files is a separate result; the scanner cache is keyed by the files only):
 
 1. **Intake** — copies a local folder or clones a git URL at a commit (no hooks, no
    submodules), records the SHA-256 of every file and one overall hash, rejects file types
@@ -102,7 +102,7 @@ hypotheses for the sandbox. Model choice: `judge/MODEL_CHOICE.md`; evaluation:
 `scripts/judge_eval.py`.
 
 Needs Python 3.11+ with `jsonschema` and `pyyaml` (`pip install -e .`) and a Docker CLI that
-can reach the daemon. The intake work directory is created under `out/.work`, which the
+can reach the daemon. The intake work directory is created under `<out>/.work` (on the WSL disk, see `outroot.py`), which the
 Docker daemon must be able to see; if it cannot, the staging integrity check makes the scan
 NotRated "incomplete scan: staging integrity" rather than scanning an empty copy.
 

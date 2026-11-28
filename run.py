@@ -345,14 +345,19 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Phase 1 trust scan.")
     parser.add_argument("source", help="local folder or git URL")
     parser.add_argument("--commit", help="git commit SHA (git sources only)")
-    parser.add_argument("--out", default="out", help="output root (default: out)")
+    parser.add_argument("--out", default=None, help="output root (default: $ATP_OUT, else /var/lib/atp-ui/out; never under /mnt/)")
     parser.add_argument("--image", default=DEFAULT_IMAGE, help="scanner image")
     parser.add_argument("--manifest", help="seller manifest JSON (schemas/manifest.schema.json); optional")
     parser.add_argument("--judge", action="store_true",
                         help="also run the AI judge (advisory; needs NVIDIA_API_KEY; does not affect the score)")
     args = parser.parse_args(argv)
+    from outroot import OutRootError, resolve_out_root
+    try:
+        out_root = resolve_out_root(args.out)
+    except OutRootError as exc:
+        parser.exit(2, f"refusing to start: {exc}\n")
 
-    out_dir, score, _ = run_pipeline(args.source, commit=args.commit, out_root=args.out,
+    out_dir, score, _ = run_pipeline(args.source, commit=args.commit, out_root=out_root,
                                      image=args.image, manifest=args.manifest,
                                      judge=args.judge)
     print(f"{score['gate']}  (grade {score['composite_grade']})")

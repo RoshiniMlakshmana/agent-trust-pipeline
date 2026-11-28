@@ -89,7 +89,8 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
     repo_root = Path(repo_root).resolve()
     targets_root = Path(targets_root) if targets_root else repo_root / "targets"
     manifests_root = Path(manifests_root) if manifests_root else repo_root / "manifests"
-    out_root = Path(out_root) if out_root else repo_root / "out"
+    from outroot import resolve_out_root
+    out_root = resolve_out_root(out_root)         # OutRootError if it is under /mnt/ (a Windows drive)
     out_root.mkdir(parents=True, exist_ok=True)
     if extra_roots is None:             # the inert benign and malicious fixtures can be scanned from the UI too
         extra_roots = {f"fixtures/{k}": repo_root / "fixtures" / k for k in ("benign", "malicious")
