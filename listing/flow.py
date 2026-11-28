@@ -60,7 +60,7 @@ def _not_rated(sha, key, stages, ev, reason):
 
 def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = True, iocs="approved",
                 sandbox_image=None, manifest=None, progress=None, source_name="listing", versions_fn=None,
-                signer=None):
+                signer=None, review_reason=None):
     """manifest: path of a validated seller manifest (what the seller declares); progress(event, value): the web
     UI's progress callback; source_name: the label shown on result pages; signer(out_dir, info) -> dict: signs
     each FINAL result with a cosign attestation (signing/attest.py); a failure to sign never changes a gate, and
@@ -158,6 +158,13 @@ def full_runner(out_root, *, run_pipeline=None, sandbox_fn=None, judge: bool = T
                                    ioc.load_approved() if iocs == "approved" else iocs)
         final["files_sha256"] = sha
         final["run_id"] = run_id
+        if review_reason and final.get("gate") == "Passed":
+            # The chosen folder uses code from elsewhere in the repository that was not scanned: a person must look.
+            # Only ever Passed -> NotRated; a Blocked or NotRated result is left exactly as it is.
+            final["gate"], final["composite_grade"] = "NotRated", None
+            why = final.setdefault("gate_reason", {})
+            why["rules"] = list(why.get("rules") or []) + ["uses_code_outside_folder"]
+            why["triggers"] = list(why.get("triggers") or []) + [review_reason]
         (out_dir / "score_v2.json").write_text(json.dumps(final, indent=2) + "\n", encoding="utf-8", newline="\n")
         gate = final["gate"]
         stages += [{"stage": "phase2", "gate": final.get("phase2_gate")}, {"stage": "final", "gate": gate}]

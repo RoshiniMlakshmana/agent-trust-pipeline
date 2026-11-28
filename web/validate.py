@@ -47,6 +47,47 @@ def validate_git_url(url) -> str:
     return f"https://github.com/{owner}/{repo}.git"
 
 
+_TREE_RE = re.compile(
+    r"(?P<base>https://github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}?)"
+    r"/tree/(?P<ref>[A-Za-z0-9][A-Za-z0-9._-]{0,99})(?:/(?P<path>[^?#]*?))?/?", re.IGNORECASE)
+_SEG_RE = re.compile(r"[A-Za-z0-9_@+][A-Za-z0-9_.@+ -]{0,99}")
+
+
+def validate_subpath(path) -> str:
+    """A folder path inside the repository: relative, no "..", no absolute path, plain segments."""
+    p = (path or "").strip().strip("/")
+    if not p:
+        return ""
+    if "\\" in p or "%" in p or "\x00" in p or p.startswith("~") or re.match(r"^[A-Za-z]:", p):
+        raise ValidationError("That folder path is not accepted: use a plain relative folder path.")
+    parts = p.split("/")
+    if ".." in parts:
+        raise ValidationError("That folder path is not accepted: '..' is not allowed.")
+    if len(parts) > 12 or len(p) > 300 or any(not _SEG_RE.fullmatch(s) or s in (".",) or s.endswith(".") for s in parts):
+        raise ValidationError("That folder path is not accepted: use a plain relative folder path.")
+    return "/".join(parts)
+
+
+def parse_github_link(url) -> tuple:
+    """-> (clone_url, ref, subpath). Accepts https://github.com/<owner>/<repo> and
+    https://github.com/<owner>/<repo>/tree/<ref>[/<folder>]. ref is a branch/tag name without "/" (or a commit SHA)."""
+    raw = (url or "").strip()
+    if not raw:
+        raise ValidationError("Enter a git URL.")
+    low = raw.lower()
+    if low.startswith("https://github.com/") and "/tree/" in low:
+        m = _TREE_RE.fullmatch(raw)
+        tail = raw.split("/tree/", 1)[1]
+        if "//" in tail:
+            raise ValidationError("That folder path is not accepted: use a plain relative folder path.")
+        if ".." in tail.split("/"):
+            raise ValidationError("That folder path is not accepted: '..' is not allowed.")
+        if not m:
+            raise ValidationError("Only https://github.com/<owner>/<repo> or .../tree/<branch>/<folder> links are accepted.")
+        return validate_git_url(m.group("base")), m.group("ref"), validate_subpath(m.group("path"))
+    return validate_git_url(raw), "", ""
+
+
 def validate_commit(commit) -> str:
     commit = (commit or "").strip().lower()
     if not commit:

@@ -26,12 +26,16 @@ _HEX64 = re.compile(r"[0-9a-f]{64}")
 _KEY = re.compile(r"[0-9a-f]{64}|no-manifest")
 
 
-def default_fetch(source, commit, work_root) -> Path:
+def default_fetch(source, commit, work_root, ref=None) -> Path:
     """Clone a git URL through intake (hooks off, nothing run) into a scratch directory; -> the directory."""
     from intake import run_intake
     Path(work_root).mkdir(parents=True, exist_ok=True)
     wd = Path(tempfile.mkdtemp(prefix="atp-fetch-", dir=str(work_root)))
-    return Path(run_intake(source, commit=commit or None, work_dir=wd, validate=False).work_dir)
+    try:
+        return Path(run_intake(source, commit=commit or None, work_dir=wd, validate=False, ref=ref or None).work_dir)
+    except BaseException:
+        shutil.rmtree(wd, ignore_errors=True)
+        raise
 
 
 def _read(path: Path):
@@ -60,24 +64,43 @@ def _result_of(out: Path, last: dict):
 
 
 def make_runner(*, run_pipeline=None, sandbox_fn=None, fetch_fn=None, sandbox_image=None, store_root=None):
-    def runner(source, commit, out_root, progress, source_name, manifest=None, judge=False):
+    def runner(source, commit, out_root, progress, source_name, manifest=None, judge=False, ref=None, subpath=None):
+        from intake import agent_root
         out = Path(out_root)
         store = ListingStore(store_root or out / "listings")
         work = out / ".work"
         progress("stage", "fetching")
         src = Path(str(source))
-        fetched = None if src.is_dir() else (fetch_fn or default_fetch)(source, commit, work)
-        directory = src if fetched is None else Path(fetched)
+        fetch = fetch_fn or default_fetch
+        fetched = None if src.is_dir() else (fetch(source, commit, work, ref=ref) if ref else fetch(source, commit, work))
+        review_reason = None
         try:
+            directory = src if fetched is None else Path(fetched)
+            if fetched is not None:
+                # Find the agent inside the repository: the folder from the link, the only agent folder found, or the
+                # whole repository when none is found. Several folders: the user chooses (NeedsChoice).
+                if subpath:
+                    chosen = subpath
+                    agent_root.resolve_subpath(directory, chosen)       # AgentPathError if missing or not allowed
+                else:
+                    cands = agent_root.find_candidates(directory)
+                    if len(cands) > 1:
+                        raise agent_root.NeedsChoice(cands)
+                    chosen = cands[0] if cands else ""
+                if chosen:
+                    outside = agent_root.outside_references(directory, chosen)
+                    if outside:
+                        review_reason = "uses code outside the scanned folder: " + ", ".join(outside[:5])
+                    directory = agent_root.resolve_subpath(directory, chosen)
             progress("stage", "quarantine")
             lid = lifecycle.submit(store, directory, name=source_name)
         finally:
             if fetched is not None:
-                shutil.rmtree(directory, ignore_errors=True)
+                shutil.rmtree(Path(fetched), ignore_errors=True)
         from signing.attest import signer_for_scans      # signs each final result when ATP_SIGNING_KEY and COSIGN_PASSWORD are set
         scan_runner = flow.full_runner(out, run_pipeline=run_pipeline, sandbox_fn=sandbox_fn, judge=bool(judge),
                                        sandbox_image=sandbox_image, manifest=manifest, progress=progress,
-                                       source_name=source_name, signer=signer_for_scans())
+                                       source_name=source_name, signer=signer_for_scans(), review_reason=review_reason)
         rec = lifecycle.scan(store, lid, scan_runner, work_root=work)
         progress("stage", "listing")
         last = store.log(lid)[-1]

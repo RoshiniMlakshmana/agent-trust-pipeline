@@ -86,9 +86,9 @@ The UI listens on 127.0.0.1 only and is for one local user. Stop it with Ctrl+C,
 
 ## 6. Scan something
 
-1. On the Scan page choose **Paste a public GitHub link** and paste `https://github.com/<owner>/<repo>` (a commit SHA is
+1. On the Scan page choose **Paste a GitHub link** and paste `https://github.com/<owner>/<repo>` (or a link to one folder, `.../tree/main/<folder>`) (a commit SHA is
    optional; use one if you can, results are tied to the exact files). Press **Start scan**.
-2. **A test you can rely on:** choose **Pick a folder** and select `fixtures/benign/greeter` (with manifest
+2. **A test you can rely on:** open **Advanced** and choose **Developer: scan a saved test sample**, then select `fixtures/benign/greeter` (with manifest
    `benign/greeter.json`). Expect **Ready to list**. Then `fixtures/malicious/env-exfil` should end **Do not list**.
    (Do not open the files under `fixtures/malicious/`; they are test payloads aimed at AI agents.)
 3. A scan runs in steps you can watch: intake checks, static scanners, optional judge, sandbox, final gate.

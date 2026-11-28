@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import errno
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -113,7 +114,11 @@ def _tree_bytes(root: Path) -> int:
     return total
 
 
-def clone_git(url: str, commit: str | None, dest: Path, unreadable: list | None = None, retries: list | None = None) -> str:
+_REF_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
+
+
+def clone_git(url: str, commit: str | None, dest: Path, unreadable: list | None = None, retries: list | None = None,
+              ref: str | None = None) -> str:
     """Fetch url at commit (or HEAD) into dest and return the resolved 40-char SHA.
 
     The clone itself happens in a distro-native temporary directory (never under /mnt/), shallow (--depth 1), with no
@@ -123,12 +128,15 @@ def clone_git(url: str, commit: str | None, dest: Path, unreadable: list | None 
     """
     if not url.startswith(_ALLOWED_URL_PREFIXES):
         raise GitFetchError("only https git URLs are accepted")
+    if ref is not None and not _REF_RE.fullmatch(ref):
+        raise GitFetchError("git failed: not a valid branch or tag name")
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     clone = Path(tempfile.mkdtemp(prefix="atp-clone-", dir=native_clone_root()))
     try:
         try:
-            _git(["clone", "--depth", "1", "--no-recurse-submodules", "--no-checkout", "--quiet", url, str(clone / "repo")])
+            _git(["clone", "--depth", "1", "--no-recurse-submodules", "--no-checkout", "--quiet",
+                  *(["--branch", ref] if ref else []), url, str(clone / "repo")])
             repo = clone / "repo"
             if commit:
                 try:

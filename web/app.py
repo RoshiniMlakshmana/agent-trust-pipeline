@@ -19,6 +19,7 @@ Hardening for a localhost tool:
 """
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from pathlib import Path
@@ -36,7 +37,7 @@ from . import attestation, render, scanpage, steps, summary, upload
 from .jobs import ScanJobs
 from .markdown_lite import render as render_md
 from .results import list_scans, load_scan
-from .validate import (ValidationError, list_manifests, list_scan_folders, validate_commit,
+from .validate import (ValidationError, list_manifests, list_scan_folders, parse_github_link, validate_commit,
                        validate_folder, validate_git_url, validate_manifest_choice)
 
 _STATIC = Path(__file__).resolve().parent / "static"
@@ -53,12 +54,12 @@ _SECURITY_HEADERS = {
 }
 
 
-def default_runner(source, commit, out_root, progress, source_name, manifest=None, judge=False):
+def default_runner(source, commit, out_root, progress, source_name, manifest=None, judge=False, **kw):
     """Every UI scan is the full flow: quarantine, Phase 1, advisory judge, Phase 2 sandbox, final gate, listing
     state (web/listing_runner.py). Where the gVisor engine is not reachable the scan ends in Needs review."""
     from . import listing_runner
     return listing_runner.make_runner()(source, commit, out_root, progress, source_name,
-                                        manifest=manifest, judge=judge)
+                                        manifest=manifest, judge=judge, **kw)
 
 
 def _same_origin(request: Request) -> bool:
@@ -158,11 +159,18 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
             manifest = str(manifest) if manifest is not None else None
             judge = form.get("judge") == "1"
             if kind == "git":
-                url = validate_git_url(form.get("url"))
+                try:
+                    url, ref, subpath = parse_github_link(form.get("url"))
+                except ValidationError as exc:
+                    from . import failures
+                    failures.record_rejected(out_root, form.get("url") or "(empty link)", str(exc))   # History + log
+                    raise
                 commit = validate_commit(form.get("commit"))
-                label = url[len("https://github.com/"):-len(".git")]
-                job_id = app.state.jobs.submit(source=url, commit=commit, label=label,
-                                               manifest=manifest, judge=judge)
+                if ref and re.fullmatch(r"[0-9a-fA-F]{7,40}", ref):
+                    commit, ref = commit or ref.lower(), ""             # a /tree/<commit> link pins that commit
+                label = url[len("https://github.com/"):-len(".git")] + (f"/{subpath}" if subpath else "")
+                job_id = app.state.jobs.submit(source=url, commit=commit, label=label, manifest=manifest,
+                                               judge=judge, ref=ref, subpath=subpath)
             elif kind == "folder":
                 if (form.get("commit") or "").strip():
                     raise ValidationError("A commit can only be given for a git URL.")
@@ -213,6 +221,25 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
                                       cosign=cos)
         except Exception:                      # never let a signing problem break the page
             return False, "the signature could not be checked on this server"
+
+    @app.post("/scans/{job_id}/choose")
+    async def choose(job_id: str, request: Request):
+        """Several agent folders were found: scan the one the user picked (it must be one of the folders we listed)."""
+        if not _same_origin(request):
+            return html(render.message("Rejected", "Cross-site requests are not accepted."), 403)
+        job = app.state.jobs.get(job_id)
+        if job is None or job.status != "choose":
+            return html(render.message("Not found", "No scan is waiting for a choice."), 404)
+        body = await read_limited(request, _MAX_FORM_BYTES)
+        if body is None:
+            return html(render.message("Rejected", "Form too large."), 413)
+        form = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True).items()}
+        folder = form.get("folder", "")
+        if folder not in job.candidates:                       # exact match with what we listed: nothing else is accepted
+            return html(render.message("Rejected", "Choose one of the folders that were listed."), 400)
+        new_id = app.state.jobs.submit(source=job.source, commit=job.commit, label=f"{job.label}/{folder}",
+                                       manifest=job.manifest, judge=job.judge, ref=job.ref, subpath=folder)
+        return RedirectResponse(f"/scans/{new_id}", status_code=303)
 
     @app.get("/scans/{job_id}", response_class=HTMLResponse)
     def scan_progress(job_id: str):

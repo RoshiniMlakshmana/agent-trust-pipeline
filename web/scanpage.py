@@ -64,20 +64,17 @@ def home(folders, *, manifests=(), error: str | None = None, values: dict | None
   <h1>Scan an agent or app</h1>
   <p class="muted">Static scanners read the files offline. Then the agent is run inside an isolated gVisor sandbox
   (no direct internet, fake secrets planted, all traffic logged). The AI judge is advisory.</p>
-  <div class="grid cols-3 options">
+  <div class="grid cols-2 options">
     <fieldset class="option">
-      <legend><label><input type="radio" name="kind" value="git"{chk["git"]}> Paste a public GitHub link</label></legend>
+      <legend><label><input type="radio" name="kind" value="git"{chk["git"]}> Paste a GitHub link</label></legend>
       <label for="url">GitHub URL</label>
       <input type="text" name="url" id="url" value="{e(v.get("url", ""))}"
              placeholder="https://github.com/owner/repo" autocomplete="off" spellcheck="false">
+      <p class="muted">A link to a folder (.../tree/main/my-agent) scans just that folder. Otherwise the agent is found
+      automatically; if there are several you will be asked which one.</p>
       <label for="commit">Commit SHA (optional)</label>
       <input type="text" name="commit" id="commit" value="{e(v.get("commit", ""))}"
              placeholder="7-40 hex characters" autocomplete="off" spellcheck="false">
-    </fieldset>
-    <fieldset class="option">
-      <legend><label><input type="radio" name="kind" value="folder"{chk["folder"]}> Pick a folder</label></legend>
-      <label for="folder">Under targets/ or fixtures/</label>
-      {folder_field}
     </fieldset>
     <fieldset class="option">
       <legend><label><input type="radio" name="kind" value="zip"{chk["zip"]}> Upload a .zip</label></legend>
@@ -86,6 +83,14 @@ def home(folders, *, manifests=(), error: str | None = None, values: dict | None
       <p class="muted">No links, absolute paths or ".."; archives inside it are not opened.</p>
     </fieldset>
   </div>
+  <details class="advanced"{" open" if kind == "folder" else ""}>
+    <summary>Advanced</summary>
+    <fieldset class="option">
+      <legend><label><input type="radio" name="kind" value="folder"{chk["folder"]}> Developer: scan a saved test sample</label></legend>
+      <label for="folder">Under targets/ or fixtures/</label>
+      {folder_field}
+    </fieldset>
+  </details>
   <div class="startrow">
     <button type="submit">Start scan</button>
     <span class="muted">Seller manifest:
@@ -172,7 +177,20 @@ def _result(job, scan: dict, rubric: dict, model: dict) -> str:
     return "".join(parts)
 
 
+def _choose_page(job) -> str:
+    """Several agent folders were found in the repository: only now is the user asked which one to scan."""
+    items = "".join(
+        f'<li><code>{e(c)}</code><form method="post" action="/scans/{e(job.id)}/choose">'
+        f'<input type="hidden" name="folder" value="{e(c)}"><button type="submit">Scan this folder</button></form></li>'
+        for c in job.candidates)
+    return page("Scan", f'<div class="card"><h1>Choose what to scan</h1>'
+                        f'<p>{e(job.label)} contains {len(job.candidates)} agents or tools. Nothing has been rated yet. '
+                        f'Choose the folder to scan:</p><ul class="choices">{items}</ul></div>')
+
+
 def scan_page(job, model: dict, scan: dict | None, rubric: dict | None) -> str:
+    if job.status == "choose":
+        return _choose_page(job)
     running = job.status in ("queued", "running")
     if job.status == "error":
         line = f'<p>Stopped · {e(steps.fmt_secs(model["elapsed"]))}</p>'

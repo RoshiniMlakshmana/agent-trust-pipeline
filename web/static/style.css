@@ -40,7 +40,12 @@ button, a.button { display: inline-block; background: var(--accent); color: #0d1
 .startrow { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .error { color: var(--blocked); font-weight: 600; }
 .grid { display: grid; gap: 10px; }
+.cols-2 { grid-template-columns: repeat(2, 1fr); }
 .cols-3 { grid-template-columns: repeat(3, 1fr); }
+details.advanced { margin: 8px 0; }
+details.advanced summary { cursor: pointer; color: var(--muted); }
+.choices { list-style: none; padding: 0; }
+.choices li { display: flex; gap: 12px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
 .cols-5 { grid-template-columns: repeat(5, 1fr); }
 .options { align-items: stretch; margin-bottom: 8px; }
 
@@ -106,7 +111,7 @@ tr.sev-medium td:nth-child(3) { color: var(--notrated); }
 .md table { font-size: 13px; }
 
 @media (max-width: 720px) {
-  .cols-3, .cols-5 { grid-template-columns: 1fr; }
+  .cols-2, .cols-3, .cols-5 { grid-template-columns: 1fr; }
   .banner-title { font-size: 22px; }
   nav { gap: 12px; }
   /* the checks table becomes one card per row */

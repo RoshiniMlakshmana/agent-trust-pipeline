@@ -45,6 +45,8 @@ def plain_reason(error) -> str:
         if "only https" in low:
             return "Only https links are accepted."
         return "The repository could not be downloaded, so nothing was scanned."
+    if "AgentPathError" in e:
+        return "That folder was not found in the repository, so nothing was scanned."
     if "SubmissionError" in e or "QuarantineError" in e:
         return "The files were refused when they were received, so nothing was scanned."
     if "IntakeError" in e or "intake" in low:
@@ -67,6 +69,21 @@ def record(out_root, job, phase: str, step_label: str, number: int) -> dict:
              "job": job.id, "target": redact(job.label), "step": number, "step_name": step_label,
              "step_text": step_text(phase, step_label, number), "reason": plain_reason(job.error),
              "error": redact(job.error)}
+    try:
+        path = Path(out_root) / LOG_NAME
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with _LOCK, open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    return entry
+
+
+def record_rejected(out_root, target, reason: str) -> dict:
+    """A link or path that was refused before any scan started: it goes to History and the log like any failure."""
+    entry = {"time": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()), "job": "", "target": redact(target),
+             "step": 1, "step_name": "Upload received", "step_text": "Step 1, Upload received: link not accepted",
+             "reason": str(reason)[:200], "error": str(reason)[:200]}
     try:
         path = Path(out_root) / LOG_NAME
         path.parent.mkdir(parents=True, exist_ok=True)

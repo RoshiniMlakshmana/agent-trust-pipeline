@@ -114,8 +114,9 @@ def _scan_tree(root: Path):
 def run_intake(source: str, commit: str | None = None,
                work_dir: str | Path | None = None,
                validate: bool = True,
-               manifest: str | Path | None = None) -> IntakeResult:
-    """Run intake on a local folder or git URL. Returns the intake dict + working dir.
+               manifest: str | Path | None = None,
+               ref: str | None = None) -> IntakeResult:
+    """Run intake on a local folder or git URL. Returns the intake dict + working dir. ref: a branch or tag to clone.
 
     manifest: optional path to the seller manifest (schemas/manifest.schema.json). It is
     loaded and validated BEFORE anything is fetched, so an invalid manifest fails fast
@@ -133,7 +134,7 @@ def run_intake(source: str, commit: str | None = None,
     unreadable: list = []
     copy_retries: list = []
     if is_git_url(source):
-        resolved = clone_git(source, commit, work_dir, unreadable=unreadable, retries=copy_retries)
+        resolved = clone_git(source, commit, work_dir, unreadable=unreadable, retries=copy_retries, ref=ref)
         src = Source(kind="git", location=source, commit=resolved)
     else:
         if commit is not None:

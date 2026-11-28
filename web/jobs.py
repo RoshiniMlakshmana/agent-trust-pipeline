@@ -11,6 +11,8 @@ import traceback
 import uuid
 from dataclasses import dataclass, field
 
+from intake.agent_root import NeedsChoice
+
 from . import failures, steps
 
 # Adapter groups (run.py _ADAPTERS) -> what the progress page shows.
@@ -50,6 +52,9 @@ class Job:
     run_id: str | None = None         # this scan's run id: only result files stamped with it are shown (listing/runmark.py)
     events: list = field(default_factory=list)   # (time, event, value): the flowchart is drawn from this (web/steps.py)
     cleanup: str | None = None        # a folder to delete when the job ends (an unpacked upload)
+    ref: str = ""                     # branch/tag from a github /tree/ link
+    subpath: str = ""                 # folder inside the repository to scan (from the link, or chosen by the user)
+    candidates: list = field(default_factory=list)   # agent folders found when several: the user picks one
 
     @property
     def result_key(self) -> str | None:
@@ -81,9 +86,9 @@ class ScanJobs:
 
     # -- public ------------------------------------------------------------
     def submit(self, *, source: str, commit: str, label: str, manifest: str | None = None,
-               judge: bool = False, cleanup: str | None = None) -> str:
+               judge: bool = False, cleanup: str | None = None, ref: str = "", subpath: str = "") -> str:
         job = Job(id=uuid.uuid4().hex[:16], label=label, source=source, commit=commit,
-                  manifest=manifest, judge=judge, cleanup=cleanup)
+                  manifest=manifest, judge=judge, cleanup=cleanup, ref=ref, subpath=subpath)
         with self._wake:
             self._jobs[job.id] = job
             self._order.append(job.id)
@@ -126,9 +131,10 @@ class ScanJobs:
                 job = self._jobs[self._queue.pop(0)]
                 job.status, job.started = "running", time.time()
             try:
+                extra = {k: v for k, v in (("ref", job.ref), ("subpath", job.subpath)) if v}
                 result = self._runner(job.source, job.commit, self._out_root,
                                       self._progress(job), job.label, manifest=job.manifest,
-                                      judge=job.judge)
+                                      judge=job.judge, **extra)
                 out_dir, score = result[0], result[1]
                 info = result[3] if len(result) > 3 and isinstance(result[3], dict) else {}
                 with self._lock:
@@ -142,6 +148,10 @@ class ScanJobs:
                     job.listing_reason = info.get("reason")
                     job.run_id = info.get("run_id")
                     job.status = "done"
+            except NeedsChoice as nc:         # several agent folders: not a failure, the user picks one
+                with self._lock:
+                    job.candidates = list(nc.candidates)
+                    job.status = "choose"
             except Exception as exc:          # the UI must survive any scan failure
                 with self._lock:
                     job.error = failures.redact(f"{type(exc).__name__}: {exc}")

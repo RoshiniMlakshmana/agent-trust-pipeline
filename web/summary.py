@@ -40,6 +40,7 @@ RULE_SENTENCES = {
     "skillspector_needs_review": "A scanner flagged something that needs a person to look at it.",
     "needs_behaviour_check": "The code needs a behaviour check before a verdict can be given.",
     "human_doc_critical_needs_review": "A scanner flagged text in the documentation that needs a person to read it.",
+    "uses_code_outside_folder": "The chosen folder uses code from elsewhere in the repository that was not scanned, so a person must review it.",
     "phase1_result_missing": "The static scan result is missing, so nothing can be said yet.",
 }
 _GENERIC = {
