@@ -236,4 +236,20 @@ def test_judge_notes_are_advisory_and_text_comes_from_the_masked_view():
 def test_footer_has_hash_date_versions_and_the_verify_line():
     f = summary.footer(scan())
     assert SHA in f["hash"] and f["scanned_at"] == "2026-11-24 10:00 UTC"
-    assert "public key" in f["verify"] and "safe" not in f["verify"].lower()
+    assert f["verify"] == "Not signed: signing is not set up."          # the default scan() is not signed
+    signed = summary.footer({**scan(), "signed": True})["verify"]
+    assert "public key" in signed and "safe" not in signed.lower()
+
+
+def test_hygiene_text_names_what_pulled_the_grade_down():
+    fnd = [{"engine": "bandit", "rule_id": "B101", "file": f"tests/t{i}.py", "line": 1, "severity": "low"} for i in range(5)]
+    fnd.append({"engine": "bandit", "rule_id": "B101", "file": "src/a.py", "line": 1, "severity": "low"})
+    s = {**scan(sc=score(grade="D"), fnd=fnd), "roles": {f"tests/t{i}.py": {"role": "non-runtime"} for i in range(5)}}
+    assert summary.hygiene_text(s, "x") == "D: 6 minor findings, mostly in test files"
+    assert "verdict" in summary.GRADE_EXPLAIN and "hygiene grade" in summary.GRADE_EXPLAIN
+
+
+def test_ioc_line_shows_active_and_expired_counts():
+    from report.phase2_view import ioc_line
+    assert ioc_line({"version": "v1", "count": 302, "expired": 16}) == \
+        "Known-bad list v1: 286 active indicators (16 expired, ignored)"

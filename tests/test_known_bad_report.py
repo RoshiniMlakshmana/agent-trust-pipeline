@@ -64,7 +64,7 @@ HIT = beh(hosts=[host("c2.evil-c2.com")])
 
 def test_report_header_shows_the_ioc_list_version_and_dates():
     md = report()
-    assert "- **IOC list:** version v1, dated 2026-11-18, in force since 2026-11-19, 2 indicators" in md
+    assert "- **IOC list:** Known-bad list v1: 2 active indicators" in md
 
 
 def test_report_header_says_when_no_list_is_in_force():
@@ -145,7 +145,7 @@ def test_footer_is_absent_when_blocked():
 
 def test_web_meta_table_shows_the_ioc_list():
     h = render.result(scan(), RUBRIC)
-    assert "<tr><th>IOC list</th><td>version v1, dated 2026-11-18, in force since 2026-11-19, 2 indicators</td></tr>" in h
+    assert "<tr><th>IOC list</th><td>Known-bad list v1: 2 active indicators</td></tr>" in h
     assert "<tr><th>IOC list</th><td>none in force</td></tr>" in render.result(scan(iocs=None), RUBRIC)
 
 

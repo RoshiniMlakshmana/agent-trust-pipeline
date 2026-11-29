@@ -130,7 +130,7 @@ def progress(job) -> str:
     elif job.status == "done":
         grade = job.grade or "no grade"
         extra = (f'<p class="gate {_GATE_CLASS.get(job.gate, "")}">{e(job.gate or "Not rated")}</p>'
-                 f"<p>Grade: {e(grade)}</p>")
+                 f"<p>Hygiene grade: {e(grade)}</p>")
         if job.listing_state:
             extra += (f"<p>{_state_pill(job.listing_state)} <span class=\"muted\">"
                       f"{e(_STATE_NOTE.get(job.listing_state, ''))}</span></p>"
@@ -297,8 +297,10 @@ def result(scan: dict, rubric: dict) -> str:
             + "</ul>")
 
     # Grade with coverage
-    parts.append("<h2>Grade</h2>")
+    parts.append("<h2>Hygiene grade</h2>")
     parts.append(f"<p>{e(grade_sentence(eff, rubric))}</p>")
+    parts.append("<p class=\"muted\">The verdict says whether a blocking risk was found. The hygiene grade summarises "
+                 "lower-level findings, for the buyer's information; it does not change the verdict.</p>")
 
     # Sub-scores
     weights = rubric["weights"]
@@ -478,7 +480,7 @@ def history(scans, failed=()) -> str:
     body = ("<h1>History</h1><p class=\"muted\">The gate column is the final result once Phase 2 "
             "has run for a scan; the phase 2 column is the sandbox gate alone.</p>"
             "<table><thead><tr><th>target</th><th>scanned</th><th>gate</th>"
-            "<th>phase 2</th><th>grade</th><th>files hash</th><th>manifest hash</th></tr></thead>"
+            "<th>phase 2</th><th>hygiene grade</th><th>files hash</th><th>manifest hash</th></tr></thead>"
             f"<tbody>{rows}</tbody></table>" + _failed_table(failed))
     return page("History", body)
 

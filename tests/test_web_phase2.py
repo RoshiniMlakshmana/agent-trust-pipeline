@@ -51,7 +51,7 @@ def test_a_phase1_only_scan_has_no_phase2_sections():
 
 def test_sections_come_in_the_documented_order():
     h = page()
-    order = ["<h2>Gates</h2>", "<h2>Grade</h2>", "<h2>Sub-scores</h2>",
+    order = ["<h2>Gates</h2>", "<h2>Hygiene grade</h2>", "<h2>Sub-scores</h2>",
              "<h2>Behaviour in the sandbox (Phase 2)</h2>", "<h3>Hosts contacted</h3>",
              "<h3>Canary result</h3>", "<h2>Manifest vs observed</h2>", "<h2>Findings</h2>",
              f"<h2>{JUDGE_LABEL}</h2>"]

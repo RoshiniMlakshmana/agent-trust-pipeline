@@ -264,8 +264,9 @@ def test_benign_result_screen(env):
     assert "Other possible verdicts" in t and "Risk found in 0 of" in t and "Which phase decided it" in t
     assert "What we checked" in t and "Risk found?" in t and "What it means" in t
     assert "What it did in the sandbox" in t and "AI judge notes" not in t.split("What we checked")[0]
-    assert "verify this result with the marketplace's public key" in t
-    assert 'href="/result/' in html                                              # the full technical report
+    assert "Not signed: signing is not set up." in t and "verify this result with the marketplace's public key" not in t
+    assert "Hygiene grade" in t and "does not change the verdict" in t
+    assert 'href="/result/' in html                                             # the full technical report
 
 
 def _malicious(env, name):

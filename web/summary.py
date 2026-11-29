@@ -88,6 +88,43 @@ def verdict(scan: dict) -> dict:
     return {"title": title, "key": _KEYS[title], "sentence": sentence, "gate": gate}
 
 
+GRADE_EXPLAIN = ("The verdict says whether a blocking risk was found. The hygiene grade summarises lower-level "
+                 "findings, for the buyer's information; it does not change the verdict.")
+
+
+def hygiene_reason(scan: dict) -> str:
+    """Plain words for what pulled the hygiene grade down, e.g. "6 minor findings, mostly in test files". Display only:
+    counts findings already in findings.json, changes nothing. Empty when there is nothing to say."""
+    rows, seen = [], set()
+    for f in scan.get("findings") or []:
+        if f.get("severity") == "info":
+            continue
+        key = (f.get("engine"), f.get("rule_id"), f.get("file"), f.get("line"))
+        if key not in seen:
+            seen.add(key)
+            rows.append(f)
+    if not rows:
+        return "no findings"
+    roles = {p: (v or {}).get("role") for p, v in (scan.get("roles") or {}).items()}
+    for r in (scan.get("score") or {}).get("file_roles") or []:
+        roles.setdefault(r.get("path"), r.get("role"))
+    minor = all(f.get("severity") in ("low", "medium") for f in rows)
+    in_tests = sum(1 for f in rows if roles.get(f.get("file")) == "non-runtime")
+    n = len(rows)
+    text = f"{n} {'minor ' if minor else ''}finding{'' if n == 1 else 's'}"
+    if in_tests * 2 > n:
+        text += ", mostly in test files"
+    return text
+
+
+def hygiene_text(scan: dict, grade_sentence_text: str) -> str:
+    """'D: 6 minor findings, mostly in test files' for a graded scan; the caller's text (no grade / blocked) otherwise."""
+    grade = (effective(scan).get("composite_grade") or "")
+    if not grade:
+        return grade_sentence_text
+    return f"{grade}: {hygiene_reason(scan)}"
+
+
 def other_verdicts(title: str) -> list:
     return [t for t in (READY, REVIEW, DO_NOT) if t != title]
 
@@ -516,4 +553,5 @@ def footer(scan: dict) -> dict:
     return {"hash": f"Files fingerprint (SHA-256): {scan['sha']}", "scanned_at": scan.get("scanned_at") or "unknown",
             "versions": f"Detection versions: {versions}; Semgrep ruleset {scan.get('semgrep_ruleset', 'unknown')}"
                         + (f"; IOC list {ioc}" if ioc else ""),
-            "verify": "Buyers can verify this result with the marketplace's public key."}
+            "verify": ("Buyers can verify this result with the marketplace's public key." if scan.get("signed")
+                       else "Not signed: signing is not set up.")}

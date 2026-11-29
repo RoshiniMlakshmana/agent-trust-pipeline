@@ -119,7 +119,7 @@ def test_sandbox_down_is_needs_human_review_even_though_phase1_passed(env):
     app.state.jobs._runner = lr.make_runner(run_pipeline=fk.run_pipeline, sandbox_fn=down, fetch_fn=lambda *a: None)
     job, page = scan(env, kind="folder", folder="fixtures/benign/greeter")
     assert job.gate == "NotRated" and headline(page) == ["Needs human review"]
-    assert "Grade: none" in text(page) and "Ready to list" not in text(page).split("Other possible verdicts")[0]
+    assert "Hygiene grade: none" in text(page) and "Ready to list" not in text(page).split("Other possible verdicts")[0]
 
 
 def test_a_normal_pass_still_shows_everything(env):

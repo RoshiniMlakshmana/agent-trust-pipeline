@@ -244,15 +244,12 @@ def ioc_line(lst) -> str:
     """One line about the known-bad host list in force (no 'approved': report wording rules)."""
     if not lst:
         return "none in force"
-    parts = [f"version {lst['version']}"]
-    if lst.get("created"):
-        parts.append(f"dated {lst['created']}")
-    if lst.get("since"):
-        parts.append(f"in force since {lst['since']}")
-    parts.append(f"{lst['count']} indicators")
-    if lst.get("expired"):
-        parts.append(f"{lst['expired']} expired, not enforced")
-    return ", ".join(parts)
+    version = str(lst["version"])
+    expired = int(lst.get("expired") or 0)
+    text = f"Known-bad list {version if version[:1].lower() == 'v' else 'v' + version}: {int(lst['count']) - expired} active indicators"
+    if expired:
+        text += f" ({expired} expired, ignored)"
+    return text
 
 
 def _ioc_block(final: dict) -> dict:

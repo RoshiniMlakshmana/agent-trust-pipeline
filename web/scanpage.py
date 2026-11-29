@@ -128,7 +128,7 @@ def _untrusted(job, scan: dict, model: dict) -> str:
     quarantine = LABELS.get(job.listing_state, job.listing_state) if job.listing_state else "Not listed (no listing created)"
     return (f'<div class="card complete"><strong>The scan finished</strong> · {e(steps.fmt_secs(model["elapsed"]))}</div>'
             f'<div class="banner {e(v["key"])}"><div class="banner-title">{e(v["title"])}</div><p>{e(v["sentence"])}</p>'
-            f'<p class="banner-row"><span>Grade: none (not rated)</span><span>Quarantine: {e(quarantine)}</span></p></div>')
+            f'<p class="banner-row"><span>Hygiene grade: none (not rated)</span><span>Quarantine: {e(quarantine)}</span></p></div>')
 
 
 def _result(job, scan: dict, rubric: dict, model: dict) -> str:
@@ -150,8 +150,9 @@ def _result(job, scan: dict, rubric: dict, model: dict) -> str:
         f'steps done · {e(total_time)}</div>',
         f'<div class="banner {e(v["key"])}"><div class="banner-title">{e(v["title"])}</div>'
         f'<p>{e(v["sentence"])}</p>'
-        f'<p class="banner-row"><span>Grade: {e(grade)}</span><span>Quarantine: {e(quarantine)}</span>'
-        f'<span>{e(signed)}</span></p></div>',
+        f'<p class="banner-row"><span>Hygiene grade: {e(summary.hygiene_text(scan, grade))}</span>'
+        f'<span>Quarantine: {e(quarantine)}</span><span>{e(signed)}</span></p>'
+        f'<p class="muted">{e(summary.GRADE_EXPLAIN)}</p></div>',
         '<div class="grid cols-3 facts">'
         f'<div class="card"><div class="muted">Other possible verdicts</div><div>{e(" · ".join(summary.other_verdicts(v["title"])))}</div></div>'
         f'<div class="card"><div class="muted">Checks that found a risk</div><div>Risk found in {n_risk} of {z} checks</div></div>'
