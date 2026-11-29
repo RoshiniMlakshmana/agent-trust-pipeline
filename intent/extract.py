@@ -18,7 +18,7 @@ import json
 import os
 import re
 
-from intake.hidden import _generic_segments, _mask_code, _py_segments, kind_of
+from intake.hidden import _generic_segments, _mask_code, _py_segments, kind_of, uses_hash_comments
 
 _DESC_KEYS = {"description", "summary", "instructions", "instruction", "prompt", "system_prompt", "systemprompt", "title"}
 _TOOL_CTX = re.compile(r"(?:description\s*[:=]\s*|\.tool\(|\btool\(|@tool\b|registerTool\(|server\.tool\(|\.addTool\()", re.I)
@@ -91,7 +91,8 @@ def _strip_string(s: str):
 
 def _code(relpath: str, text: str) -> list:
     ext = os.path.splitext(relpath)[1].lower()
-    gen = _py_segments(text) if ext == ".py" else _generic_segments(text, slash=ext != ".sh", hash_=ext == ".sh")
+    hashy = uses_hash_comments(relpath)
+    gen = _py_segments(text) if ext == ".py" else _generic_segments(text, slash=not hashy, hash_=hashy)
     segs = list(gen)
     src_lines = text.split("\n")
     out, last_line, run = [], -10, None

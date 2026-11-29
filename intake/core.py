@@ -17,7 +17,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .allowlist import looks_binary, reject_reason_for_extension
+from .allowlist import looks_binary, reject_reason_for_file
 from .evasion import is_instruction_file, scan_evasion
 from .hidden import scan_hidden
 from .fetch import Source, clone_git, copy_local, is_git_url
@@ -73,7 +73,7 @@ def _classify_file(rel: str, abs_path: Path, is_symlink: bool):
     data = abs_path.read_bytes()
     file_hash = sha256_bytes(data)
 
-    reason = reject_reason_for_extension(abs_path.suffix)
+    reason = reject_reason_for_file(abs_path.name)
     if reason is not None:
         return None, {"path": rel, "sha256": file_hash, "reason": reason}, file_hash
 

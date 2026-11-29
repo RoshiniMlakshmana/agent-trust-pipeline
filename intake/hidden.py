@@ -47,6 +47,13 @@ def kind_of(relpath: str):
     """markdown | html | svg | code | data, or None for a file type this check does not read."""
     base = os.path.basename(relpath).lower()
     ext = os.path.splitext(base)[1]
+    from .allowlist import CODE_NAMES, DATA_NAMES, PROSE_NAMES        # accepted by exact name: still read, never skipped
+    if base in PROSE_NAMES:
+        return "markdown"
+    if base in CODE_NAMES:
+        return "code"
+    if base in DATA_NAMES:
+        return "data"
     if base == "skill.md" or base.startswith("readme") or ext in _MD_EXT:
         return "markdown"
     if ext in _HTML_EXT:
@@ -555,9 +562,17 @@ def _generic_segments(text: str, slash=True, hash_=False):
             i += 1
 
 
+def uses_hash_comments(rel: str) -> bool:
+    """Shell scripts, Dockerfiles and Makefiles comment with '#', not '//'."""
+    from .allowlist import CODE_NAMES
+    base = os.path.basename(rel).lower()
+    return os.path.splitext(base)[1] == ".sh" or base in CODE_NAMES
+
+
 def _scan_code(text: str, rel: str) -> list:
     ext = os.path.splitext(rel)[1].lower()
-    segs = _py_segments(text) if ext == ".py" else _generic_segments(text, slash=ext != ".sh", hash_=ext == ".sh")
+    hashy = uses_hash_comments(rel)
+    segs = _py_segments(text) if ext == ".py" else _generic_segments(text, slash=not hashy, hash_=hashy)
     found = []
     for line, seg in segs:
         if "<" in seg:
