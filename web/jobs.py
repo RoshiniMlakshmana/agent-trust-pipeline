@@ -55,6 +55,8 @@ class Job:
     ref: str = ""                     # branch/tag from a github /tree/ link
     subpath: str = ""                 # folder inside the repository to scan (from the link, or chosen by the user)
     candidates: list = field(default_factory=list)   # agent folders found when several: the user picks one
+    force: bool = False               # Re-scan: skip the reuse of an earlier result
+    reused: dict | None = None        # set when an earlier result with the same fingerprint is shown ({"scanned_at", "judge_date"})
 
     @property
     def result_key(self) -> str | None:
@@ -86,9 +88,10 @@ class ScanJobs:
 
     # -- public ------------------------------------------------------------
     def submit(self, *, source: str, commit: str, label: str, manifest: str | None = None,
-               judge: bool = False, cleanup: str | None = None, ref: str = "", subpath: str = "") -> str:
+               judge: bool = False, cleanup: str | None = None, ref: str = "", subpath: str = "",
+               force: bool = False) -> str:
         job = Job(id=uuid.uuid4().hex[:16], label=label, source=source, commit=commit,
-                  manifest=manifest, judge=judge, cleanup=cleanup, ref=ref, subpath=subpath)
+                  manifest=manifest, judge=judge, cleanup=cleanup, ref=ref, subpath=subpath, force=force)
         with self._wake:
             self._jobs[job.id] = job
             self._order.append(job.id)
@@ -131,7 +134,7 @@ class ScanJobs:
                 job = self._jobs[self._queue.pop(0)]
                 job.status, job.started = "running", time.time()
             try:
-                extra = {k: v for k, v in (("ref", job.ref), ("subpath", job.subpath)) if v}
+                extra = {k: v for k, v in (("ref", job.ref), ("subpath", job.subpath), ("force", job.force)) if v}
                 result = self._runner(job.source, job.commit, self._out_root,
                                       self._progress(job), job.label, manifest=job.manifest,
                                       judge=job.judge, **extra)
@@ -147,6 +150,7 @@ class ScanJobs:
                     job.listing_state = info.get("state")
                     job.listing_reason = info.get("reason")
                     job.run_id = info.get("run_id")
+                    job.reused = info.get("reused") if isinstance(info.get("reused"), dict) else None
                     job.status = "done"
             except NeedsChoice as nc:         # several agent folders: not a failure, the user picks one
                 with self._lock:

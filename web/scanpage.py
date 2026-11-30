@@ -145,9 +145,19 @@ def _result(job, scan: dict, rubric: dict, model: dict) -> str:
     quarantine = LABELS.get(job.listing_state, job.listing_state) if job.listing_state else "Not listed (no listing created)"
     signed = "Result signed ✓" if scan.get("signed") else f"Not signed: {scan.get('signed_reason') or 'no attestation was made for this scan'}"
     total_time = steps.fmt_secs(model["elapsed"])
+    reused = getattr(job, "reused", None)
+    if reused:
+        when = str(reused.get("scanned_at") or "an earlier date")[:16]
+        again = (f'<form method="post" action="/scans/{e(job.id)}/rescan" class="inline">'
+                 '<button type="submit">Re-scan</button></form>' if not job.cleanup
+                 else '<span class="muted">Upload the zip again to re-scan.</span>')
+        top = ('<div class="card complete"><strong>Already scanned on ' + e(when) + ', same files, same rules</strong>'
+               ' · nothing was run again. ' + again + '</div>')
+    else:
+        top = (f'<div class="card complete"><strong>All 7 phases finished</strong> · {model["done"]} of {model["total"]} '
+               f'steps done · {e(total_time)}</div>')
     parts = [
-        f'<div class="card complete"><strong>All 7 phases finished</strong> · {model["done"]} of {model["total"]} '
-        f'steps done · {e(total_time)}</div>',
+        top,
         f'<div class="banner {e(v["key"])}"><div class="banner-title">{e(v["title"])}</div>'
         f'<p>{e(v["sentence"])}</p>'
         f'<p class="banner-row"><span>Hygiene grade: {e(summary.hygiene_text(scan, grade))}</span>'
@@ -164,7 +174,10 @@ def _result(job, scan: dict, rubric: dict, model: dict) -> str:
     ]
     notes = summary.judge_notes(scan)
     if notes:
-        parts.append('<div class="card judge"><h2 class="plain">AI judge notes</h2>'
+        dated = ""
+        if reused:
+            dated = f" (from {e(reused.get('judge_date') or str(reused.get('scanned_at') or '')[:10] or 'an earlier scan')})"
+        parts.append(f'<div class="card judge"><h2 class="plain">AI judge notes{dated}</h2>'
                      f'<p><span class="pill running">{e(notes["pill"])}</span></p><ul>'
                      + "".join(f"<li>{e(x)}</li>" for x in notes["lines"]) + "</ul></div>")
     f = summary.footer(scan)

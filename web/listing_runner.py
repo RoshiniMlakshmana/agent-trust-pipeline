@@ -19,8 +19,10 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from listing import flow, lifecycle
+from listing import flow, lifecycle, states
 from listing.store import ListingStore
+
+from . import reuse
 
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _KEY = re.compile(r"[0-9a-f]{64}|no-manifest")
@@ -63,8 +65,31 @@ def _result_of(out: Path, last: dict):
     return out_dir, {"gate": gate, "composite_grade": grade}
 
 
-def make_runner(*, run_pipeline=None, sandbox_fn=None, fetch_fn=None, sandbox_image=None, store_root=None):
-    def runner(source, commit, out_root, progress, source_name, manifest=None, judge=False, ref=None, subpath=None):
+def _reused_result(out: Path, store: ListingStore, doc: dict, sha: str):
+    """The (out_dir, score, "", info) tuple for a saved result, or None if its listing no longer agrees with it."""
+    from listing import states
+    lid = doc.get("listing_id")
+    rec = store.get(lid) if lid else None
+    if not rec or rec.get("files_sha256") != sha or rec.get("state") in (states.SUBMITTED, states.SCANNING):
+        return None
+    log = store.log(lid)
+    if not log:
+        return None
+    out_dir = out / doc["fingerprint"]["files_sha256"] / doc["fingerprint"]["manifest_key"]
+    meta = _read(out_dir / "meta.json") or {}
+    when = str(doc.get("scanned_at") or meta.get("scanned_at") or "an earlier date")
+    reused = {"scanned_at": when, "judge_date": reuse.judge_date(out_dir), "fingerprint_files": sha}
+    return (out_dir, {"gate": doc["gate"], "composite_grade": doc.get("grade")}, "",
+            {"listing_id": lid, "state": rec["state"], "reason": log[-1]["reason"], "run_id": doc["run_id"],
+             "reused": reused})
+
+
+def make_runner(*, run_pipeline=None, sandbox_fn=None, fetch_fn=None, sandbox_image=None, store_root=None,
+                fingerprint_fn=None):
+    """fingerprint_fn(files_sha256, manifest) -> dict | None: what a scan started now would run under (web/reuse.py).
+    None means 'cannot be determined': never reused."""
+    def runner(source, commit, out_root, progress, source_name, manifest=None, judge=False, ref=None, subpath=None,
+               force=False):
         from intake import agent_root
         out = Path(out_root)
         store = ListingStore(store_root or out / "listings")
@@ -92,6 +117,18 @@ def make_runner(*, run_pipeline=None, sandbox_fn=None, fetch_fn=None, sandbox_im
                     if outside:
                         review_reason = "uses code outside the scanned folder: " + ", ".join(outside[:5])
                     directory = agent_root.resolve_subpath(directory, chosen)
+            fp = None
+            try:
+                sha_now = lifecycle.files_hash(directory)
+                fp = (fingerprint_fn or reuse.current_fingerprint)(sha_now, manifest)
+            except Exception:                                  # cannot fingerprint: a normal scan, never a reuse
+                fp = None
+            if fp and not force and not review_reason:
+                doc = reuse.find(out, fp)
+                hit = _reused_result(out, store, doc, sha_now) if doc else None
+                if hit is not None:
+                    return hit                                 # same files, manifest, rubrics, scanners and IOC list
+            reuse.clear(out, fp)                               # a new scan of these files starts: the old record is stale
             progress("stage", "quarantine")
             lid = lifecycle.submit(store, directory, name=source_name)
         finally:
@@ -101,10 +138,24 @@ def make_runner(*, run_pipeline=None, sandbox_fn=None, fetch_fn=None, sandbox_im
         scan_runner = flow.full_runner(out, run_pipeline=run_pipeline, sandbox_fn=sandbox_fn, judge=bool(judge),
                                        sandbox_image=sandbox_image, manifest=manifest, progress=progress,
                                        source_name=source_name, signer=signer_for_scans(), review_reason=review_reason)
-        rec = lifecycle.scan(store, lid, scan_runner, work_root=work)
+        box = {}
+
+        def tracked(scan_dir):
+            box["result"] = scan_runner(scan_dir)              # a crash leaves box empty: nothing is recorded
+            return box["result"]
+
+        rec = lifecycle.scan(store, lid, tracked, work_root=work)
         progress("stage", "listing")
         last = store.log(lid)[-1]
         out_dir, score = _result_of(out, last)
+        run_id = (last.get("evidence") or {}).get("run_id")
+        if fp and out_dir is not None and rec["state"] in (states.PASSED, states.BLOCKED, states.NEEDS_REVIEW):
+            from . import summary
+            judge_ok = (not judge) or summary.judge_evaluated(_read(out_dir / "judge.json"))
+            reuse.record(out, fp, run_id=run_id, gate=score.get("gate"), grade=score.get("composite_grade"),
+                         listing_id=lid, scanned_at=(_read(out_dir / "meta.json") or {}).get("scanned_at"),
+                         source_name=source_name, result=box.get("result"), judge_ok=judge_ok,
+                         review_reason=review_reason)
         return out_dir, score, "", {"listing_id": lid, "state": rec["state"], "reason": last["reason"],
-                                    "run_id": (last.get("evidence") or {}).get("run_id")}
+                                    "run_id": run_id}
     return runner

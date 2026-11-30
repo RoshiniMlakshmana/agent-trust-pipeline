@@ -242,6 +242,18 @@ def create_app(*, repo_root, targets_root=None, out_root=None, runner=None,
                                        manifest=job.manifest, judge=job.judge, ref=job.ref, subpath=folder)
         return RedirectResponse(f"/scans/{new_id}", status_code=303)
 
+    @app.post("/scans/{job_id}/rescan")
+    async def rescan(job_id: str, request: Request):
+        """Scan again even though an identical earlier result exists (same source, commit, folder and manifest)."""
+        if not _same_origin(request):
+            return html(render.message("Rejected", "Cross-site requests are not accepted."), 403)
+        job = app.state.jobs.get(job_id)
+        if job is None or job.status != "done" or job.cleanup:
+            return html(render.message("Not found", "This scan cannot be repeated from here."), 404)
+        new_id = app.state.jobs.submit(source=job.source, commit=job.commit, label=job.label, manifest=job.manifest,
+                                       judge=job.judge, ref=job.ref, subpath=job.subpath, force=True)
+        return RedirectResponse(f"/scans/{new_id}", status_code=303)
+
     @app.get("/scans/{job_id}", response_class=HTMLResponse)
     def scan_progress(job_id: str):
         job = app.state.jobs.get(job_id)
