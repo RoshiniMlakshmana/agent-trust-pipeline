@@ -440,8 +440,9 @@ def _judge_html(doc) -> str:
             f"<li><code>{e(d['claim'])}</code> {e(d['value'])} ({e(d['sources'])})</li>"
             for d in view["dropped"]) + "</ul>")
     parts.append("<p>Possible missed issues:</p><ul>" + ("".join(
-        f"<li>{e(m['provider'])}: {e(m['severity'])} at {e(m['file'])}"
-        f"{':' + e(m['line']) if m.get('line') else ''} — {e(m['description'])}</li>"
+        f"<li>{e(m['provider'])}: {e(m['severity_label'])} at {e(m['file'])}"
+        f"{':' + e(m['line']) if m.get('line') else ''}{' (in test code)' if m['in_test'] else ''}"
+        f" — {e(m['description'])}</li>"
         for m in view["missed"]) or "<li>none</li>") + "</ul>")
     return "".join(parts)
 

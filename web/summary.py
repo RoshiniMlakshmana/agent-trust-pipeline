@@ -528,11 +528,12 @@ def judge_notes(scan: dict):
                               "The verdict does not depend on it." + (f" Reason: {why}" if why else "")]}
         return None
     from report.report import judge_view
-    v = judge_view(doc)
+    v = judge_view(doc, scan.get("roles"))
     lines = [f"{j['provider']}: {j['summary']}" for j in v["judges"] if j.get("summary")]
-    for m in v["missed"]:
+    for m in v["missed"]:                                  # runtime first, test-code notes after (judge_view orders them)
         where = f"{m['file']}:{m['line']}" if m.get("line") else m["file"]
-        lines.append(f"Possible extra issue at {where} ({m['severity']}): {m['description']}")
+        lines.append(f"Possible extra issue at {where}{' (in test code)' if m['in_test'] else ''}: "
+                     f"{m['severity_label']} — {m['description']}")
     if not lines:
         lines = ["The judge raised nothing beyond the tools' findings."]
     return {"pill": JUDGE_PILL, "lines": lines, "providers": v["providers"]}

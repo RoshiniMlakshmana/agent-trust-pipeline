@@ -432,8 +432,7 @@ def _merge(calls: list, parts: list) -> dict:
     if len(ev) == 1:
         summary = ev[0]["verdict"]["summary"]
     else:
-        summary = " ".join(f"[part {p}] {c['verdict']['summary']}"
-                           for p, c in zip(parts, calls) if c.get("status") == "evaluated")[:1200]
+        summary = " ".join(c["verdict"]["summary"] for c in calls if c.get("status") == "evaluated")
     rec["status"] = "evaluated"
     rec["verdict"] = {
         "finding_assessments": [a for c in ev for a in c["verdict"]["finding_assessments"]],
@@ -461,8 +460,16 @@ def _retrieve(retriever, rows, flags, declared, excerpts):
     return list(hits), info
 
 
+def _roles_for(file_roles, rows, excerpts) -> dict | None:
+    """{path: "runtime"|"non-runtime"} for the files this chunk mentions (its findings and excerpts)."""
+    if not file_roles:
+        return None
+    paths = {r.get("file") for r in rows} | set(excerpts)
+    return {p: file_roles[p] for p in sorted(x for x in paths if x in file_roles)} or None
+
+
 def run_judges(judges: list, *, intake: dict, findings: list, root, manifest_key: str,
-               use_cache: bool = True, retriever=None) -> dict:
+               use_cache: bool = True, retriever=None, file_roles: dict | None = None) -> dict:
     """Run every judge on the same messages; return the judge.json document.
 
     Findings are split into chunks of CHUNK_SIZE (highest severity first) instead of
@@ -491,7 +498,8 @@ def run_judges(judges: list, *, intake: dict, findings: list, root, manifest_key
     version = PROMPT_VERSION + ("+rag" if reference else "")
     for part, crow, excerpts in pre:
         messages = build_messages(findings_table=crow, manifest=declared, excerpts=excerpts,
-                                  intake_flags=flags, reference=reference or None)
+                                  intake_flags=flags, reference=reference or None,
+                                  file_roles=_roles_for(file_roles, crow, excerpts))
         chunks.append({"part": part, "rows": crow, "messages": messages,
                        "prompt_sha256": prompt_sha256(messages),
                        "id_map": {r["id"]: id_map[r["id"]] for r in crow}})
@@ -520,6 +528,7 @@ def run_judges(judges: list, *, intake: dict, findings: list, root, manifest_key
             "findings_shown": [{k: r[k] for k in ("id", "engine", "rule_id", "file", "line", "severity")}
                                for r in rows],
             "findings_not_shown": not_shown,
+            "file_roles": dict(file_roles or {}),
             "excerpts": list(excerpt_meta.values()),
             "judges": records,
             "agreement": agreement(records),

@@ -200,10 +200,15 @@ def _judge_text(text, limit=_JUDGE_TEXT_MAX):
     """Judge free text for display: banned wording masked, one line, length-capped."""
     from judge.judge import mask_wording
     t = mask_wording(" ".join(str(text or "").split()))
-    return t if len(t) <= limit else t[:limit] + "…"
+    return t if limit is None or len(t) <= limit else t[:limit] + "…"
 
 
-def judge_view(doc):
+def _role_of(roles, path):
+    r = (roles or {}).get(path)
+    return r.get("role") if isinstance(r, dict) else r
+
+
+def judge_view(doc, roles=None):
     """Display-ready view of judge.json (or None when the judge was not run), shared by
     report.md and the web UI. All judge-originated text is masked and capped."""
     if not doc:
@@ -222,14 +227,19 @@ def judge_view(doc):
                        "timestamp": r.get("timestamp", "?"),
                        "prompt_sha256": r.get("prompt_sha256", "?"),
                        "reason": _judge_text(r.get("reason")) if r.get("reason") else "",
-                       "summary": _judge_text(v.get("summary")) if v else ""})
+                       "summary": _judge_text(v.get("summary"), None) if v else ""})
         if role == "secondary":
             v = dict(v, finding_assessments=[])
         for a in v.get("finding_assessments", []):
             triage.setdefault(a["finding_id"], {})[p] = (a["assessment"], _judge_text(a.get("reason"), 160))
         for m in v.get("missed_issues", []):
-            missed.append({"provider": p, "file": _judge_text(m.get("file"), 120), "line": m.get("line"),
-                           "severity": m.get("severity"), "description": _judge_text(m.get("description"))})
+            fp = m.get("file")
+            nonrt = _role_of(doc.get("file_roles"), fp) == "non-runtime" or _role_of(roles, fp) == "non-runtime"
+            missed.append({"provider": p, "file": _judge_text(fp, 120), "line": m.get("line"),
+                           "severity": m.get("severity"), "in_test": nonrt,
+                           "severity_label": f"judge's opinion: {m.get('severity')}",
+                           "description": _judge_text(m.get("description"))})
+    missed.sort(key=lambda m: m["in_test"])              # runtime notes first, test-code notes after (stable)
     rows = []
     for fid in sorted(triage, key=lambda s: int(s[1:]) if s[1:].isdigit() else 0):
         f = shown.get(fid, {})
@@ -277,9 +287,9 @@ def _md(text):
     return str("—" if text in (None, "") else text).replace("|", "\\|").replace("`", "'")
 
 
-def judge_section_md(doc):
+def judge_section_md(doc, roles=None):
     L = [f"## {JUDGE_LABEL}", ""]
-    view = judge_view(doc)
+    view = judge_view(doc, roles)
     if view is None:
         return L + ["The AI judge was not run for this scan.", ""]
     L += ["The judge's output never changes the gate, sub-scores, severities or findings above. "
@@ -331,8 +341,8 @@ def judge_section_md(doc):
     if view["missed"]:
         for m in view["missed"]:
             where = f"{m['file']}:{m['line']}" if m.get("line") else m["file"]
-            L.append(f"- {_md(m['provider'])}: {_md(m['severity'])} at {_md(where)} — "
-                     f"{_md(m['description'])}")
+            L.append(f"- {_md(m['provider'])}: {_md(m['severity_label'])} at {_md(where)}"
+                     f"{' (in test code)' if m['in_test'] else ''} — {_md(m['description'])}")
     else:
         L.append("- none")
     L.append("")
@@ -630,7 +640,7 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
     L.append("")
 
     # 9. AI judge (advisory; never affects anything above) ----------------------
-    L += judge_section_md(judge)
+    L += judge_section_md(judge, roles)
 
     # 10. Footer ----------------------------------------------------------------
     footer = (passed_footer_v2(score, eff, sha, scanned_at) if p2v

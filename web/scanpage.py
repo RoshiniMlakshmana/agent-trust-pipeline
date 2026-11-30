@@ -111,6 +111,22 @@ def home(folders, *, manifests=(), error: str | None = None, values: dict | None
 _RISK_CLASS = {"yes": "risk-yes", "no": "risk-no", "na": "risk-na", "notchecked": "risk-na"}
 
 
+JUDGE_NOTES_SHOWN = 3
+
+
+def judge_card_html(notes, dated) -> str:
+    """The AI judge card: the first 3 notes, the rest behind 'Show N more'. All text escaped."""
+    lines = list(notes["lines"])
+    shown, rest = lines[:JUDGE_NOTES_SHOWN], lines[JUDGE_NOTES_SHOWN:]
+    more = ""
+    if rest:
+        more = (f'<details class="advanced"><summary>Show {len(rest)} more</summary><ul>'
+                + "".join(f"<li>{e(x)}</li>" for x in rest) + "</ul></details>")
+    return (f'<div class="card judge"><h2 class="plain">AI judge notes{dated or ""}</h2>'
+            f'<p><span class="pill running">{e(notes["pill"])}</span></p><ul>'
+            + "".join(f"<li>{e(x)}</li>" for x in shown) + "</ul>" + more + "</div>")
+
+
 def _table(rows: list) -> str:
     head = "<tr><th>Check</th><th>Tool</th><th>Risk found?</th><th>What it means</th><th>Where</th></tr>"
     body = "".join(
@@ -177,9 +193,7 @@ def _result(job, scan: dict, rubric: dict, model: dict) -> str:
         dated = ""
         if reused:
             dated = f" (from {e(reused.get('judge_date') or str(reused.get('scanned_at') or '')[:10] or 'an earlier scan')})"
-        parts.append(f'<div class="card judge"><h2 class="plain">AI judge notes{dated}</h2>'
-                     f'<p><span class="pill running">{e(notes["pill"])}</span></p><ul>'
-                     + "".join(f"<li>{e(x)}</li>" for x in notes["lines"]) + "</ul></div>")
+        parts.append(judge_card_html(notes, dated))
     f = summary.footer(scan)
     parts.append(f'<p class="muted footline">{e(f["hash"])} · Scanned {e(f["scanned_at"])}<br>{e(f["versions"])}'
                  f'<br>{e(f["verify"])}</p>')

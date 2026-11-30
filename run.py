@@ -48,7 +48,7 @@ def manifest_key(intake: dict) -> str:
     return sm["sha256"] if sm.get("provided") is True else NO_MANIFEST_KEY
 
 
-def _run_judge(judge, *, intake, findings, workdir, out_root, rag=None):
+def _run_judge(judge, *, intake, findings, workdir, out_root, rag=None, file_roles=None):
     """judge.json document (advisory). Never raises: a failure becomes not_evaluated."""
     from judge.judge import run_judges
     if judge is True:
@@ -62,7 +62,8 @@ def _run_judge(judge, *, intake, findings, workdir, out_root, rag=None):
         from intel.rag import default_retriever
         retriever = default_retriever()
     doc = run_judges(judges, intake=intake, findings=findings, root=workdir,
-                     manifest_key=manifest_key(intake), retriever=retriever if callable(retriever) else None)
+                     manifest_key=manifest_key(intake), retriever=retriever if callable(retriever) else None,
+                     file_roles=file_roles)
     doc["summarise_probe"] = _summarise_probe(judges, intake=intake, workdir=workdir)
     return doc
 
@@ -309,7 +310,8 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     if judge:
         progress("stage", "judge")
         judge_doc = _run_judge(judge, intake=intake, findings=findings, workdir=workdir,
-                               out_root=out_root, rag=rag)
+                               out_root=out_root, rag=rag,
+                               file_roles={p: r["role"] for p, r in roles.items()})
 
     progress("stage", "report")
     report_md = build_report(
