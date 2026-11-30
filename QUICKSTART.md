@@ -79,6 +79,7 @@ systemd reads that file when it starts the UI; the key never appears in the repo
 
 ## 5. Start the UI
 
+# After a reboot, one step (Docker + UI + browser): Desktop shortcut "Start Agent Trust Pipeline", or powershell -ExecutionPolicy Bypass -File scripts/start_all.ps1
 ```sh
 bash scripts/start_ui_full.sh         # from Git Bash; it re-runs itself inside Ubuntu and sets up a dedicated UI user
 ```
