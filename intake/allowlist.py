@@ -20,6 +20,9 @@ DATA_NAMES = frozenset({".gitignore", ".dockerignore", ".python-version", ".nvmr
                         "uv.lock", "poetry.lock", "pipfile.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
                         "cargo.lock", "go.sum"})                               # read as generic text data
 ALLOWED_NAMES = CODE_NAMES | PROSE_NAMES | DATA_NAMES
+# Dependency lock files: the dependency scanners (osv-scanner, Grype) must be shown to have read each one.
+LOCK_NAMES = frozenset({"uv.lock", "poetry.lock", "pipfile.lock", "package-lock.json", "yarn.lock",
+                        "pnpm-lock.yaml", "cargo.lock", "go.sum"})
 
 # Archives: recorded, never unpacked.
 ARCHIVE_EXTENSIONS = frozenset(

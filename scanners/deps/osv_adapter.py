@@ -110,4 +110,6 @@ def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIME
         return version_probe_failed(ENGINE, exc)
     return ScanResult(findings=normalize_findings(raw, version, mount=mount),
                       not_evaluated=[],
-                      summary={"engine": ENGINE, "data_source": "deps.dev (OSV)"})
+                      summary={"engine": ENGINE, "data_source": "deps.dev (OSV)",
+                               "sources": sorted({_relpath((r.get("source") or {}).get("path", ""), mount)
+                                                  for r in raw.get("results", []) or []} - {""})})
