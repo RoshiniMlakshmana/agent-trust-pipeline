@@ -39,7 +39,7 @@ def versions():
     return {"det": {"rubric": "v2.0", "scanner_image": "sha256:aaaa", "semgrep_ruleset": "0.2.0",
                     "behaviour_rules": "1", "ioc_list": "v1:abcdef123456"},
             "scanners": {"gitleaks": "8.30.1", "semgrep": "1.185.0", "grype": "0.121.3", "osv-scanner": "2.7.1"},
-            "v1": "v1.8"}
+            "v1": "v1.9"}
 
 
 @pytest.fixture
@@ -130,7 +130,7 @@ def test_rescan_refuses_a_cross_site_post(env):
     lambda s: s["det"].update({"semgrep_ruleset": "0.3.0"}),
     lambda s: s["det"].update({"ioc_list": "v2:abcdef123456"}),
     lambda s: s["det"].update({"rubric": "v2.1"}),
-    lambda s: s.update({"v1": "v1.9"}),
+    lambda s: s.update({"v1": "v1.10"}),
 ])
 def test_any_version_difference_is_a_normal_scan(env, change):
     client, app, fk, out, state = env
@@ -174,7 +174,7 @@ def test_a_crashed_scan_is_never_reused(tmp_path):
     fk = Fakes(tmp_path)
     st = versions()
     fp = lambda sha, m: reuse.current_fingerprint(sha, m, versions_fn=lambda: st["det"],        # noqa: E731
-                                                   scanner_versions_fn=lambda: st["scanners"], rubric_v1_fn=lambda: "v1.8")
+                                                   scanner_versions_fn=lambda: st["scanners"], rubric_v1_fn=lambda: "v1.9")
 
     def crash(*a, **k):
         raise RuntimeError("boom")
@@ -193,7 +193,7 @@ def test_a_scan_whose_judge_did_not_evaluate_is_not_reused(tmp_path):
     fk = Fakes(tmp_path, judge_doc={"advisory": True, "judges": [{"provider": "nvidia", "status": "not_evaluated"}]})
     st = versions()
     fp = lambda sha, m: reuse.current_fingerprint(sha, m, versions_fn=lambda: st["det"],        # noqa: E731
-                                                   scanner_versions_fn=lambda: st["scanners"], rubric_v1_fn=lambda: "v1.8")
+                                                   scanner_versions_fn=lambda: st["scanners"], rubric_v1_fn=lambda: "v1.9")
     runner = listing_runner.make_runner(run_pipeline=fk.run_pipeline, sandbox_fn=fk.sandbox, fingerprint_fn=fp)
     for _ in range(2):
         info = runner(str(fixtures / "g"), "", str(out), lambda *a: None, "demo", judge=True)[3]
@@ -230,7 +230,7 @@ def test_a_result_whose_files_no_longer_match_its_run_is_not_reused(env):
 
 def test_the_manifest_hash_is_part_of_the_fingerprint():
     kw = dict(versions_fn=lambda: versions()["det"], scanner_versions_fn=lambda: versions()["scanners"],
-              rubric_v1_fn=lambda: "v1.8")
+              rubric_v1_fn=lambda: "v1.9")
     none = reuse.current_fingerprint("a" * 64, None, **kw)
     a = reuse.current_fingerprint("a" * 64, str(MANIFEST_A), **kw)
     b = reuse.current_fingerprint("a" * 64, str(MANIFEST_B), **kw)
@@ -241,7 +241,7 @@ def test_the_manifest_hash_is_part_of_the_fingerprint():
 
 def test_a_record_is_not_found_for_a_different_manifest_or_files(tmp_path):
     kw = dict(versions_fn=lambda: versions()["det"], scanner_versions_fn=lambda: versions()["scanners"],
-              rubric_v1_fn=lambda: "v1.8")
+              rubric_v1_fn=lambda: "v1.9")
     fp = reuse.current_fingerprint("a" * 64, None, **kw)
     d = tmp_path / ("a" * 64) / "no-manifest"
     d.mkdir(parents=True)
@@ -264,7 +264,7 @@ def test_with_a_manifest_the_result_is_reused_only_for_that_manifest(tmp_path):
     fk = Fakes(tmp_path)
     st = versions()
     fp = lambda sha, m: reuse.current_fingerprint(sha, m, versions_fn=lambda: st["det"],        # noqa: E731
-                                                   scanner_versions_fn=lambda: st["scanners"], rubric_v1_fn=lambda: "v1.8")
+                                                   scanner_versions_fn=lambda: st["scanners"], rubric_v1_fn=lambda: "v1.9")
     runner = listing_runner.make_runner(run_pipeline=fk.run_pipeline, sandbox_fn=fk.sandbox, fingerprint_fn=fp)
     for manifest in (None, None, str(MANIFEST_A), str(MANIFEST_B)):
         runner(str(tmp_path / "f"), "", str(out), lambda *a: None, "demo", judge=True, manifest=manifest)

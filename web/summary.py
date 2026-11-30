@@ -35,6 +35,7 @@ RULE_SENTENCES = {
     "direct_ip_connect": "When run, the agent tried to connect straight to an IP address.",
     "written_file_executed": "When run, the agent wrote a file and then ran it.",
     "incomplete_scan": "One or more checks could not finish, so the result is not complete.",
+    "insufficient_code_coverage": "Most of this code could not be analysed by our scanners - needs human review.",
     "behaviour_not_evaluated": "The sandbox could not observe the agent, so its behaviour is unknown.",
     "suspicious_instruction": "Some instruction wording looks suspicious and needs a person to read it.",
     "skillspector_needs_review": "A scanner flagged something that needs a person to look at it.",
@@ -54,7 +55,7 @@ _PHASE_OF_RULE = {
 }
 _STATIC_RULES = {"critical_finding", "corroborated_high", "corroborated_high_needs_review", "single_engine_critical_needs_review", "secrets_exfil", "suspicious_instruction",
                  "skillspector_needs_review", "needs_behaviour_check", "human_doc_critical_needs_review",
-                 "incomplete_scan", "phase1_result_missing", "dangerous_instruction_intent"}
+                 "incomplete_scan", "insufficient_code_coverage", "phase1_result_missing", "dangerous_instruction_intent"}
 _NETWORK_RULES = {"undeclared_network_attempt", "known_bad_host", "known_abused_host", "direct_ip_connect",
                   "blocked_host", "credential_read_with_network_attempt", "new_host", "undeclared_target"}
 _SANDBOX_RULES = _NETWORK_RULES | {"manifest_unrestricted_network", "declared_credential_network", "canary_leak", "undeclared_credential_read", "written_file_executed",
@@ -85,6 +86,11 @@ def verdict(scan: dict) -> dict:
     sentence = next((RULE_SENTENCES[r] for r in _rules(scan) if r in RULE_SENTENCES), None)
     if gate == "Passed" or sentence is None:
         sentence = _GENERIC.get(gate, _GENERIC["NotRated"])
+    elif "insufficient_code_coverage" in _rules(scan):
+        langs = [l["name"] for l in ((scan.get("score") or {}).get("code_coverage") or {}).get("languages", [])
+                 if not l.get("analysed")]
+        if langs:
+            sentence += " Languages we could not analyse: " + ", ".join(langs) + "."
     return {"title": title, "key": _KEYS[title], "sentence": sentence, "gate": gate}
 
 

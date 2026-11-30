@@ -62,6 +62,30 @@
       "type": "object",
       "additionalProperties": { "type": "integer", "minimum": 0 }
     },
+    "code_coverage": {
+      "description": "Runtime code files (tests and lock files excluded) and how many a code engine analysed, by language. Under 50% analysed, or the largest language unread by any engine, gives NotRated (rule insufficient_code_coverage).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runtime_code_files", "analysed", "pct", "languages"],
+      "properties": {
+        "runtime_code_files": { "type": "integer", "minimum": 1 },
+        "analysed": { "type": "integer", "minimum": 0 },
+        "pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "files", "analysed"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "files": { "type": "integer", "minimum": 1 },
+              "analysed": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
     "not_applicable": {
       "description": "Engines with nothing to scan in this target (e.g. Cisco without a SKILL.md; dependency scanners without a manifest or lockfile). Their failures do not make the scan incomplete.",
       "type": "array",

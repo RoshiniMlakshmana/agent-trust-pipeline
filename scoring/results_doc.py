@@ -50,6 +50,7 @@ RULE_TEXT = {
     "needs_behaviour_check": "reads secrets and sends out; needs a behaviour check",
     "human_doc_critical_needs_review": "critical finding in a README (human doc) needs review",
     "incomplete_scan": "incomplete scan (a scanner did not finish)",
+    "insufficient_code_coverage": "most of the code could not be analysed by our scanners (needs human review)",
     "phase1_result_missing": "no saved Phase 1 result for these files",
 }
 GROUPS = ("benign", "malicious", "target")

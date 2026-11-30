@@ -24,6 +24,7 @@ import yaml
 from intake.evasion import is_instruction_file
 from intent import gate as igate
 
+from .coverage import coverage, coverage_triggers
 from .file_roles import classify_roles, is_human_doc
 
 _SEV_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
@@ -442,6 +443,16 @@ def score_submission(findings: list, intake: dict, summaries: dict | None = None
         else:
             gate, gate_reason = "NotRated", {"rules": ["incomplete_scan"], "triggers": triggers}
 
+    # Coverage gate (v1.9, fail closed): code no engine analysed is never a pass. Blocked still wins.
+    cov = coverage(intake, rubric, role_of)
+    cov_triggers = coverage_triggers(cov, rubric)
+    if cov_triggers and gate != "Blocked":
+        if gate == "NotRated":
+            gate_reason = {"rules": gate_reason["rules"] + ["insufficient_code_coverage"],
+                           "triggers": gate_reason["triggers"] + cov_triggers}
+        else:
+            gate, gate_reason = "NotRated", {"rules": ["insufficient_code_coverage"], "triggers": cov_triggers}
+
     if gate in ("Blocked", "NotRated"):
         subscores = {
             "artifact_security": "NotRated", "provenance": "NotRated",
@@ -461,6 +472,7 @@ def score_submission(findings: list, intake: dict, summaries: dict | None = None
         "composite_grade": grade,
         "not_evaluated": list(not_evaluated or []),
         "not_applicable": not_applicable,
+        **({"code_coverage": cov} if cov else {}),
         **({"files_scanned": files_scanned} if files_scanned else {}),
         "rubric_version": rubric["rubric_version"],
         "gate_reason": gate_reason,

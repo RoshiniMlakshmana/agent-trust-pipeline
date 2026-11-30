@@ -1,6 +1,6 @@
 # Trust-scoring rubric. Weights and deductions are a FIRST PROPOSAL, deliberately kept
 # here (not in code) so they can be tuned without touching logic.
-rubric_version: v1.8
+rubric_version: v1.9
 
 # --- File roles -------------------------------------------------------------
 # A file is "non-runtime" (test/config/lockfile) unless it is referenced by an
@@ -177,3 +177,39 @@ applicability:
                        ".sh", ".bash"]
   # gitleaks applies to any text file; not applicable only when intake accepted none.
   gitleaks: any_text_file
+
+# --- Coverage gate (v1.9, fail closed) -------------------------------------------
+# Runtime code files (not tests/lock files) whose language no engine reads, or that intake refused, were never
+# analysed. If under min_analysed_fraction of them were analysed, or the largest language has no engine, the gate is
+# NotRated (never Passed; Blocked still wins; Phase 2 cannot clear it). A target with no code files is not affected.
+coverage:
+  min_analysed_fraction: 0.5
+  reason: "Most of this code could not be analysed by our scanners - needs human review"
+  # Languages the engines read (Semgrep + Bandit rules, and the text engines on accepted files).
+  analysed_languages: [Python, JavaScript, TypeScript, Shell]
+  languages:
+    Python: [".py"]
+    JavaScript: [".js", ".jsx", ".mjs", ".cjs"]
+    TypeScript: [".ts", ".tsx", ".mts", ".cts"]
+    Shell: [".sh", ".bash"]
+    C: [".c", ".h"]
+    C++: [".cc", ".cpp", ".cxx", ".hpp", ".hh", ".hxx"]
+    C#: [".cs"]
+    Go: [".go"]
+    Rust: [".rs"]
+    Java: [".java"]
+    Kotlin: [".kt", ".kts"]
+    Swift: [".swift"]
+    Objective-C: [".m", ".mm"]
+    Ruby: [".rb"]
+    PHP: [".php"]
+    Perl: [".pl", ".pm"]
+    Lua: [".lua"]
+    Scala: [".scala"]
+    Dart: [".dart"]
+    R: [".r"]
+    PowerShell: [".ps1", ".psm1"]
+    Batch: [".bat", ".cmd"]
+    Visual Basic: [".vb"]
+    Assembly: [".asm", ".s"]
+    Compiled binaries: [".exe", ".dll", ".sys", ".so", ".dylib", ".o", ".a", ".lib", ".class", ".bin"]
