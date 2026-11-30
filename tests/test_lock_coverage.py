@@ -2,7 +2,7 @@
 file a tool did not read is "not evaluated" for that tool, never "no findings".
 
 Goldens in tests/golden/deps/vulndep/ are the real outputs of the three tools on
-fixtures/benign-vulndep (uv.lock pins PyYAML 5.3.1 -> CVE-2020-14343; package-lock.json
+fixtures/vulndep (uv.lock pins PyYAML 5.3.1 -> CVE-2020-14343; package-lock.json
 pins lodash 4.17.15 -> CVE-2020-8203).
 """
 import json
@@ -14,7 +14,7 @@ from scanners.runner import ToolRun
 
 REPO = Path(__file__).resolve().parent.parent
 GOLD = REPO / "tests" / "golden" / "deps" / "vulndep"
-FIXTURE = REPO / "fixtures" / "benign-vulndep"
+FIXTURE = REPO / "fixtures" / "vulndep"
 DB = json.dumps({"built": "2026-11-13T15:40:34Z", "schemaVersion": "v6.1.10", "valid": True})
 EMPTY_OSV = json.dumps({"results": []})
 EMPTY_GRYPE = json.dumps({"matches": []})
