@@ -134,12 +134,20 @@ def test_sandbox_down_ends_needs_review_with_the_reason_never_passed(env):
     assert (out / "listings" / "quarantine" / job.listing_id).is_dir()
 
 
-def test_judge_choice_and_manifest_reach_the_flow(env, tmp_path):
+def test_judge_always_runs_and_the_chosen_manifest_reaches_the_flow(env, tmp_path):
+    """The judge is always on (no checkbox): the flow gets judge=True whether or not the form carries a judge field.
+    The chosen manifest reaches the pipeline. Different files per scan, so none is a reused result."""
     client, app, fk, out, fetched = env
-    scan(env, kind="folder", folder="fixtures/benign/greeter", judge="1")
-    assert fk.calls[0][1]["judge"] is True
-    scan(env, kind="folder", folder="fixtures/benign/greeter")
-    assert fk.calls[2][1]["judge"] is True                   # whatever the form says, the judge runs
+    scan(env, kind="folder", folder="fixtures/benign/greeter", judge="1")           # a stale form field is ignored
+    (tmp_path / "fixtures" / "malicious" / "env-exfil" / "extra.py").write_text("print('x')\n", encoding="utf-8")
+    scan(env, kind="folder", folder="fixtures/malicious/env-exfil")                 # no judge field at all
+    phase1 = [c for c in fk.calls if c[0] == "phase1"]
+    assert len(phase1) == 2 and all(c[1]["judge"] is True for c in phase1)
+    assert fk.kw.get("manifest") is None
+    from web.validate import list_manifests
+    choice = next(m for m in list_manifests(REPO / "manifests"))
+    scan(env, kind="folder", folder="fixtures/benign/greeter", manifest=choice)     # same files, other manifest: new result
+    assert str(fk.kw["manifest"]).replace("\\", "/").endswith(choice)
 
 
 def test_job_label_becomes_the_source_name(env):

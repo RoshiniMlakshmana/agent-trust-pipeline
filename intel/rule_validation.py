@@ -81,6 +81,7 @@ def _semgrep(target_dir, rule_file: Path, image: str, scan_fn, timeout: float = 
     """Run real semgrep with ONLY this rule file on target_dir. -> {"status", "semgrep", "findings"}
     or {"status": "not_evaluated", "reason"}."""
     rules_tmp = Path(tempfile.mkdtemp(prefix="atp-draft-rule-"))
+    rules_tmp.chmod(0o755)          # mkdtemp is 0700; the scanner runs as a non-root user and must be able to read it
     try:
         shutil.copyfile(rule_file, rules_tmp / "rule.yaml")
         argv = ["semgrep", "scan", "--config", semgrep_adapter.RULES_MOUNT, "--metrics", "off",
@@ -123,6 +124,7 @@ def run_semgrep_on_fixture(draft_dir, *, image=DEFAULT_IMAGE, scan_fn=docker_sca
         return {"status": "not_evaluated",
                 "reason": "no variant fixture; run python -m intel.draft_rules --enrich"}
     tmp = Path(tempfile.mkdtemp(prefix="atp-draft-fixture-"))
+    tmp.chmod(0o755)                # see _semgrep: readable by the non-root scanner user (read-only mount)
     try:
         (tmp / meta["fixture_filename"]).write_bytes(base64.b64decode(src.read_text(encoding="ascii")))
         return _semgrep(tmp, d / "rule.yaml", image, scan_fn)
