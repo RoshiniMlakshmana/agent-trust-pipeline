@@ -18,6 +18,7 @@ PHASES = [
     ("scoring", "Scoring", "Gates first, then the grade"),
     ("signing", "Signing the result", "So buyers can verify it"),
 ]
+NOTHING_TO_RUN = "This type of code can't be run in our sandbox (no Python/Node agent to start)."
 SANDBOX_SUBTITLE = "gVisor · no direct internet · fake secrets planted · everything logged"
 # (key, label, adapter group that runs it). Hidden-text runs inside intake, intent rules after the scanners.
 TOOLS = [
@@ -135,6 +136,10 @@ def build(job, now: float, final: dict | None = None) -> dict:
 
     if finished and final is not None and final.get("blocked_before_sandbox"):
         phases["sandbox"] = ("skipped", None)
+    nothing_to_run = bool(finished and final is not None and final.get("nothing_to_run")
+                          and not final.get("blocked_before_sandbox"))
+    if nothing_to_run:
+        phases["sandbox"] = ("notrun", None)             # it ran nothing: never "Done · 0s"
     if finished and final is not None and final.get("judge_unavailable"):
         phases["judge"] = ("unavailable", None)          # it was asked to run and could not: never shown as Done
     elif finished and final is not None and not final.get("judge_ran", job.judge):
@@ -208,6 +213,8 @@ def build(job, now: float, final: dict | None = None) -> dict:
               "notrun": "notrun"}.get(sb_status, "done")
         if errored and sb_status == "failed":
             st = "notrun"
+        if nothing_to_run:
+            st = "notrun"
         secs = None
         if final is not None and sb_status == "done":
             fail = (final.get("sandbox") or {})
@@ -224,7 +231,8 @@ def build(job, now: float, final: dict | None = None) -> dict:
                         else "Failed: couldn't download repo")
         children = tools if key == "static" else sub if key == "sandbox" else []
         phase_rows.append({"key": key, "label": label, "subtitle": subtitle, "status": st, "secs": secs,
-                           "children": children, "detail": SANDBOX_SUBTITLE if key == "sandbox" else ""})
+                           "children": children,
+                           "detail": ((NOTHING_TO_RUN if nothing_to_run else SANDBOX_SUBTITLE) if key == "sandbox" else "")})
 
     leaves = []
     for p in phase_rows:

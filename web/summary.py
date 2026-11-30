@@ -9,6 +9,8 @@ from pathlib import PurePosixPath
 
 from scoring.score import incomplete_engines, not_applicable_engines
 
+from .steps import NOTHING_TO_RUN
+
 READY, REVIEW, DO_NOT = "Ready to list", "Needs human review", "Do not list"
 _KEYS = {READY: "ready", REVIEW: "review", DO_NOT: "do-not-list"}
 _GATE_TITLE = {"Passed": READY, "NotRated": REVIEW, "Blocked": DO_NOT}
@@ -343,14 +345,20 @@ def explain(findings: list, limit: int = 2) -> str:
 
 
 def _sandbox_state(scan: dict):
-    """('ok', behaviour) | ('not_run', None) | ('not_checked', None)"""
+    """('ok', behaviour) | ('not_run', None) | ('not_checked', None) | ('nothing_to_run', None)"""
     p2 = scan.get("phase2")
     if not p2:
         return ("not_run", None) if effective(scan).get("gate") == "Blocked" else ("not_checked", None)
     b = p2["behaviour"]
     if any(str(n.get("item", "")).split(":")[0] in ("sandbox", "exerciser") for n in b.get("not_evaluated", [])):
         return "not_checked", None
+    if b.get("target_type") == "unsupported" or not b.get("runs"):       # same test as scoring/phase2._evaluated
+        return "nothing_to_run", None
     return "ok", b
+
+
+NOTHING_TO_RUN_RULE = ("Rule applied: behaviour_not_evaluated. The sandbox could not observe the agent, so its "
+                       "behaviour is unknown and this can never be listed as Ready on that basis.")
 
 
 def checks(scan: dict, rubric: dict) -> list:
@@ -417,6 +425,9 @@ def _sandbox_row(key, state, b, rules) -> dict:
     if state == "not_checked":
         return {"risk": "notchecked", "where": "—",
                 "meaning": "The sandbox could not run, so this behaviour was not observed."}
+    if state == "nothing_to_run":
+        return {"risk": "notchecked", "where": "—",
+                "meaning": "This type of code can't be run in our sandbox, so this behaviour was not observed."}
     from sandbox.run_all import summarize_behaviour
     s = summarize_behaviour(b)
     if key == "net":
@@ -453,6 +464,8 @@ def sandbox_bullets(scan: dict, rubric: dict) -> list:
         return ["The sandbox was not run: code that is already blocked by the static checks is never run."]
     if state == "not_checked":
         return ["The sandbox could not run for this scan, so its behaviour was not observed."]
+    if state == "nothing_to_run":
+        return [NOTHING_TO_RUN, NOTHING_TO_RUN_RULE]
     from scoring import phase2 as p2
     from sandbox.run_all import summarize_behaviour
     s = summarize_behaviour(b)
@@ -512,6 +525,7 @@ def final_overlay(scan: dict, rubric: dict, *, judge_requested: bool, signed=Non
             "judge_unavailable": bool(judge_requested and not judge_ok),
             "signed": signed, "tools": tools, "gate": effective(scan).get("gate"),
             "signing_configured": signing_configured,
+            "nothing_to_run": state == "nothing_to_run",
             "sandbox": {"ok": state != "not_checked", "failed": ["start"] if state == "not_checked" else []}}
 
 
