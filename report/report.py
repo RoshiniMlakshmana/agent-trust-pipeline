@@ -11,9 +11,9 @@ the web UI (web/) renders exactly the same content as report.md.
 from __future__ import annotations
 
 FINDING_ENGINES = ["gitleaks", "semgrep", "bandit", "skillspector", "aguara",
-                   "cisco-skill-scanner", "osv-scanner", "grype"]
+                   "cisco-skill-scanner", "osv-scanner", "grype", "clamav", "yara"]
 TOOL_ENGINES = ["gitleaks", "semgrep", "bandit", "skillspector", "aguara",
-                "cisco-skill-scanner", "osv-scanner", "syft", "grype"]
+                "cisco-skill-scanner", "osv-scanner", "syft", "grype", "clamav", "yara"]
 _SEV_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 SUBSCORE_ORDER = ["artifact_security", "provenance", "maintenance", "behaviour", "disclosure"]
 _SUBSCORE_ORDER = SUBSCORE_ORDER
@@ -158,11 +158,52 @@ def not_applicable_entries(score, rubric):
     return out
 
 
-def tool_rows(versions, semgrep_ruleset, grype_db):
+def tool_rows(versions, semgrep_ruleset, grype_db, malware_sigs=None):
     rows = [(eng, versions.get(eng, "unknown")) for eng in TOOL_ENGINES]
     rows.append(("semgrep ruleset", semgrep_ruleset))
     rows.append(("grype vuln DB (built)", (grype_db or {}).get("built") or "unknown"))
+    if malware_sigs:
+        c, y = malware_sigs.get("clamav") or {}, (malware_sigs.get("yara") or {}).get("rules") or {}
+        rows.append(("clamav signature DB", f"version {c.get('db_version', 'unknown')}, dated {c.get('db_date') or 'unknown'}"))
+        rows.append(("yara rules (signature-base)", f"commit {str(y.get('commit') or 'unknown')[:12]}, "
+                                                     f"dated {y.get('commit_date') or 'unknown'}"))
     return rows
+
+
+# ---- known malware / hacking-tool signatures: freshness warning + licence attribution ------------------------------------
+MALWARE_ATTRIBUTION = ("Malware signatures: ClamAV (Cisco Talos, GPL-2) and YARA rules from signature-base by Florian Roth "
+                       "(Nextron Systems), Detection Rule License 1.1 - https://github.com/Neo23x0/signature-base/blob/master/LICENSE")
+
+
+def malware_warnings(malware_sigs, scanned_at=None, rubric=None):
+    """Plain-words warnings: the ClamAV database or the YARA rules are older than the rubric's stale_days at the scan date."""
+    if not malware_sigs:
+        return []
+    from datetime import datetime, timezone
+    from scanners.avscan.policy import freshness_warnings
+    cfg = (rubric or {}).get("malware_signatures") or {"stale_days": 30}
+    try:
+        now = datetime.strptime(str(scanned_at), "%Y-%m-%d %H:%M UTC").replace(tzinfo=timezone.utc)
+    except ValueError:
+        now = datetime.now(timezone.utc)
+    return freshness_warnings(malware_sigs, now, cfg)
+
+
+def malware_section_md(malware_sigs, scanned_at, rubric):
+    L = ["## Known malware and hacking-tool signatures", ""]
+    if not malware_sigs:
+        return L + ["Not run for this scan (ClamAV and YARA results are missing).", ""]
+    c, y = malware_sigs.get("clamav") or {}, (malware_sigs.get("yara") or {})
+    r = y.get("rules") or {}
+    L += [f"- ClamAV {c.get('version', 'unknown')}: signature database version {c.get('db_version', 'unknown')}, "
+          f"dated {c.get('db_date') or 'unknown'}" + ("" if c.get("ok") else " (not evaluated)"),
+          f"- YARA {y.get('version', 'unknown')}: signature-base commit `{str(r.get('commit') or 'unknown')[:12]}`, "
+          f"dated {r.get('commit_date') or 'unknown'}, {r.get('files_compiled', '?')} of {r.get('files_total', '?')} rule files"
+          + ("" if y.get("ok") else " (not evaluated)"),
+          "- Every submitted file was read as raw bytes, including file types intake refuses. Nothing was run.", ""]
+    warns = malware_warnings(malware_sigs, scanned_at, rubric)
+    L += [f"- **Warning:** {w}" for w in warns] + ([""] if warns else [])
+    return L
 
 
 def footer_engines(score):
@@ -509,7 +550,7 @@ def passed_footer(score, sha, scanned_at):
 # ---------------------------------------------------------------------------
 
 def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
-                 scanned_at, source_name, semgrep_ruleset, grype_db, judge=None, phase2=None):
+                 scanned_at, source_name, semgrep_ruleset, grype_db, judge=None, phase2=None, malware_sigs=None):
     """phase2: {"final": score_v2, "behaviour": behaviour.json} (report/phase2_view.load_phase2)
     adds the gates table, the sandbox/hosts/canary/MCP sections and manifest-vs-observed, and
     makes Outcome, Grade and Sub-scores describe the FINAL result. Findings, tools and the
@@ -635,9 +676,10 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
 
     # 8. Tools ------------------------------------------------------------------
     L += ["## Tools", "", "| tool | version |", "|---|---|"]
-    for tool, ver in tool_rows(versions, semgrep_ruleset, grype_db):
+    for tool, ver in tool_rows(versions, semgrep_ruleset, grype_db, malware_sigs):
         L.append(f"| {tool} | {ver} |")
     L.append("")
+    L += malware_section_md(malware_sigs, scanned_at, rubric)
 
     # 9. AI judge (advisory; never affects anything above) ----------------------
     L += judge_section_md(judge, roles)
@@ -647,5 +689,6 @@ def build_report(*, intake, findings, score, summaries, versions, roles, rubric,
               else passed_footer(score, sha, scanned_at))
     if footer:
         L += ["---", footer]
+    L += ["", f"_{MALWARE_ATTRIBUTION}_"]
     L.append("")
     return "\n".join(L)

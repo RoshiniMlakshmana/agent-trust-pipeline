@@ -35,7 +35,7 @@ from tests.test_scoring import file_entry, intake
 
 GREETER = REPO / "fixtures" / "benign" / "greeter"
 ENGINES = {"gitleaks", "semgrep", "bandit", "skillspector", "aguara", "cisco-skill-scanner",
-           "osv-scanner", "syft", "grype"}
+           "osv-scanner", "syft", "grype", "clamav", "yara"}
 H1, H2, H3 = "1" * 64, "2" * 64, "3" * 64
 
 

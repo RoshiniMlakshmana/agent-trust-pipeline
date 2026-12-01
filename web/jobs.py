@@ -23,6 +23,7 @@ ENGINE_LABELS = {
     "aguara": "aguara",
     "cisco": "cisco-skill-scanner",
     "deps": "osv-scanner + syft + grype",
+    "avscan": "ClamAV + YARA",
 }
 
 

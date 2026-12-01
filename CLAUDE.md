@@ -174,5 +174,6 @@ agent-trust-pipeline/
 | Semgrep Community Edition (vendored rules) + Bandit | Insecure code patterns |
 | osv-scanner | Known vulnerable dependencies (the one networked step) |
 | Syft + Grype | SBOM and package vulnerabilities |
+| ClamAV + YARA (signature-base, pinned, fetched at image build) | Known malware / hacking tools in every file, read as raw bytes, never run (docs/malware-signatures.md) |
 
 Optional later in Phase 1: AgentAuditKit, ModelAudit, OpenSSF Scorecard.

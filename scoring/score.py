@@ -24,6 +24,7 @@ import yaml
 from intake.evasion import is_instruction_file
 from intent import gate as igate
 
+from . import malware
 from .coverage import coverage, coverage_triggers
 from .file_roles import classify_roles, is_human_doc
 
@@ -74,6 +75,8 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
     """
     rules: list = []
     triggers: list = []
+    av, findings = malware.split(findings)             # signature hits (ClamAV / YARA) have their own gate, below
+    av_gate, av_why = malware.gate_of(av)
 
     def runtime(f):
         return role_of(f.get("file", "")) == "runtime"
@@ -149,6 +152,10 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
     # v1.8: corroborated high (2+ engines, runtime files only) alone is "needs review", not Blocked.
     corr = corroborated_high_files([f for f in findings if runtime(f)])
 
+    if av_gate == "Blocked":                            # a known malware / hacking-tool signature: no second engine needed
+        rules += av_why["rules"]
+        triggers += av_why["triggers"]
+
     if rules:
         seen = []
         for r in rules:
@@ -209,6 +216,10 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
     if intent_gate == "NotRated":                      # weaker intents, or only the classifier flagged it
         nr_rules += intent_why["rules"]
         nr_triggers += intent_why["triggers"]
+
+    if av_gate == "NotRated":                          # one weak match, PUA, or a match only in a document / rule file
+        nr_rules += av_why["rules"]
+        nr_triggers += av_why["triggers"]
 
     if nr_rules:
         return "NotRated", {"rules": nr_rules, "triggers": nr_triggers}

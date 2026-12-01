@@ -116,7 +116,7 @@ def test_footer_omits_not_applicable_bandit_on_typescript_target():
     f = passed_footer(d, "h", "D")
     assert "bandit" not in f and "semgrep" in f and "gitleaks" in f
     assert footer_engines(d) == ["gitleaks", "semgrep", "skillspector", "aguara",
-                                 "osv-scanner", "syft", "grype"]
+                                 "osv-scanner", "syft", "grype", "clamav", "yara"]
 
 
 def test_pipeline_typescript_only_target(tmp_path):
@@ -139,7 +139,7 @@ def test_pipeline_typescript_only_target(tmp_path):
 # --- rubric ------------------------------------------------------------------
 
 def test_rubric_v17_file_applicability():
-    assert RUBRIC["rubric_version"] == "v1.9"
+    assert RUBRIC["rubric_version"] == "v1.10"
     app = RUBRIC["applicability"]
     assert app["bandit_extensions"] == [".py"]
     assert app["gitleaks"] == "any_text_file"

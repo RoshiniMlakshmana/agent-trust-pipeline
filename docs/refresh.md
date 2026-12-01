@@ -15,7 +15,10 @@ once you have approved.
    and licence. Read each `rules_drafts/<id>/validation.md`.
 4. **Your approval** of what passed: `python -m intel.approve-rule <draft-id>` (bumps the ruleset version) and, for a
    new IOC list, `python -m intel.approve iocs_vN`.
-5. **Rebuild the scanner image** (fresh Grype vulnerability database): `scripts/build_scanner_image.sh`.
+5. **Rebuild the scanner image** (fresh Grype vulnerability database, fresh ClamAV signature database, and the
+   signature-base YARA rules): `scripts/build_scanner_image.sh`. To take newer YARA rules, first bump
+   `SIGNATURE_BASE_COMMIT` in `docker/Dockerfile.scanners` to the commit you reviewed (rules are pinned and never
+   committed; see docs/malware-signatures.md). Reports warn when the ClamAV database or the rules are over 30 days old.
 6. **Re-check every listed agent**, from the Ubuntu WSL distro (the sandbox engine; see docs/sandbox-setup.md):
    `wsl -d Ubuntu -u root -- bash -lc 'cd /mnt/c/Users/<you>/agent-trust-pipeline && python3 -m listing recheck-all'`
    (`--dry-run` shows what would be re-checked; `--force` re-checks all).
@@ -38,4 +41,4 @@ again too.
 - Listed MCP servers also get the tool-definition comparison (docs/listings.md).
 
 Scheduling: run steps 1-3 from Task Scheduler or cron if you like and read the reports when it suits you; steps 5-6
-should follow each approval (and at least weekly, so the Grype database is fresh).
+should follow each approval (and at least weekly, so the Grype and ClamAV databases are fresh).

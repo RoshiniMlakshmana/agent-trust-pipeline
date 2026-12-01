@@ -28,7 +28,7 @@ from tests.test_pipeline_e2e import CACHE, REPO, _scan_fn_for
 GREETER = REPO / "fixtures" / "benign" / "greeter"
 PINNED = {"gitleaks": "8.30.1", "semgrep": "1.185.0", "bandit": "1.9.4",
           "skillspector": "2.13.4", "aguara": "0.28.0", "cisco-skill-scanner": "2.3.2",
-          "osv-scanner": "2.7.1", "syft": "1.57.1", "grype": "0.121.3"}
+          "osv-scanner": "2.7.1", "syft": "1.57.1", "grype": "0.121.3", "clamav": "1.4.6", "yara": "4.2.3"}
 
 # (adapter module, engine name) for every adapter that takes its version from metadata
 META_ADAPTERS = [(gitleaks, "gitleaks"), (bandit_adapter, "bandit"), (aguara, "aguara"),

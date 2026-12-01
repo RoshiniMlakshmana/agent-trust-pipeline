@@ -18,7 +18,7 @@ from tests.test_pipeline_e2e import REPO
 
 GREETER = REPO / "fixtures" / "benign" / "greeter"
 ENGINES = {"gitleaks", "semgrep", "bandit", "skillspector", "aguara", "cisco-skill-scanner",
-           "osv-scanner", "syft", "grype"}
+           "osv-scanner", "syft", "grype", "clamav", "yara"}
 
 
 class Recorder:

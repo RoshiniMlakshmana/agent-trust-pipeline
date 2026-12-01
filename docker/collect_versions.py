@@ -35,8 +35,14 @@ COMMANDS = {
                     r"^osv-scanner version:\s*(\d+\.\d+\.\d+)"),
     "syft": ("syft_version", ["syft", "version"], r"^Version:\s+v?(\d+\.\d+\.\d+)"),
     "grype": ("grype_version", ["grype", "version"], r"^Version:\s+v?(\d+\.\d+\.\d+)"),
+    "clamav": ("clamscan___version", ["clamscan", "--version"], r"^ClamAV\s+(\d+\.\d+\.\d+)"),
+    "yara": ("yara___version", ["yara", "--version"], r"^(\d+\.\d+\.\d+)\s*$"),
 }
 GRYPE_DB = ("grype_db_status__o_json", ["grype", "db", "status", "-o", "json"])
+# Malware-signature data baked into the image: the ClamAV database (its version and date come from `clamscan --version`)
+# and the pinned signature-base rules (commit, written by docker/build_yara.py).
+CLAM_DB = ("clamscan___version", ["clamscan", "--version"])
+YARA_STATUS = ("yara_status", ["cat", "/opt/yara/STATUS.json"])
 
 
 def parse_version(engine: str, text: str):
@@ -55,6 +61,18 @@ def parse_grype_db(text: str) -> dict:
             "valid": data.get("valid")}
 
 
+def parse_malware_sigs(clam_text: str, yara_status_text: str) -> dict:
+    m = re.search(r"^ClamAV\s+\S+/(\d+)/(.+)$", clam_text or "", re.MULTILINE)
+    try:
+        y = json.loads(yara_status_text or "")
+    except json.JSONDecodeError:
+        y = {}
+    y = y if isinstance(y, dict) else {}
+    return {"clamav_db_version": int(m.group(1)) if m else None, "clamav_db_date": m.group(2).strip() if m else None,
+            "signature_base_commit": y.get("commit"), "signature_base_date": y.get("commit_date"),
+            "yara_files_compiled": y.get("files_compiled"), "yara_files_total": y.get("files_total")}
+
+
 def build_metadata(read) -> dict:
     """read(key) -> the command's combined stdout+stderr (key from COMMANDS/GRYPE_DB)."""
     return {
@@ -62,6 +80,7 @@ def build_metadata(read) -> dict:
         "tools": {engine: parse_version(engine, read(key))
                   for engine, (key, _argv, _rx) in COMMANDS.items()},
         "grype_db": parse_grype_db(read(GRYPE_DB[0])),
+        "malware_sigs": parse_malware_sigs(read(CLAM_DB[0]), read(YARA_STATUS[0])),
     }
 
 
@@ -70,6 +89,9 @@ def missing(meta: dict) -> list:
     out = [e for e, v in meta["tools"].items() if not v]
     if not (meta.get("grype_db") or {}).get("built"):
         out.append("grype_db")
+    ms = meta.get("malware_sigs") or {}
+    if not (ms.get("clamav_db_version") and ms.get("signature_base_commit")):
+        out.append("malware_sigs")
     return out
 
 
@@ -84,6 +106,7 @@ def _run(argv) -> str:
 def main() -> int:
     by_key = {key: argv for key, argv, _rx in COMMANDS.values()}
     by_key[GRYPE_DB[0]] = GRYPE_DB[1]
+    by_key[YARA_STATUS[0]] = YARA_STATUS[1]
     meta = build_metadata(lambda key: _run(by_key[key]))
     meta["collected_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     bad = missing(meta)

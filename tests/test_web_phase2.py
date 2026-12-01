@@ -157,7 +157,7 @@ def test_the_judge_section_is_labelled_advisory_and_after_phase2():
 
 
 def test_footer_statement_names_the_sandbox_check_only_when_final_passed():
-    engines = "gitleaks, semgrep, bandit, skillspector, aguara, cisco-skill-scanner, osv-scanner, syft, grype, sandbox-behaviour"
+    engines = "gitleaks, semgrep, bandit, skillspector, aguara, cisco-skill-scanner, osv-scanner, syft, grype, clamav, yara, sandbox-behaviour"
     assert (f'<p class="statement">No blocking issues found by tools {engines} on hash {SHA} '
             f"at date {DATE}.</p>") in page()
     for kw in ({"p1": P1_BLOCKED}, {"b": beh(runs=[])}, {"b": beh(leaks=LEAK)}):

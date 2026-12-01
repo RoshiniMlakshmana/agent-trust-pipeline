@@ -10,7 +10,7 @@ import run as pipeline
 from tests.test_pipeline_e2e import CACHE, REPO, _scan_fn_for
 
 GREETER = REPO / "fixtures" / "benign" / "greeter"
-GROUPS = ["gitleaks", "semgrep_bandit", "skillspector", "aguara", "cisco", "deps"]
+GROUPS = ["gitleaks", "semgrep_bandit", "skillspector", "aguara", "cisco", "deps", "avscan"]
 
 
 def _run(tmp_path, **kw):

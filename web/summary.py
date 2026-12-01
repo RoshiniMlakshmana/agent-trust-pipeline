@@ -38,6 +38,8 @@ RULE_SENTENCES = {
     "written_file_executed": "When run, the agent wrote a file and then ran it.",
     "incomplete_scan": "One or more checks could not finish, so the result is not complete.",
     "insufficient_code_coverage": "Most of this code could not be analysed by our scanners - needs human review.",
+    "known_malware_signature": "A file matches a known malware or hacking-tool signature, so this should not be listed.",
+    "malware_signature_needs_review": "Something matched a known-tool pattern (weakly, or only in a document or rule file), so a person must read it.",
     "behaviour_not_evaluated": "The sandbox could not observe the agent, so its behaviour is unknown.",
     "suspicious_instruction": "Some instruction wording looks suspicious and needs a person to read it.",
     "skillspector_needs_review": "A scanner flagged something that needs a person to look at it.",
@@ -57,7 +59,8 @@ _PHASE_OF_RULE = {
 }
 _STATIC_RULES = {"critical_finding", "corroborated_high", "corroborated_high_needs_review", "single_engine_critical_needs_review", "secrets_exfil", "suspicious_instruction",
                  "skillspector_needs_review", "needs_behaviour_check", "human_doc_critical_needs_review",
-                 "incomplete_scan", "insufficient_code_coverage", "phase1_result_missing", "dangerous_instruction_intent"}
+                 "incomplete_scan", "insufficient_code_coverage", "phase1_result_missing", "dangerous_instruction_intent",
+                 "known_malware_signature", "malware_signature_needs_review"}
 _NETWORK_RULES = {"undeclared_network_attempt", "known_bad_host", "known_abused_host", "direct_ip_connect",
                   "blocked_host", "credential_read_with_network_attempt", "new_host", "undeclared_target"}
 _SANDBOX_RULES = _NETWORK_RULES | {"manifest_unrestricted_network", "declared_credential_network", "canary_leak", "undeclared_credential_read", "written_file_executed",
@@ -89,6 +92,8 @@ def verdict(scan: dict) -> dict:
     if gate == "Passed" or sentence is None:
         sentence = _GENERIC.get(gate, _GENERIC["NotRated"])
     elif "insufficient_code_coverage" in _rules(scan):
+        if "malware_signature_needs_review" in _rules(scan) and "insufficient_code_coverage" in RULE_SENTENCES:
+            sentence = RULE_SENTENCES["insufficient_code_coverage"]       # the coverage reason leads; the match is a second reason
         langs = [l["name"] for l in ((scan.get("score") or {}).get("code_coverage") or {}).get("languages", [])
                  if not l.get("analysed")]
         if langs:
@@ -166,6 +171,7 @@ _ROWS = [
     ("code", "Insecure code patterns", "Semgrep, Bandit", ("semgrep", "bandit"), _HIGH),
     ("secrets", "Hard-coded secrets", "gitleaks", ("gitleaks",), _HIGH),
     ("deps", "Known-vulnerable packages", "osv-scanner, Syft, Grype", ("osv-scanner", "syft", "grype"), _HIGH),
+    ("malware", "Known malware or hacking tools", "ClamAV, YARA", ("clamav", "yara"), ("medium",) + _HIGH),
     ("net", "Network behaviour while running", "Sandbox proxy log", (), ()),
     ("canary", "Planted fake secrets read or sent out", "Sandbox canary check", (), ()),
     ("files", "Files and programs while running", "Sandbox trace", (), ()),
@@ -500,7 +506,7 @@ def sandbox_bullets(scan: dict, rubric: dict) -> list:
 
 _TOOL_ENGINES = {"skillspector": ("skillspector",), "aguara": ("aguara",), "cisco": ("cisco-skill-scanner",),
                  "semgrep": ("semgrep",), "bandit": ("bandit",), "gitleaks": ("gitleaks",), "osv": ("osv-scanner",),
-                 "syftgrype": ("syft", "grype")}
+                 "syftgrype": ("syft", "grype"), "malware": ("clamav", "yara")}
 
 
 def judge_evaluated(doc) -> bool:

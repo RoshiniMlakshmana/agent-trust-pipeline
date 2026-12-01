@@ -21,7 +21,7 @@ from pathlib import Path
 from intake import run_intake
 from intent import scan as intent_scan
 from report import build_report
-from scanners import aguara, cisco_skill, deps, gitleaks, scan_cache, semgrep_bandit, skillspector
+from scanners import aguara, avscan, cisco_skill, deps, gitleaks, scan_cache, semgrep_bandit, skillspector
 from scanners.runner import (DEFAULT_IMAGE, ScanResult, StagingIntegrityError, ToolError,
                              ToolTimeout, docker_scan, image_metadata,
                              remove_volume, run_with_retry, stage_target_volume)
@@ -33,7 +33,7 @@ _REPO = Path(__file__).resolve().parent
 # Every Phase 1 engine. Their versions (and the Grype DB build date) are read from the
 # scanner image's metadata label -- recorded at image build time, no container.
 _ENGINES = ("gitleaks", "semgrep", "bandit", "skillspector", "aguara",
-            "cisco-skill-scanner", "osv-scanner", "syft", "grype")
+            "cisco-skill-scanner", "osv-scanner", "syft", "grype", "clamav", "yara")
 _INSTRUCTION_OR_MANIFEST = ("skill.md", "readme", "pyproject.toml", "package.json", "dockerfile")
 
 
@@ -118,7 +118,7 @@ def _collect_file_texts(workdir: Path) -> dict:
 
 _ADAPTERS = (("gitleaks", gitleaks), ("semgrep_bandit", semgrep_bandit),
              ("skillspector", skillspector), ("aguara", aguara),
-             ("cisco", cisco_skill), ("deps", deps))
+             ("cisco", cisco_skill), ("deps", deps), ("avscan", avscan))
 
 
 def _staging_failed(exc) -> ScanResult:
@@ -130,7 +130,7 @@ def _staging_failed(exc) -> ScanResult:
     return ScanResult([], [make_not_evaluated(engine, reason) for engine in _ENGINES])
 
 
-def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
+def _key_versions(name, versions, semgrep_ruleset, grype_db_built, malware_sigs=None, rubric_version=None):
     if name == "gitleaks":
         return {"gitleaks": versions.get("gitleaks")}
     if name == "semgrep_bandit":
@@ -143,6 +143,9 @@ def _key_versions(name, versions, semgrep_ruleset, grype_db_built):
     if name == "cisco":
         return {"cisco": versions.get("cisco-skill-scanner"),
                 "normaliser": cisco_skill.adapter.NORMALISER_VERSION}
+    if name == "avscan":                 # the signature data and the policy thresholds both change what a result means
+        return {"clamav": versions.get("clamav"), "yara": versions.get("yara"), "sigs": malware_sigs or {},
+                "rubric": rubric_version}
     if name == "deps":
         return {"osv": versions.get("osv-scanner"), "grype": versions.get("grype"),
                 "syft": versions.get("syft"), "grype_db": grype_db_built}
@@ -253,7 +256,8 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
                 def _task():
                     key = None
                     if cache_dir:
-                        kv = _key_versions(name, versions, semgrep_ruleset, grype_db_built)
+                        kv = _key_versions(name, versions, semgrep_ruleset, grype_db_built,
+                                           (image_metadata(image) or {}).get("malware_sigs"), load_rubric()["rubric_version"])
                         key = scan_cache.cache_key(intake["overall_sha256"], name, kv)
                         hit = scan_cache.load(cache_dir, key)
                         if hit is not None:
@@ -318,7 +322,7 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
         intake=intake, findings=findings, score=score, summaries=summaries,
         versions=versions, roles=roles, rubric=rubric, scanned_at=scanned_at,
         source_name=source_name, semgrep_ruleset=semgrep_ruleset, grype_db=grype_db,
-        judge=judge_doc)
+        judge=judge_doc, malware_sigs=summaries.get("avscan") or None)
 
     out_dir = Path(out_root) / intake["overall_sha256"] / manifest_key(intake)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -337,7 +341,8 @@ def _run_pipeline(source, *, commit, out_root, image, scan_fn, scanned_at, sourc
     # What the web UI needs to rebuild the evidence card from out/ (not in the files above).
     meta = {"source_name": source_name, "scanned_at": scanned_at, "versions": versions,
             "semgrep_ruleset": semgrep_ruleset, "grype_db": grype_db,
-            "rubric_version": score["rubric_version"], "roles": roles, "retries": retries}
+            "rubric_version": score["rubric_version"], "roles": roles, "retries": retries,
+            "malware_sigs": summaries.get("avscan") or None}
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     progress("stage", "done")
     return out_dir, score, report_md

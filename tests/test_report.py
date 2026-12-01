@@ -164,7 +164,7 @@ def test_report_never_calls_not_applicable_a_pass_word():
 from report.report import passed_footer
 
 ALL9 = ["gitleaks", "semgrep", "bandit", "skillspector", "aguara", "cisco-skill-scanner",
-        "osv-scanner", "syft", "grype"]
+        "osv-scanner", "syft", "grype", "clamav", "yara"]
 
 
 def _passed(not_applicable=(), not_evaluated=()):
@@ -193,7 +193,7 @@ def test_footer_omits_not_applicable_engines():
 def test_footer_omits_dependency_engines_without_a_manifest():
     f = passed_footer(_passed(["grype", "osv-scanner", "syft"]), "h", "D")
     assert _tools(f) == ["gitleaks", "semgrep", "bandit", "skillspector", "aguara",
-                         "cisco-skill-scanner"]
+                         "cisco-skill-scanner", "clamav", "yara"]
 
 
 def test_footer_omits_an_engine_that_did_not_run():
@@ -211,5 +211,5 @@ def test_footer_keeps_an_engine_with_only_a_partial_check_skipped():
 
 def test_footer_in_report_and_none_when_not_passed():
     md = _build([], {}, _passed(["grype", "osv-scanner", "syft"]))
-    assert "found by tools gitleaks, semgrep, bandit, skillspector, aguara, cisco-skill-scanner on hash" in md
+    assert "found by tools gitleaks, semgrep, bandit, skillspector, aguara, cisco-skill-scanner, clamav, yara on hash" in md
     assert passed_footer(_score("Blocked", None), "h", "D") is None

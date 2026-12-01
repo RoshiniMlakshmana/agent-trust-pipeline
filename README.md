@@ -61,9 +61,12 @@ for the Phase 1 task list.
 | Bandit | 1.9.4 | risky Python patterns |
 | osv-scanner | 2.7.1 | known-vulnerable dependencies (the one networked step: names + versions only) |
 | Syft + Grype | 1.57.1 / 0.121.3 | SBOM and package vulnerabilities (Grype DB baked into the image) |
+| ClamAV + YARA (signature-base) | Debian packages; DB / rules dated on every card | known malware and hacking tools in every file, incl. binaries intake refuses ([docs](docs/malware-signatures.md)) |
 
 All tools are free and open source. Nothing uploads scanned code to a vendor, and Semgrep
 uses only the rules committed under `scanners/semgrep/rules/`.
+
+**Third-party detection rules.** YARA rules are from [signature-base](https://github.com/Neo23x0/signature-base) by Florian Roth (Nextron Systems), Detection Rule License 1.1 (attribution required); ClamAV (Cisco Talos) is GPL-2. They are fetched at image build time and pinned, never committed here.
 
 ## Build the scanner image
 

@@ -21,6 +21,7 @@
 #   semgrep       pip (PyPI "semgrep")             semgrep.dev/docs
 #   bandit        pip (PyPI "bandit")              bandit.readthedocs.io
 #   skill-scanner pip (PyPI "cisco-ai-skill-scanner") github.com/cisco-ai-defense/skill-scanner
+#   clamav/yara   Debian packages; ClamAV DB via freshclam, signature-base rules by commit (stage 1b)
 #   skillspector  NVIDIA GitHub release wheel, deps from upstream uv.lock
 #                 (not on PyPI as NVIDIA's package; the PyPI name "skillspector" is NOT used)
 
@@ -82,6 +83,33 @@ RUN mkdir -p /out/grype-db \
  && cat /out/grype-db/STATUS.txt
 
 # ---------------------------------------------------------------------------
+# Stage 1b: malware-signature data (ClamAV database + signature-base YARA rules), fetched at build time only.
+# The scan container has no network, so both are baked in and dated. Rules are never committed to this repo.
+#   ClamAV engine: GPL-2 (Debian package). Database: downloaded with freshclam from database.clamav.net.
+#   signature-base: Detection Rule License 1.1 (github.com/Neo23x0/signature-base) -- attribution required,
+#   see docs/malware-signatures.md. Pinned by commit.
+# ---------------------------------------------------------------------------
+FROM ${DEBIAN_IMAGE} AS avdata
+
+ARG SIGNATURE_BASE_COMMIT=a09dc48ba4078e10d725169e860ef6a7fa598d79
+
+RUN apt-get update \
+ && apt-get install --no-install-recommends -y ca-certificates git clamav-freshclam \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /out/clamdb \
+ && printf 'DatabaseMirror database.clamav.net\nDatabaseOwner root\nDatabaseDirectory /out/clamdb\n' > /tmp/freshclam.conf \
+ && freshclam --config-file=/tmp/freshclam.conf --datadir=/out/clamdb \
+ && ls -l /out/clamdb
+
+RUN mkdir -p /out/signature-base && cd /out/signature-base \
+ && git init -q . && git remote add origin https://github.com/Neo23x0/signature-base.git \
+ && git fetch -q --depth 1 origin "${SIGNATURE_BASE_COMMIT}" && git checkout -q FETCH_HEAD \
+ && test "$(git rev-parse HEAD)" = "${SIGNATURE_BASE_COMMIT}" \
+ && git rev-parse HEAD > COMMIT && git show -s --format=%cI HEAD > COMMIT_DATE \
+ && cp LICENSE LICENSE.DRL-1.1 && rm -rf .git
+
+# ---------------------------------------------------------------------------
 # Stage 2: build one isolated venv per Python tool (they have conflicting deps)
 # ---------------------------------------------------------------------------
 FROM ${UV_IMAGE} AS uv
@@ -127,6 +155,17 @@ LABEL org.opencontainers.image.title="agent-trust-scanners" \
 COPY --from=fetch /out/bin/ /usr/local/bin/
 COPY --from=fetch /out/grype-db/ /opt/grype-db/
 COPY --from=pybuild /opt/venvs/ /opt/venvs/
+
+# ClamAV (scan only: no daemon, no freshclam at scan time) + YARA, with the data fetched in stage 1b.
+RUN apt-get update \
+ && apt-get install --no-install-recommends -y clamav yara \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=avdata /out/clamdb /var/lib/clamav
+COPY --from=avdata /out/signature-base /opt/yara/signature-base
+COPY docker/build_yara.py /opt/atp/build_yara.py
+RUN python /opt/atp/build_yara.py
+COPY docker/atp_avscan.py /usr/local/bin/atp-avscan
+RUN chmod 0755 /usr/local/bin/atp-avscan && chmod -R a+rX /var/lib/clamav /opt/yara
 
 # Expose each venv's entry point on PATH without mixing the venvs.
 RUN ln -s /opt/venvs/semgrep/bin/semgrep              /usr/local/bin/semgrep \

@@ -376,7 +376,8 @@ def result(scan: dict, rubric: dict) -> str:
     parts.append("<h2>Tools</h2><table><thead><tr><th>tool</th><th>version</th></tr></thead>"
                  "<tbody>" + "".join(f"<tr><td>{e(t)}</td><td>{e(v)}</td></tr>"
                                      for t, v in tool_rows(scan["versions"], scan["semgrep_ruleset"],
-                                                           scan["grype_db"])) + "</tbody></table>")
+                                                           scan["grype_db"], scan.get("malware_sigs"))) + "</tbody></table>")
+    parts.append(_malware_html(scan))
     fs = score.get("files_scanned")
     if isinstance(fs, dict) and fs:
         parts.append("<p class=\"muted\">Files scanned: " + ", ".join(
@@ -389,6 +390,27 @@ def result(scan: dict, rubric: dict) -> str:
     if footer:
         parts.append(f'<p class="statement">{e(footer)}</p>')
     return page(f"Result {sha[:12]}", "\n".join(parts))
+
+
+def _malware_html(scan) -> str:
+    """Malware-signature section: database and rules dates, a warning when they are older than 30 days, attribution."""
+    from report.report import MALWARE_ATTRIBUTION, malware_warnings
+    sigs = scan.get("malware_sigs")
+    out = ["<h2>Known malware and hacking-tool signatures</h2>"]
+    if not sigs:
+        out.append("<p>Not run for this scan (ClamAV and YARA results are missing).</p>")
+    else:
+        c, y = sigs.get("clamav") or {}, sigs.get("yara") or {}
+        r = y.get("rules") or {}
+        out.append("<ul><li>ClamAV " + e(c.get("version", "unknown")) + ": signature database version "
+                   + e(c.get("db_version", "unknown")) + ", dated " + e(c.get("db_date") or "unknown") + "</li>"
+                   "<li>YARA " + e(y.get("version", "unknown")) + ": signature-base commit "
+                   + e(str(r.get("commit") or "unknown")[:12]) + ", dated " + e(r.get("commit_date") or "unknown") + "</li>"
+                   "<li>Every submitted file was read as raw bytes, including file types intake refuses. Nothing was run.</li></ul>")
+        for w in malware_warnings(sigs, scan.get("scanned_at"), None):
+            out.append(f'<p class="warn"><strong>Warning:</strong> {e(w)}</p>')
+    out.append(f'<p class="muted">{e(MALWARE_ATTRIBUTION)}</p>')
+    return "".join(out)
 
 
 def _judge_html(doc) -> str:

@@ -52,6 +52,8 @@ def _scan_fn_for(cache_entry):
             if a[1:3] == ["db", "status"]:
                 return ToolRun(0, _DB_STATUS, "")
             return ToolRun(0, _VERSION["grype"] if a[1] == "version" else cache_entry["grype"], "")
+        if a[0] == "atp-avscan":      # real clean output of the rebuilt image (tests/golden/avscan/clean_scan.json)
+            return ToolRun(0, (Path(__file__).parent / "golden" / "avscan" / "clean_scan.json").read_text(encoding="utf-8"), "")
         raise AssertionError(argv)
     return scan_fn
 
@@ -114,7 +116,7 @@ def test_passed_footer_exact_wording(malicious_dir, tmp_path):
     # greeter has no dependency manifest: osv-scanner, syft and grype did not apply, so the
     # footer names only the engines that ran and applied.
     expected = (f"No blocking issues found by tools gitleaks, semgrep, bandit, skillspector, "
-                f"aguara, cisco-skill-scanner on hash {sha} "
+                f"aguara, cisco-skill-scanner, clamav, yara on hash {sha} "
                 f"at date 2026-11-15 00:00 UTC.")
     assert expected in report_md
 

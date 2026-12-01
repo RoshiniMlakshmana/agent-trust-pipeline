@@ -45,6 +45,10 @@ check_tool osv-scanner    "$ATP_PIN_OSV_SCANNER"   osv-scanner --version
 check_tool syft           "$ATP_PIN_SYFT"          syft version
 check_tool grype          "$ATP_PIN_GRYPE"         grype version
 check_tool aguara         "$ATP_PIN_AGUARA"        aguara version
+# ClamAV and YARA come from Debian packages (versions recorded in the image label, not pinned here); check they start,
+# that the baked-in database is readable and that the signature-base rules were compiled.
+if clamscan --version | grep -q '^ClamAV [0-9.]*/[0-9]*/'; then ok "clamav         $(clamscan --version | head -n1)"; else bad "clamav         no database found (clamscan --version)"; fi
+if yara --version >/dev/null 2>&1 && test -s /opt/yara/sb.yarc; then ok "yara          $(yara --version) + compiled signature-base rules"; else bad "yara          missing yara or /opt/yara/sb.yarc"; fi
 check_tool semgrep        "$ATP_PIN_SEMGREP"       semgrep --version
 check_tool bandit         "$ATP_PIN_BANDIT"        bandit --version
 check_tool skill-scanner  "$ATP_PIN_SKILL_SCANNER" skill-scanner --version

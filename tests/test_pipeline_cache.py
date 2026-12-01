@@ -10,7 +10,7 @@ REPO = Path(__file__).resolve().parent.parent
 CACHE = json.loads((REPO / "tests" / "golden" / "pipeline" / "scan_cache.json").read_text(encoding="utf-8"))
 
 _SCAN_ARGV0 = {"gitleaks", "semgrep", "bandit", "skillspector", "aguara",
-               "skill-scanner", "osv-scanner", "syft", "grype"}
+               "skill-scanner", "osv-scanner", "syft", "grype", "atp-avscan"}
 
 
 def _is_scan(argv):
@@ -53,6 +53,8 @@ def _counting_scan_fn(cache_entry, calls, versions=None):
             if a[1:3] == ["db", "status"]:
                 return ToolRun(0, db, "")
             return ToolRun(0, versions["grype"] if a[1] == "version" else cache_entry["grype"], "")
+        if a[0] == "atp-avscan":      # real clean output of the rebuilt image (tests/golden/avscan/clean_scan.json)
+            return ToolRun(0, (Path(__file__).parent / "golden" / "avscan" / "clean_scan.json").read_text(encoding="utf-8"), "")
         raise AssertionError(argv)
     return scan_fn
 

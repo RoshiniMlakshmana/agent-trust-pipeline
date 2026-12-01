@@ -1,6 +1,6 @@
 # Trust-scoring rubric. Weights and deductions are a FIRST PROPOSAL, deliberately kept
 # here (not in code) so they can be tuned without touching logic.
-rubric_version: v1.9
+rubric_version: v1.10
 
 # --- File roles -------------------------------------------------------------
 # A file is "non-runtime" (test/config/lockfile) unless it is referenced by an
@@ -213,3 +213,21 @@ coverage:
     Visual Basic: [".vb"]
     Assembly: [".asm", ".s"]
     Compiled binaries: [".exe", ".dll", ".sys", ".so", ".dylib", ".o", ".a", ".lib", ".class", ".bin"]
+
+# --- Known malware / hacking-tool signatures (v1.10) -------------------------------------------------------------
+# ClamAV and the pinned signature-base YARA rules read EVERY submitted file as raw bytes (including the binaries
+# intake refuses), in the scanner container, never executed. The policy lives here, not in the scanners:
+#   Blocked  = a ClamAV hit on a tool/malware signature (not PUA / heuristic), or a YARA rule scoring >= block_score,
+#              or >= pair_min_rules different YARA rules scoring >= pair_score on the same file.
+#   NotRated = any other YARA match (a single rule below block_score), a ClamAV PUA / heuristic hit, and any YARA
+#              match only in a document or rule file (a README or a .yar file talks ABOUT a tool, it is not the tool).
+#   A missing or broken database / ruleset, or a scan error, is "not evaluated" (incomplete scan), never a pass.
+malware_signatures:
+  block_score: 70
+  pair_score: 60
+  pair_min_rules: 2
+  default_score: 50            # a YARA rule that carries no score
+  stale_days: 30               # database or rules older than this: a warning on the report
+  doc_extensions: [".md", ".markdown", ".txt", ".rst", ".adoc"]
+  rule_extensions: [".yar", ".yara", ".rule", ".rules", ".sig", ".sigma", ".ndb", ".ldb", ".hdb", ".hsb", ".ioc"]
+  clamav_review_prefixes: ["PUA.", "Heuristics."]

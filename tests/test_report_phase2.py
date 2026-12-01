@@ -214,7 +214,7 @@ def test_judge_text_never_appears_in_the_gates_or_outcome():
 
 def test_passed_footer_names_the_tools_including_the_sandbox_check():
     md = build()
-    engines = "gitleaks, semgrep, bandit, skillspector, aguara, cisco-skill-scanner, osv-scanner, syft, grype, sandbox-behaviour"
+    engines = "gitleaks, semgrep, bandit, skillspector, aguara, cisco-skill-scanner, osv-scanner, syft, grype, clamav, yara, sandbox-behaviour"
     assert f"No blocking issues found by tools {engines} on hash {SHA} at date {DATE}." in md
 
 

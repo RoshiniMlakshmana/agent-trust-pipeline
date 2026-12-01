@@ -57,6 +57,7 @@ def load_scan(out_root, sha: str, mkey: str):
         "versions": meta.get("versions") or {},
         "grype_db": meta.get("grype_db") or {},
         "semgrep_ruleset": meta.get("semgrep_ruleset") or "unknown",
+        "malware_sigs": meta.get("malware_sigs"),      # ClamAV database + YARA rules dates (None for older scans)
     }
 
 
