@@ -205,7 +205,9 @@ _ROWS = [
     ("skillspector", "Malicious patterns in the skill", "SkillSpector", ("skillspector",), _HIGH),
     ("aguara", "Prompt injection and data-exfiltration patterns", "Aguara", ("aguara",), _HIGH),
     ("cisco", "Malware signatures and unsafe shell use", "Cisco skill-scanner", ("cisco-skill-scanner",), _HIGH),
-    ("code", "Insecure code patterns", "Semgrep, Bandit", ("semgrep", "bandit"), _HIGH),
+    # Separate rows so one tool's failure never hides the other's result.
+    ("semgrep", "Insecure code patterns", "Semgrep", ("semgrep",), _HIGH),
+    ("bandit", "Insecure Python code patterns", "Bandit", ("bandit",), _HIGH),
     ("secrets", "Hard-coded secrets", "gitleaks", ("gitleaks",), _HIGH),
     ("deps", "Known-vulnerable packages", "osv-scanner, Syft, Grype", ("osv-scanner", "syft", "grype"), _HIGH),
     ("malware", "Known malware or hacking tools", "ClamAV, YARA", ("clamav", "yara"), ("medium",) + _HIGH),
@@ -459,6 +461,11 @@ def checks(scan: dict, rubric: dict) -> list:
                     row.update(risk="no", where=_where([_loc(f) for f in fs]), meaning=note)
                 else:
                     row.update(risk="no", where="All files", meaning="Nothing was found.")
+                # partial coverage inside an engine that ran (e.g. Bandit: files it could not parse): say so
+                parts = [e for e in ne if e.get("engine") in group and e.get("check") == "parse"]
+                if parts:
+                    row["meaning"] += " " + " ".join(str(e.get("reason", "")).split(" (partial coverage)")[0]
+                                                     + " (partial coverage)." for e in parts)
         row["risk_word"] = _RISK_WORD[row["risk"]]
         rows.append(row)
     return rows

@@ -132,7 +132,7 @@ def test_low_and_info_findings_are_not_counted_as_a_risk():
 
 def test_where_lists_up_to_three_places_then_a_count():
     fs = [finding("bandit", "high", f"f{i}.py", i + 1) for i in range(5)]
-    assert row(summary.checks(scan(fnd=fs), RUBRIC), "code")["where"] == "f0.py:1, f1.py:2, f2.py:3 (+2 more)"
+    assert row(summary.checks(scan(fnd=fs), RUBRIC), "bandit")["where"] == "f0.py:1, f1.py:2, f2.py:3 (+2 more)"
 
 
 def test_an_engine_that_did_not_finish_is_never_shown_as_no_risk():

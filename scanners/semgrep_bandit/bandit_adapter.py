@@ -54,8 +54,10 @@ def _taxonomy(issue_cwe) -> list:
 
 
 def files_scanned(raw: dict) -> int:
-    """Number of files Bandit reports having scanned (per-file `metrics` entries)."""
-    return len([k for k in (raw.get("metrics") or {}) if k != "_totals"])
+    """Number of files Bandit analysed: per-file `metrics` entries, minus the files it lists in `errors` (Bandit
+    also adds a metrics entry for a file it could not parse)."""
+    errored = {str(e.get("filename") or "") for e in raw.get("errors") or []}
+    return len([k for k in (raw.get("metrics") or {}) if k != "_totals" and k not in errored])
 
 
 def normalize_findings(raw: dict, engine_version: str, *, mount: str = TARGET_MOUNT) -> list:
@@ -86,7 +88,9 @@ def _default_version_fn(image: str, scan_fn) -> str:
 def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIMEOUT,
         mount: str = TARGET_MOUNT, scan_fn=docker_scan, version_fn=None) -> ScanResult:
     """Run Bandit on target_dir. Crash/timeout -> not_evaluated, never an empty pass."""
-    argv = ["bandit", "-f", "json", "-r", mount, "--exit-zero"]
+    # -q: Bandit 1.9 otherwise prints a progress bar ("Working... ━━━ 100%") on stdout before the JSON on large
+    # targets (tests/golden/bandit/progress-bar-prefix.txt), which made the whole engine "unparsable" on LaZagne.
+    argv = ["bandit", "-q", "-f", "json", "-r", mount, "--exit-zero"]
     try:
         result = scan_fn(argv, target_dir, timeout, image=image, network="none", mount=mount)
     except ToolTimeout as exc:
@@ -100,15 +104,52 @@ def run(target_dir, *, image: str = DEFAULT_IMAGE, timeout: float = DEFAULT_TIME
         return ScanResult([], [not_evaluated(ENGINE, f"exit code {result.returncode}: {tail[0]}")])
 
     try:
-        raw = json.loads(result.stdout or "{}")
+        raw = json.loads(_json_part(result.stdout or "{}"))
     except json.JSONDecodeError as exc:
         return ScanResult([], [not_evaluated(ENGINE, f"unparsable JSON output: {exc}")])
     if not isinstance(raw, dict) or "results" not in raw:
         return ScanResult([], [not_evaluated(ENGINE, "unexpected JSON output (no results)")])
 
+    # Files Bandit could not parse (e.g. Python 2) are skipped by Bandit itself and listed in `errors`. They are
+    # partial coverage (a `check` entry, rule 4: shown as not evaluated); the engine failed only if it analysed nothing.
+    bad = unparsed_files(raw, mount)
+    analysed = files_scanned(raw)
+    if bad and analysed == 0:
+        return ScanResult([], [not_evaluated(ENGINE, "no file could be analysed: " + _parse_note(bad))])
+    partial = [not_evaluated(ENGINE, _parse_note(bad, partial=True), check="parse")] if bad else []
+
     try:
         version = version_fn() if version_fn else _default_version_fn(image, scan_fn)
     except (ToolTimeout, ToolError) as exc:
         return version_probe_failed(ENGINE, exc)
-    return ScanResult(normalize_findings(raw, version, mount=mount), [],
-                      summary={"files_scanned": {ENGINE: files_scanned(raw)}})
+    return ScanResult(normalize_findings(raw, version, mount=mount), partial,
+                      summary={"files_scanned": {ENGINE: analysed}})
+
+
+def _json_part(stdout: str) -> str:
+    """The JSON document in Bandit's stdout, skipping any non-JSON lines printed before it (a progress bar)."""
+    if stdout.lstrip().startswith("{"):
+        return stdout
+    for i, line in enumerate(stdout.splitlines(keepends=True)):
+        if line.startswith("{"):
+            return "".join(stdout.splitlines(keepends=True)[i:])
+    return stdout
+
+
+def unparsed_files(raw: dict, mount: str = TARGET_MOUNT) -> list:
+    """Repo-relative paths Bandit reported as errors (could not parse), in order, without duplicates."""
+    prefix = mount.rstrip("/") + "/"
+    out = []
+    for e in raw.get("errors") or []:
+        name = str(e.get("filename") or "")
+        name = name[len(prefix):] if name.startswith(prefix) else name
+        if name and name not in out:
+            out.append(name)
+    return out
+
+
+def _parse_note(bad: list, partial: bool = False, limit: int = 5) -> str:
+    n = len(bad)
+    shown = ", ".join(bad[:limit]) + (f" (+{n - limit} more)" if n > limit else "")
+    return f"{n} file{'s' if n != 1 else ''} could not be parsed" + (" (partial coverage)" if partial else "") \
+        + f": {shown}"
