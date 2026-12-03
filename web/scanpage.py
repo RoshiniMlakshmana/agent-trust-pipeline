@@ -122,8 +122,16 @@ def judge_card_html(notes, dated) -> str:
     if rest:
         more = (f'<details class="advanced"><summary>Show {len(rest)} more</summary><ul>'
                 + "".join(f"<li>{e(x)}</li>" for x in rest) + "</ul></details>")
+    blocks = ""
+    for st in notes.get("structured") or []:
+        blocks += "".join(
+            f'<p><strong>{e(label)}:</strong> {e(v)}</p>' if not isinstance(v, list) else
+            f'<p><strong>{e(label)}:</strong></p><ul>' + "".join(f"<li>{e(x)}</li>" for x in v) + "</ul>"
+            for label, v in st["parts"])
+    if blocks:
+        blocks += '<p class="muted">Advisory only: this summary never changes the verdict.</p>'
     return (f'<div class="card judge"><h2 class="plain">AI judge notes{dated or ""}</h2>'
-            f'<p><span class="pill running">{e(notes["pill"])}</span></p><ul>'
+            f'<p><span class="pill running">{e(notes["pill"])}</span></p>' + blocks + "<ul>"
             + "".join(f"<li>{e(x)}</li>" for x in shown) + "</ul>" + more + "</div>")
 
 
@@ -137,13 +145,21 @@ def _table(rows: list) -> str:
     return f'<div class="tablewrap"><table class="checks"><thead>{head}</thead><tbody>{body}</tbody></table></div>'
 
 
+def verdict_html(v: dict) -> str:
+    """The verdict sentence(s): one paragraph for one reason, a list for several, so no reason is hidden."""
+    reasons = list(v.get("reasons") or [v["sentence"]])
+    if len(reasons) == 1:
+        return f"<p>{e(reasons[0])}</p>"
+    return "<p>Reasons:</p><ul>" + "".join(f"<li>{e(r)}</li>" for r in reasons) + "</ul>"
+
+
 def _untrusted(job, scan: dict, model: dict) -> str:
     """The files in the output folder could not be tied to this scan: only the verdict, why, and the listing line."""
     from listing.states import LABELS
     v = summary.verdict(scan)
     quarantine = LABELS.get(job.listing_state, job.listing_state) if job.listing_state else "Not listed (no listing created)"
     return (f'<div class="card complete"><strong>The scan finished</strong> · {e(steps.fmt_secs(model["elapsed"]))}</div>'
-            f'<div class="banner {e(v["key"])}"><div class="banner-title">{e(v["title"])}</div><p>{e(v["sentence"])}</p>'
+            f'<div class="banner {e(v["key"])}"><div class="banner-title">{e(v["title"])}</div>{verdict_html(v)}'
             f'<p class="banner-row"><span>Hygiene grade: none (not rated)</span><span>Quarantine: {e(quarantine)}</span></p></div>')
 
 
@@ -175,7 +191,7 @@ def _result(job, scan: dict, rubric: dict, model: dict) -> str:
     parts = [
         top,
         f'<div class="banner {e(v["key"])}"><div class="banner-title">{e(v["title"])}</div>'
-        f'<p>{e(v["sentence"])}</p>'
+        f'{verdict_html(v)}'
         f'<p class="banner-row"><span>Hygiene grade: {e(summary.hygiene_text(scan, grade))}</span>'
         f'<span>Quarantine: {e(quarantine)}</span><span>{e(signed)}</span></p>'
         f'<p class="muted">{e(summary.GRADE_EXPLAIN)}</p></div>',

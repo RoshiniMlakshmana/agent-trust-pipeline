@@ -413,6 +413,17 @@ def _malware_html(scan) -> str:
     return "".join(out)
 
 
+def _structured_html(st) -> str:
+    if not st:
+        return ""
+    from report.report import structured_lines
+    out = ""
+    for label, v in structured_lines(st):
+        out += (f"<br><strong>{e(label)}:</strong> " + (f"{e(v)}" if not isinstance(v, list) else
+                "<ul>" + "".join(f"<li>{e(x)}</li>" for x in v) + "</ul>"))
+    return out
+
+
 def _judge_html(doc) -> str:
     """The advisory AI-judge section (same content as report.md). Every value escaped."""
     view = judge_view(doc)
@@ -429,7 +440,7 @@ def _judge_html(doc) -> str:
         + (f" — {e(j['reason'])}" if j["reason"] else "")
         + (" — secondary judge: per-finding triage ignored; only its threat verdict and "
            "missed issues are used" if j.get("role") == "secondary" else "")
-        + (f"<br>summary: {e(j['summary'])}" if j["summary"] else "") + "</li>"
+        + (f"<br>summary: {e(j['summary'])}" if j["summary"] else "") + _structured_html(j.get("structured")) + "</li>"
         for j in view["judges"]) + "</ul>")
     parts.append(f"<p><strong>AI-flagged (advisory):</strong> {e(view['ai_flagged'])}</p>")
     if view.get("low_confidence"):

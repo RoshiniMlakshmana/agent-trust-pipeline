@@ -244,6 +244,30 @@ def _judge_text(text, limit=_JUDGE_TEXT_MAX):
     return t if limit is None or len(t) <= limit else t[:limit] + "…"
 
 
+STRUCTURED_LABELS = (("what_it_is", "What it is"), ("main_risks", "Main risks"),
+                     ("likely_false_alarms", "Likely false alarms"), ("reviewer_checks", "What a reviewer should check"))
+
+
+def _structured_view(st):
+    """The consolidated judge summary, every text masked and capped; None for older judge.json files without one."""
+    if not isinstance(st, dict) or not st.get("what_it_is"):
+        return None
+    out = {"what_it_is": _judge_text(st.get("what_it_is"), 400)}
+    for key in ("main_risks", "likely_false_alarms", "reviewer_checks"):
+        out[key] = [_judge_text(x, 200) for x in (st.get(key) or []) if x]
+    return out
+
+
+def structured_lines(st):
+    """[(label, text-or-list)] for a structured summary, empty sections left out."""
+    rows = []
+    for key, label in STRUCTURED_LABELS:
+        v = st.get(key)
+        if v:
+            rows.append((label, v))
+    return rows
+
+
 def _role_of(roles, path):
     r = (roles or {}).get(path)
     return r.get("role") if isinstance(r, dict) else r
@@ -268,7 +292,8 @@ def judge_view(doc, roles=None):
                        "timestamp": r.get("timestamp", "?"),
                        "prompt_sha256": r.get("prompt_sha256", "?"),
                        "reason": _judge_text(r.get("reason")) if r.get("reason") else "",
-                       "summary": _judge_text(v.get("summary"), None) if v else ""})
+                       "structured": _structured_view(v.get("structured")),
+                       "summary": "" if v.get("structured") else (_judge_text(v.get("summary"), None) if v else "")})
         if role == "secondary":
             v = dict(v, finding_assessments=[])
         for a in v.get("finding_assessments", []):
@@ -343,7 +368,14 @@ def judge_section_md(doc, roles=None):
         if j["role"] == "secondary":
             line += " — secondary judge: per-finding triage ignored; only its threat verdict and missed issues are used"
         L.append(line)
-        if j["summary"]:
+        if j.get("structured"):
+            for label, v in structured_lines(j["structured"]):
+                if isinstance(v, list):
+                    L.append(f"  - **{label}:**")
+                    L += [f"    - {_md(x)}" for x in v]
+                else:
+                    L.append(f"  - **{label}:** {_md(v)}")
+        elif j["summary"]:
             L.append(f"  - summary: {_md(j['summary'])}")
     L += ["", f"AI-flagged (advisory): {view['ai_flagged']}", ""]
     if view["low_confidence"]:

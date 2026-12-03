@@ -85,7 +85,7 @@ bash scripts/start_ui_full.sh         # from Git Bash; it re-runs itself inside 
 ```
 
 Open **http://127.0.0.1:8000/** in **Chrome or Edge** (a normal browser tab, not a preview pane inside another app).
-The UI is a permanent, enabled systemd unit (`atp-ui-web`): it keeps running after the terminal closes and starts with WSL. After a reboot run `scriptsstart_all.ps1` (Desktop shortcut "Start Agent Trust UI"). It listens on 127.0.0.1 only. Stop it with
+The UI is a permanent, enabled systemd unit (`atp-ui-web`): it keeps running after the terminal closes and starts with WSL. After a reboot run `scripts\start_all.ps1` (Desktop shortcut "Start Agent Trust UI"). It listens on 127.0.0.1 only. Stop it with
 `wsl -d Ubuntu -u root -- systemctl stop atp-ui-web`. Another port: `PORT=8080 bash scripts/start_ui_full.sh`.
 
 ## 6. Scan something

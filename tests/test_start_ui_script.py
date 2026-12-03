@@ -68,12 +68,11 @@ def test_a_dedicated_system_user_is_created_with_no_login_and_only_the_docker_gr
 
 
 def test_the_ui_is_started_confined_not_as_root():
-    assert "systemd-run" in TEXT and "--uid=" in TEXT and "--gid=" in TEXT
+    assert "User=$UI_USER" in TEXT and "Group=$UI_USER" in TEXT                    # the permanent unit runs as the UI user
     for prop in ("SupplementaryGroups=docker", "NoNewPrivileges=yes", "CapabilityBoundingSet=", "ProtectSystem=strict",
                  "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6"):
         assert prop in TEXT, prop
-    last = [l for l in TEXT.splitlines() if l.strip() and not l.lstrip().startswith("#")][-1]
-    assert last.startswith('"${RUN[@]}"') and "-m web" in last        # the final command runs through the unit
+    assert re.search(r"^ExecStart=\$VENV/bin/python -m web ", TEXT, re.M)          # the web module is started by the unit
     assert 'exec "$VENV/bin/python"' not in TEXT                     # never started directly as root
 
 
@@ -86,7 +85,7 @@ def test_the_repo_is_read_only_for_the_ui_and_only_the_output_root_is_writable()
 def test_the_python_environment_is_root_owned_so_the_ui_cannot_change_its_own_code():
     assert "/opt/atp-ui-venv" in TEXT
     install = TEXT.index("--require-hashes")
-    assert install < TEXT.index("systemd-run")                         # installed by root before the drop
+    assert install < TEXT.index('cat > "$UNIT_FILE.new"')              # installed by root before the unit is written
 
 
 def test_an_unwritable_output_root_stops_the_start_instead_of_falling_back_to_the_repository():
@@ -94,12 +93,12 @@ def test_an_unwritable_output_root_stops_the_start_instead_of_falling_back_to_th
 
 
 def test_docker_access_is_checked_as_the_ui_user_before_starting():
-    assert "setpriv" in TEXT and TEXT.index("setpriv") < TEXT.index("systemd-run")
+    assert "setpriv" in TEXT and TEXT.index("setpriv") < TEXT.index('cat > "$UNIT_FILE.new"')
 
 
 def test_the_unit_loads_the_judge_key_by_environment_file_and_has_no_environment_line_for_it():
-    assert '--property=EnvironmentFile="$JUDGE_ENV"' in TEXT
-    assert "--setenv=NVIDIA_API_KEY" not in TEXT                               # so `systemctl cat` cannot show it
+    assert "EnvironmentFile=$JUDGE_ENV" in TEXT
+    assert "Environment=NVIDIA_API_KEY" not in TEXT and "--setenv=NVIDIA_API_KEY" not in TEXT   # so `systemctl cat` cannot show it
 
 
 def test_the_judge_env_file_is_created_root_owned_mode_600_empty_and_never_overwritten():
@@ -110,12 +109,14 @@ def test_the_judge_env_file_is_created_root_owned_mode_600_empty_and_never_overw
     assert "echo" in block and "NVIDIA_API_KEY=$" not in block
 
 
-def test_the_script_cleans_up_the_unit_on_exit():
-    assert "systemctl stop" in TEXT and "trap" in TEXT and "atp-ui-web" in TEXT
+def test_the_unit_is_permanent_enabled_and_not_stopped_when_the_script_exits():
+    """Changed from the transient systemd-run unit (stopped by a trap when the launching shell ended) to a permanent unit."""
+    assert "systemctl enable" in TEXT and "WantedBy=multi-user.target" in TEXT and "atp-ui-web" in TEXT
+    assert "trap " not in TEXT and "systemd-run" not in TEXT
 
 
 def test_the_unit_starts_in_the_repository_so_the_web_module_is_found():
-    assert re.search(r'--working-directory="?\$REPO"?', TEXT)
+    assert re.search(r"^WorkingDirectory=\$REPO$", TEXT, re.M)
 
 
 def test_the_output_root_is_on_the_wsl_disk_and_a_windows_drive_is_refused():
@@ -128,7 +129,7 @@ def test_the_output_root_is_on_the_wsl_disk_and_a_windows_drive_is_refused():
 
 
 def test_the_unit_gets_the_output_root_by_environment_and_it_is_the_one_writable_place():
-    assert '--setenv=ATP_OUT="$OUT"' in TEXT and '--property=ReadWritePaths="$OUT"' in TEXT
+    assert "Environment=ATP_OUT=$OUT" in TEXT and "ReadWritePaths=$OUT " in TEXT
 
 
 def test_the_script_points_at_the_one_time_migration_of_older_results():
@@ -139,8 +140,7 @@ def test_the_script_points_at_the_one_time_migration_of_older_results():
 
 def test_the_unit_loads_signing_settings_from_the_root_owned_env_file():
     assert "/etc/atp-ui/signing.env" in TEXT
-    assert "EnvironmentFile=" in TEXT
-    assert "--property=EnvironmentFile=" in TEXT.replace('"', "")
+    assert "EnvironmentFile=$SIGNING_ENV" in TEXT
 
 
 def test_the_env_file_is_created_root_owned_mode_600_with_an_empty_password_and_never_overwritten():

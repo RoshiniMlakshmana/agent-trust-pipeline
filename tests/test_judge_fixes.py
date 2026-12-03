@@ -251,7 +251,7 @@ def test_findings_are_chunked_not_truncated(monkeypatch, tmp_path):
     j = jc.NvidiaJudge(load_config()["nvidia"], transport=t, clock=clock.now, sleep=clock.sleep)
     doc = run_judges([j], intake=_intake(["a.py"]), findings=_findings(n), root=_tree(tmp_path),
                      manifest_key="no-manifest")
-    assert len(t.calls) == 3
+    assert len(t.calls) == 3 + 1                                  # 3 chunk calls + the one consolidation call
     assert doc["findings_not_shown"] == 0
     assert len(doc["findings_shown"]) == n
     assert [c["findings"] for c in doc["chunks"]] == [CHUNK_SIZE, CHUNK_SIZE, 10]
@@ -290,7 +290,7 @@ def test_chunks_have_distinct_cache_keys(monkeypatch, tmp_path):
                 manifest_key="no-manifest")
     run_judges([j], **args)
     run_judges([j], **args)
-    assert len(t.calls) == 2                                      # 2 chunks, then both cached
+    assert len(t.calls) == 2 + 2                                  # 2 chunks, then both cached; the consolidation call is made each run
     assert len(list((tmp_path / "c").glob("*.json"))) == 2
 
 

@@ -225,11 +225,8 @@ def test_agreement_needs_two_evaluated_judges():
 
 
 def test_mask_wording():
-    out = mask_wording("This is SAFE, unsafe, secure, insecure and approved.")
-    low = out.lower()
-    for w in BANNED:
-        assert w not in low
-    assert "[wording removed]" in out
+    out = mask_wording("This is SAFE, secure and approved; unsafe, insecure, security and secured stay.")
+    assert out == "This is [wording removed], [wording removed] and [wording removed]; unsafe, insecure, security and secured stay."
 
 
 # ---------------------------------------------------------------------------
@@ -274,7 +271,9 @@ def test_hostile_valid_verdict_changes_nothing(tmp_path, malicious_dir, monkeypa
     judge, t = _fake_nvidia(monkeypatch, [json.dumps(HOSTILE)])
     out_dir, score, report = _run_curl(tmp_path, malicious_dir, "b", judge=[judge])
     is_probe = lambda c: "You summarise files" in json.dumps(c["body"]["messages"][0])      # noqa: E731  (the advisory summarise probe)
-    assert len([c for c in t.calls if not is_probe(c)]) == 1                                  # one judge request
+    is_consolidation = lambda c: "You write ONE short review summary" in json.dumps(c["body"]["messages"][0])   # noqa: E731
+    assert len([c for c in t.calls if not is_probe(c) and not is_consolidation(c)]) == 1      # one judge request
+    assert 1 <= len([c for c in t.calls if is_consolidation(c)]) <= 2                         # the consolidation: one try, at most one retry
     assert 1 <= len([c for c in t.calls if is_probe(c)]) <= 2                                 # the probe: one try and at most one retry
     assert score == base_score and score["gate"] == "Blocked"
     for name in ("score.json", "findings.json", "intake.json"):

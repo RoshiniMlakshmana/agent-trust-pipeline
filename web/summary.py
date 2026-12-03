@@ -88,17 +88,54 @@ def verdict(scan: dict) -> dict:
                             "verdict can be given; a person needs to review it."}
     gate = effective(scan).get("gate")
     title = _GATE_TITLE.get(gate, REVIEW)
-    sentence = next((RULE_SENTENCES[r] for r in _rules(scan) if r in RULE_SENTENCES), None)
-    if gate == "Passed" or sentence is None:
-        sentence = _GENERIC.get(gate, _GENERIC["NotRated"])
-    elif "insufficient_code_coverage" in _rules(scan):
-        if "malware_signature_needs_review" in _rules(scan) and "insufficient_code_coverage" in RULE_SENTENCES:
-            sentence = RULE_SENTENCES["insufficient_code_coverage"]       # the coverage reason leads; the match is a second reason
-        langs = [l["name"] for l in ((scan.get("score") or {}).get("code_coverage") or {}).get("languages", [])
-                 if not l.get("analysed")]
-        if langs:
-            sentence += " Languages we could not analyse: " + ", ".join(langs) + "."
-    return {"title": title, "key": _KEYS[title], "sentence": sentence, "gate": gate}
+    reasons = [] if gate == "Passed" else _reasons(scan)
+    if not reasons:
+        reasons = [_GENERIC.get(gate, _GENERIC["NotRated"])]
+    return {"title": title, "key": _KEYS[title], "sentence": reasons[0], "reasons": reasons, "gate": gate}
+
+
+def _detail(scan: dict, rule: str) -> str:
+    """A short where/what for a reason, from the gate triggers or the findings (never scanned text beyond names)."""
+    import re
+    trig = list((effective(scan).get("gate_reason") or {}).get("triggers") or [])
+    if rule == "corroborated_high_needs_review":
+        found = [m.group(0) for t in trig for m in [re.match(r"high from \d+ engines on [^:]+", t)] if m]
+        return f" ({found[0]}{' and others' if len(found) > 1 else ''})" if found else ""
+    if rule == "single_engine_critical_needs_review":
+        found = [m.group(1) for t in trig for m in [re.search(r"@ (\S+)", t)] if m]
+        return f" (in {found[0]}{' and others' if len(found) > 1 else ''})" if found else ""
+    if rule in ("known_malware_signature", "malware_signature_needs_review"):
+        names = list(dict.fromkeys(f"{f['rule_id']} in {f['file']}" for f in (scan.get("findings") or [])
+                                   if f.get("engine") in ("clamav", "yara") and f.get("severity") in ("critical", "medium")))
+        return (" (" + "; ".join(names[:3]) + (f"; and {len(names) - 3} more" if len(names) > 3 else "") + ")") if names else ""
+    return ""
+
+
+def _reasons(scan: dict) -> list:
+    """EVERY reason that produced the verdict, one plain sentence each, in rule order (coverage first when a signature
+    match needs review too)."""
+    rules = _rules(scan)
+    order = list(rules)
+    if "malware_signature_needs_review" in order and "insufficient_code_coverage" in order:
+        order.remove("insufficient_code_coverage")
+        order.insert(0, "insufficient_code_coverage")
+    out = []
+    for r in order:
+        s = RULE_SENTENCES.get(r)
+        if not s:
+            continue
+        if r == "insufficient_code_coverage":
+            langs = [l["name"] for l in ((scan.get("score") or {}).get("code_coverage") or {}).get("languages", [])
+                     if not l.get("analysed")]
+            if langs:
+                s += " Languages we could not analyse: " + ", ".join(langs) + "."
+        else:
+            d = _detail(scan, r)
+            if d:
+                s = s.rstrip(".") + d + "."
+        if s not in out:
+            out.append(s)
+    return out
 
 
 GRADE_EXPLAIN = ("The verdict says whether a blocking risk was found. The hygiene grade summarises lower-level "
@@ -406,7 +443,10 @@ def checks(scan: dict, rubric: dict) -> list:
             else:
                 fs = [f for f in findings if f.get("engine") in group]
                 hi = [f for f in fs if f.get("severity") in risk_sev]
-                if hi:
+                if hi and key == "malware":
+                    row.update(risk="yes", where=_where([_loc(f) for f in hi]),
+                               meaning=_malware_meaning(hi, (rubric or {}).get("malware_signatures") or {}))
+                elif hi:
                     sev = "critical" if any(f.get("severity") == "critical" for f in hi) else "serious"
                     row.update(risk="yes", where=_where([_loc(f) for f in hi]),
                                meaning=f"{len(hi)} {sev} finding(s): " + explain(hi))
@@ -422,6 +462,34 @@ def checks(scan: dict, rubric: dict) -> list:
         row["risk_word"] = _RISK_WORD[row["risk"]]
         rows.append(row)
     return rows
+
+
+def _malware_meaning(hits: list, cfg: dict, limit: int = 3) -> str:
+    """One plain sentence per signature: the real ClamAV signature / YARA rule name, the file, and what it means. Never the
+    generic keyword sentence."""
+    from pathlib import PurePosixPath
+    docs, rules_ = set(cfg.get("doc_extensions", [])), set(cfg.get("rule_extensions", []))
+    seen, items = set(), []
+    for f in hits:
+        key = (f.get("engine"), f.get("rule_id"), f.get("file"))
+        if key in seen:
+            continue
+        seen.add(key)
+        name, where = f.get("rule_id"), f.get("file") or "unknown file"
+        ext = PurePosixPath(str(where).replace("\\", "/")).suffix.lower()
+        pua = f.get("engine") == "clamav" and f.get("severity") != "critical"
+        what = ("potentially unwanted program signature" if pua else "known hacking-tool or malware signature")
+        if f.get("severity") == "critical":
+            tail = f"in {where} - this blocks listing"
+        elif f.get("engine") == "yara" and ext in docs:
+            tail = f"in {where} - documentation only, so needs review"
+        elif f.get("engine") == "yara" and ext in rules_:
+            tail = f"in {where} - a rule file only, so needs review"
+        else:
+            tail = f"in {where} - a weak or single match, so needs review"
+        items.append(f"Matches {what} {name} ({tail})")
+    text = "; ".join(items[:limit])
+    return text + (f"; and {len(items) - limit} more" if len(items) > limit else "") + "."
 
 
 def _sandbox_row(key, state, b, rules) -> dict:
@@ -556,13 +624,15 @@ def judge_notes(scan: dict):
     from report.report import judge_view
     v = judge_view(doc, scan.get("roles"))
     lines = [f"{j['provider']}: {j['summary']}" for j in v["judges"] if j.get("summary")]
+    structured = [{"provider": j["provider"], "parts": __import__("report.report", fromlist=["x"]).structured_lines(j["structured"])}
+                  for j in v["judges"] if j.get("structured")]
     for m in v["missed"]:                                  # runtime first, test-code notes after (judge_view orders them)
         where = f"{m['file']}:{m['line']}" if m.get("line") else m["file"]
         lines.append(f"Possible extra issue at {where}{' (in test code)' if m['in_test'] else ''}: "
                      f"{m['severity_label']} — {m['description']}")
-    if not lines:
+    if not lines and not structured:
         lines = ["The judge raised nothing beyond the tools' findings."]
-    return {"pill": JUDGE_PILL, "lines": lines, "providers": v["providers"]}
+    return {"pill": JUDGE_PILL, "lines": lines, "providers": v["providers"], "structured": structured}
 
 
 def footer(scan: dict) -> dict:
