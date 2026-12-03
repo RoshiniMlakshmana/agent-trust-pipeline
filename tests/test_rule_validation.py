@@ -332,6 +332,7 @@ def _scanner_image_available():
         return False
 
 
+@pytest.mark.integration
 @pytest.mark.skipif(not _scanner_image_available(), reason="scanner image not available (e.g. inside the test container)")
 def test_real_semgrep_in_scanner_image(tmp_path):
     d = make_semgrep_draft(tmp_path / "d")

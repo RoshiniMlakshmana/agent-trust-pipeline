@@ -1,5 +1,7 @@
 # Agent Trust Pipeline
 
+[![CI](https://github.com/RoshiniMlakshmana/agent-trust-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/RoshiniMlakshmana/agent-trust-pipeline/actions/workflows/ci.yml)
+
 Prototype trust-scoring pipeline for an AI agent marketplace. A seller submits an AI
 agent, agent skill or MCP server; the pipeline scans it and produces a gate result, a
 grade and an evidence card that a buyer could read before buying.

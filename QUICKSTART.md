@@ -144,3 +144,7 @@ list". Only public GitHub repositories, folders and zips are supported. Never ex
   repository's `fixtures` folder only if you understand the risk, or skip those fixtures.
 - **"scanner image not found" or "runtime runsc-trace is not reachable".** Run steps 1 and 2 of the install again.
   Without gVisor the sandbox does not run and results end in Needs human review, never Passed.
+
+## Tests
+
+GitHub Actions runs the fast tests on every push and pull request (`pytest -m "not integration"`, no secrets, no network). Tests that need the Docker image, gVisor, ClamAV/YARA or the network are marked `integration`; run them locally, with the scanner image built, using `python -m pytest -m integration`.

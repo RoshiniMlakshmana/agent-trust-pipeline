@@ -39,12 +39,18 @@ def env(tmp_path):
     manifests = tmp_path / "manifests"
     (manifests / "benign").mkdir(parents=True)
     shutil.copy(REPO / "manifests" / "benign" / "greeter.json", manifests / "benign" / "greeter.json")
-    return {"targets": targets, "out": out, "manifests": manifests}
+    e = {"targets": targets, "out": out, "manifests": manifests, "_apps": []}
+    yield e
+    for app in e["_apps"]:                       # a scan job started by the test must not outlive it (it would run unpatched code)
+        deadline = time.time() + 30
+        while time.time() < deadline and any(j.status not in ("done", "error") for j in app.state.jobs.all()):
+            time.sleep(0.05)
 
 
 def _client(env, runner=_scan_runner):
     app = create_app(repo_root=REPO, targets_root=env["targets"], out_root=env["out"],
                      manifests_root=env["manifests"], runner=runner)
+    env.setdefault("_apps", []).append(app)
     return TestClient(app, base_url=BASE), app
 
 
