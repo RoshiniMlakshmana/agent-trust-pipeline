@@ -162,8 +162,11 @@ def test_python_projects_are_still_python(tmp_path):
 
 
 def test_type_detection_knows_package_json():
-    assert exercise.detect_type(ROOT / "targets" / "mcp-servers" / "src" / "memory") \
-        in ("mcp", "")            # "mcp" once the target is cloned; "" on a bare checkout
+    target = ROOT / "targets" / "mcp-servers" / "src" / "memory"
+    if not target.is_dir():
+        import pytest
+        pytest.skip("targets/mcp-servers is not cloned here (a bare checkout, e.g. CI)")
+    assert exercise.detect_type(target) in ("mcp", "")
 
 
 def test_detect_type_package_json_is_mcp(tmp_path):
