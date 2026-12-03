@@ -6,7 +6,8 @@
 #   PORT=8080 bash scripts/start_ui_full.sh
 #   (PowerShell: wsl -d Ubuntu -u root -- bash /mnt/c/Users/<you>/agent-trust-pipeline/scripts/start_ui_full.sh)
 #
-# Then open http://127.0.0.1:8000/ . WSL2 forwards that loopback port to Windows. Stop it with Ctrl+C or
+# Then open http://127.0.0.1:8000/ . WSL2 forwards that loopback port to Windows. The UI is a permanent, enabled systemd unit
+# (atp-ui-web): it keeps running after this script ends and starts with WSL. Stop it with
 # `wsl -d Ubuntu -u root -- systemctl stop atp-ui-web`.
 #
 # Why inside the Ubuntu WSL distro: the Phase 2 sandbox needs the native Docker engine that has the gVisor runtime
@@ -107,6 +108,8 @@ as_ui() {
     env HOME="$UI_HOME" "$@"
 }
 
+# Right after the distro starts, Docker Desktop's integration socket can take a while to appear: wait for it (up to 2 minutes).
+for _ in $(seq 1 60); do as_ui docker info >/dev/null 2>&1 && break; sleep 2; done
 as_ui docker info >/dev/null 2>&1 || die "$UI_USER cannot reach docker (is Docker Desktop's WSL integration on?)"
 as_ui docker image inspect agent-trust-scanners:phase1 >/dev/null 2>&1 \
   || die "scanner image agent-trust-scanners:phase1 not found: run scripts/build_scanner_image.sh first"
@@ -142,23 +145,68 @@ if [ -d "$REPO/out" ] && [ -z "$(ls -A "$OUT" 2>/dev/null | grep -v '^\.work$')"
   echo "NOTE: $OUT is empty but $REPO/out has older results; copy them once with: python3 $REPO/scripts/migrate_out.py" >&2
 fi
 
+# The UI runs as a PERMANENT, enabled systemd unit (/etc/systemd/system/atp-ui-web.service), not a transient
+# one-shot transient unit: a transient unit lives only as long as the shell that started it and vanished with it (the UI "kept
+# dying"). The unit starts whenever the distro boots (WantedBy=multi-user.target), restarts on failure, and keeps running
+# after this script and its terminal exit. Same hardening as before: unprivileged user, no new privileges, empty capability
+# set, read-only filesystem except the output root, judge/signing settings from the root-owned EnvironmentFile= files.
 # Deterministic git identity; never read host git config (intake clones submissions with hooks disabled).
-systemctl stop "$UNIT" >/dev/null 2>&1 || true
+UNIT_FILE="/etc/systemd/system/$UNIT.service"
+systemctl stop "$UNIT" >/dev/null 2>&1 || true            # also clears an old transient unit of the same name
 systemctl reset-failed "$UNIT" >/dev/null 2>&1 || true
-trap 'systemctl stop "$UNIT" >/dev/null 2>&1 || true' EXIT INT TERM
+cat > "$UNIT_FILE.new" <<EOF
+[Unit]
+Description=Agent Trust Pipeline web UI (full flow)
+After=network.target local-fs.target
+StartLimitIntervalSec=0
 
-RUN=(systemd-run --quiet --collect --wait --pipe --unit="$UNIT" --uid="$UI_USER" --gid="$UI_USER"
-  --property=SupplementaryGroups=docker --property=NoNewPrivileges=yes --property=CapabilityBoundingSet=
-  --property=ProtectSystem=strict --property=ProtectKernelModules=yes --property=ProtectControlGroups=yes
-  --property="RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6" --property=RestrictSUIDSGID=yes
-  --property=LockPersonality=yes
-  --working-directory="$REPO"
-  --property=ReadOnlyPaths="$REPO" --property=ReadWritePaths="$OUT" --property=ReadWritePaths="$UI_HOME"
-  --setenv=HOME="$UI_HOME" --setenv=TMPDIR="$OUT/.work/tmp" --setenv=ATP_OUT="$OUT" --setenv=PYTHONDONTWRITEBYTECODE=1
-  --setenv=GIT_AUTHOR_NAME=atp --setenv=GIT_AUTHOR_EMAIL=atp@example.invalid
-  --setenv=GIT_COMMITTER_NAME=atp --setenv=GIT_COMMITTER_EMAIL=atp@example.invalid
-  --setenv=GIT_CONFIG_NOSYSTEM=1 --setenv=GIT_CONFIG_GLOBAL=/dev/null
-  --property=EnvironmentFile="$SIGNING_ENV" --property=EnvironmentFile="$JUDGE_ENV")
+[Service]
+Type=simple
+User=$UI_USER
+Group=$UI_USER
+SupplementaryGroups=docker
+WorkingDirectory=$REPO
+EnvironmentFile=$SIGNING_ENV
+EnvironmentFile=$JUDGE_ENV
+Environment=HOME=$UI_HOME
+Environment=TMPDIR=$OUT/.work/tmp
+Environment=ATP_OUT=$OUT
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=GIT_AUTHOR_NAME=atp
+Environment=GIT_AUTHOR_EMAIL=atp@example.invalid
+Environment=GIT_COMMITTER_NAME=atp
+Environment=GIT_COMMITTER_EMAIL=atp@example.invalid
+Environment=GIT_CONFIG_NOSYSTEM=1
+Environment=GIT_CONFIG_GLOBAL=/dev/null
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadOnlyPaths=$REPO
+ReadWritePaths=$OUT $UI_HOME
+ExecStart=$VENV/bin/python -m web --host 127.0.0.1 --port $PORT --out $OUT
+Restart=always
+RestartSec=5
 
-echo "Agent Trust Pipeline UI (full flow, as $UI_USER) -> http://127.0.0.1:${PORT}/   (Ctrl+C to stop)"
-"${RUN[@]}" "$VENV/bin/python" -m web --host 127.0.0.1 --port "$PORT" --out "$OUT"
+[Install]
+WantedBy=multi-user.target
+EOF
+mv -f "$UNIT_FILE.new" "$UNIT_FILE"
+chmod 644 "$UNIT_FILE"
+systemctl daemon-reload
+systemctl enable "$UNIT" >/dev/null 2>&1 || die "could not enable $UNIT"
+systemctl restart "$UNIT" || die "could not start $UNIT (see: journalctl -u $UNIT -n 50)"
+
+for _ in $(seq 1 40); do
+  if python3 -c "import sys,urllib.request as u; sys.exit(0 if u.urlopen('http://127.0.0.1:${PORT}/', timeout=3).status == 200 else 1)" 2>/dev/null; then
+    echo "Agent Trust Pipeline UI (full flow, as $UI_USER) is running as the enabled systemd unit $UNIT -> http://127.0.0.1:${PORT}/"
+    echo "It keeps running after this terminal closes and starts with WSL. Stop it: systemctl stop $UNIT; disable: systemctl disable $UNIT"
+    exit 0
+  fi
+  sleep 1
+done
+die "the UI did not answer on http://127.0.0.1:${PORT}/ within 40 seconds (journalctl -u $UNIT -n 50)"

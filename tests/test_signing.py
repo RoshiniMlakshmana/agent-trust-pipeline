@@ -523,7 +523,7 @@ def test_keys_and_tools_are_git_ignored():
 
 def test_the_ui_script_loads_the_signing_settings_from_the_root_owned_env_file_not_the_environment():
     text = (REPO / "scripts" / "start_ui_full.sh").read_text(encoding="utf-8")
-    assert "--property=EnvironmentFile=" in text and "/etc/atp-ui/signing.env" in text
+    assert "EnvironmentFile=$SIGNING_ENV" in text and "/etc/atp-ui/signing.env" in text
     assert "--setenv=COSIGN_PASSWORD" not in text and "--setenv=ATP_SIGNING_KEY" not in text
     assert "COSIGN_PASSWORD/u" not in text and "ATP_COSIGN_KEY" not in text
 
