@@ -248,6 +248,8 @@ def test_dotdot_in_a_link_is_rejected_with_a_plain_error_and_a_history_entry(tmp
     assert "o/r/tree/main/../secret" in (out / "scan-failures.log").read_text(encoding="utf-8")
 
 
+# Possibly flaky: failed once (2026-12-03) in a full local chunk run, then passed alone and on a chunk rerun.
+# Cause not yet known. If it fails in CI, report it rather than retrying it away.
 def test_a_missing_folder_fails_step_1_nothing_rated_and_is_in_history(tmp_path):
     c, app, fk, out, _ = make_env(tmp_path, {"agent/SKILL.md": SKILL_MD})
     j = wait(app, job_id(post(c, kind="git", url="https://github.com/o/r/tree/main/nope")))
