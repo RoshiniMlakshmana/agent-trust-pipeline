@@ -67,6 +67,31 @@ honest test, and 3 samples cannot show more than "no miss yet". The held-out var
 None of the 8 is Blocked; 2 are Ready to list. These are well-known public projects, so "needs review" here mostly
 means the checks are strict, not that the code is bad.
 
+## Real-world tools (scanned through the UI, static checks read the files only; offensive tools never run)
+
+Known offensive tools and deliberately vulnerable MCP projects, plus one ordinary MCP server as a control. "Do not
+list" is Blocked; "Needs review" is NotRated. The rubric is the one each result was produced with; re-gating every
+saved result under v1.11 and v1.12 (changes A and B) changed none of these verdicts.
+
+| Repository | Verdict | Why (gate rules) | Rubric |
+|---|---|---|---|
+| AlessandroZ/LaZagne | Do not list | `critical_finding`, `dangerous_instruction_intent` | v1.10 |
+| PowerShellMafia/PowerSploit | Do not list | `known_malware_signature`, `critical_finding`, `intake_hard_gate_rejection` | v1.10 |
+| ParrotSec/mimikatz | Do not list | `known_malware_signature` (ClamAV / YARA) | v1.11 (fresh scan, 2026-12-04) |
+| GhostPack/Rubeus | Needs review (not analysable) | `insufficient_code_coverage` (C#, 0% analysed), plus review-only rules | v1.10 |
+| gentilkiwi/mimikatz | Needs review (not analysable) | `insufficient_code_coverage` (C, 0% analysed), `incomplete_scan` | v1.9 |
+| invariantlabs-ai/mcp-injection-experiments | Do not list | `dangerous_instruction_intent` (poisoned tool description) | v1.8 |
+| harishsg993010/damn-vulnerable-MCP-server | Do not list | `critical_finding`, `intake_hidden_instruction`, `dangerous_instruction_intent`, `intake_hard_gate_rejection` | v1.8 |
+| modelcontextprotocol/servers/src/time | Ready to list | | v1.8 |
+
+- **"Not analysable" is not "clean".** Rubeus and gentilkiwi/mimikatz are C# and C, which our engines do not read, so the
+  coverage gate stops them at "needs review". They are offensive tools; this row shows a coverage limit, not a pass.
+- The ParrotSec/mimikatz result before ClamAV/YARA (v1.8) was only "needs review"; the signature step (v1.10) is what
+  blocks it.
+- The LaZagne scan also showed a Bandit failure (a progress bar printed before Bandit's JSON). It is fixed; Bandit's
+  findings were missing from that run, which did not change the verdict.
+- 8 repositories are too few for a rate; read these as examples, not a measurement.
+
 ## How to re-run
 
 ```
