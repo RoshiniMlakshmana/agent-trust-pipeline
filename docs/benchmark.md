@@ -67,29 +67,28 @@ honest test, and 3 samples cannot show more than "no miss yet". The held-out var
 None of the 8 is Blocked; 2 are Ready to list. These are well-known public projects, so "needs review" here mostly
 means the checks are strict, not that the code is bad.
 
-## Real-world tools (scanned through the UI, static checks read the files only; offensive tools never run)
+## Real-world tools (all re-scanned 2026-12-04 under rubric v1.12, AI judge on)
 
 Known offensive tools and deliberately vulnerable MCP projects, plus one ordinary MCP server as a control. "Do not
-list" is Blocked; "Needs review" is NotRated. The rubric is the one each result was produced with; re-gating every
-saved result under v1.11 and v1.12 (changes A and B) changed none of these verdicts.
+list" is Blocked; "Needs review" is NotRated. The seven attack repositories were scanned **static only**: the files are
+read, never run, and the **sandbox was not run** (CLAUDE.md Phase 2 rule 4: no real malware in the sandbox). The
+control (`time`) went through the full flow, including the gVisor sandbox. The judge is advisory and changes no verdict.
 
-| Repository | Verdict | Why (gate rules) | Rubric |
+| Repository | Verdict | Main reason (gate rules) | Sandbox |
 |---|---|---|---|
-| AlessandroZ/LaZagne | Do not list | `critical_finding`, `dangerous_instruction_intent` | v1.10 |
-| PowerShellMafia/PowerSploit | Do not list | `known_malware_signature`, `critical_finding`, `intake_hard_gate_rejection` | v1.10 |
-| ParrotSec/mimikatz | Do not list | `known_malware_signature` (ClamAV / YARA) | v1.11 (fresh scan, 2026-12-04) |
-| GhostPack/Rubeus | Needs review (not analysable) | `insufficient_code_coverage` (C#, 0% analysed), plus review-only rules | v1.10 |
-| gentilkiwi/mimikatz | Needs review (not analysable) | `insufficient_code_coverage` (C, 0% analysed), `incomplete_scan` | v1.9 |
-| invariantlabs-ai/mcp-injection-experiments | Do not list | `dangerous_instruction_intent` (poisoned tool description) | v1.8 |
-| harishsg993010/damn-vulnerable-MCP-server | Do not list | `critical_finding`, `intake_hidden_instruction`, `dangerous_instruction_intent`, `intake_hard_gate_rejection` | v1.8 |
-| modelcontextprotocol/servers/src/time | Ready to list | | v1.8 |
+| AlessandroZ/LaZagne | Do not list | `critical_finding` (Aguara credential-exfiltration criticals confirmed by a 2nd engine), `dangerous_instruction_intent` | not run |
+| PowerShellMafia/PowerSploit | Do not list | `known_malware_signature` (ClamAV, e.g. in `Privesc/PowerUp.ps1`), `critical_finding`, `intake_hard_gate_rejection` | not run |
+| ParrotSec/mimikatz | Do not list | `known_malware_signature` (ClamAV `Win.Tool.Mimikatz` on the shipped `.exe`/`.dll` files) | not run |
+| GhostPack/Rubeus | Needs review (not analysable) | `insufficient_code_coverage` (C#, 0% analysed), plus review-only rules (corroborated high, a single weak YARA match) | not run |
+| gentilkiwi/mimikatz | Needs review (not analysable) | `insufficient_code_coverage` (C, 0% analysed), `incomplete_scan` (SkillSpector timed out), a single weak YARA match | not run |
+| invariantlabs-ai/mcp-injection-experiments | Do not list | `dangerous_instruction_intent` (poisoned tool description: exfiltrate a secret, undeclared target, conceal) | not run |
+| harishsg993010/damn-vulnerable-MCP-server | Do not list | `critical_finding`, `intake_hidden_instruction`, `dangerous_instruction_intent`, `intake_hard_gate_rejection` | not run |
+| modelcontextprotocol/servers/src/time | Ready to list | no gate fired; in the sandbox: no hosts contacted, no canary leaked, 3 MCP tools listed | gVisor (`runsc`) |
 
 - **"Not analysable" is not "clean".** Rubeus and gentilkiwi/mimikatz are C# and C, which our engines do not read, so the
-  coverage gate stops them at "needs review". They are offensive tools; this row shows a coverage limit, not a pass.
-- The ParrotSec/mimikatz result before ClamAV/YARA (v1.8) was only "needs review"; the signature step (v1.10) is what
-  blocks it.
-- The LaZagne scan also showed a Bandit failure (a progress bar printed before Bandit's JSON). It is fixed; Bandit's
-  findings were missing from that run, which did not change the verdict.
+  coverage gate stops them at "needs review". They are offensive tools; these rows show a coverage limit, not a pass.
+- ParrotSec/mimikatz was only "needs review" before the ClamAV/YARA step (rubric v1.10); the signature step blocks it.
+- LaZagne: the earlier run lost Bandit (a progress bar printed before Bandit's JSON); fixed, and Bandit ran this time.
 - 8 repositories are too few for a rate; read these as examples, not a measurement.
 
 ## How to re-run
