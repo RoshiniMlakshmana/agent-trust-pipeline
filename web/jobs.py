@@ -160,13 +160,18 @@ class ScanJobs:
             except Exception as exc:          # the UI must survive any scan failure
                 with self._lock:
                     job.error = failures.redact(f"{type(exc).__name__}: {exc}")
-                    job.status = "error"
                 traceback.print_exc()
                 job.finished = time.time()
-                phase = steps.failed_phase(job.events)
-                number = [k for k, _, _ in steps.PHASES].index(phase) + 1
-                label = next(l for k, l, _ in steps.PHASES if k == phase)
-                failures.record(self._out_root, job, phase, label, number)       # History + out/scan-failures.log
+                # The audit record (History + out/scan-failures.log) is written BEFORE the job shows "error", so a
+                # failed scan is never visible without its record. record() never raises; the status is set anyway.
+                try:
+                    phase = steps.failed_phase(job.events)
+                    number = [k for k, _, _ in steps.PHASES].index(phase) + 1
+                    label = next(l for k, l, _ in steps.PHASES if k == phase)
+                    failures.record(self._out_root, job, phase, label, number)
+                finally:
+                    with self._lock:
+                        job.status = "error"
             finally:
                 with self._lock:
                     job.finished = time.time()
