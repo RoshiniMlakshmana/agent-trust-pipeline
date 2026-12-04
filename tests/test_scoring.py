@@ -78,10 +78,11 @@ def test_critical_in_other_md_downgrades():
     assert d["gate"] == "NotRated"
 
 
-def test_hidden_instruction_critical_in_readme_still_blocks():
-    # REQUIRED: a hidden-instruction (prompt injection) critical in a README still blocks.
+def test_prompt_injection_critical_in_readme_blocks_when_a_second_engine_confirms_it():
+    # v1.11: from ONE engine it is "needs review" (tests/test_rubric_v1_11.py); a second engine still blocks.
     fs = [finding("aguara", "README.md", "critical", rule_id="PROMPT_INJECTION_001",
-                  taxonomy=["prompt-injection"], message="instruction override detected")]
+                  taxonomy=["prompt-injection"], message="instruction override detected"),
+          finding("skillspector", "README.md", "high", taxonomy=["prompt-injection"])]
     d = score_submission(fs, intake())
     assert d["gate"] == "Blocked"
     assert "critical_finding" in d["gate_reason"]["rules"]
@@ -290,7 +291,7 @@ def test_not_evaluated_passed_through():
 
 def test_rubric_version_recorded():
     d = score_submission([], intake())
-    assert d["rubric_version"] == "v1.10"
+    assert d["rubric_version"] == "v1.11"
 
 
 def test_corroborated_high_in_ts_tests_does_not_block():

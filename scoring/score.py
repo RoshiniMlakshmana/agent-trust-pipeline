@@ -55,6 +55,12 @@ def corroborated_high_files(findings: list) -> dict:
     return {fp: eng for fp, eng in by_file.items() if len(eng) >= 2}
 
 
+def _confirmed_by_second_engine(f: dict, findings: list) -> bool:
+    """A different engine flags high-or-worse on the same file."""
+    return any(g.get("file") == f.get("file") and g.get("engine") != f.get("engine")
+               and _is_high_or_worse(g.get("severity", "")) for g in findings)
+
+
 def _licence_present(intake: dict) -> bool:
     for f in intake.get("files", []):
         base = f.get("path", "").rsplit("/", 1)[-1].lower()
@@ -85,21 +91,29 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
     # A critical blocks, EXCEPT a lone critical in a human doc (README/other .md, not an
     # agent instruction file) whose category is not prompt-injection/hidden-unicode/
     # evasion-padding: that is downgraded to NotRated "needs review".
-    kw = rubric.get("human_doc_critical", {}).get("still_blocks_keywords", [])
-    block_crit, review_crit, hidden_crit = [], [], []
+    hd_cfg = rubric.get("human_doc_critical", {})
+    kw = hd_cfg.get("still_blocks_keywords", [])
+    # v1.11: prompt-injection WORDING in a non-agent-facing doc needs a 2nd engine; hiding techniques do not.
+    pi_kw = hd_cfg.get("doc_prompt_injection_keywords", [])
+    block_crit, review_crit, hidden_crit, doc_pi = [], [], [], []
     for f in findings:
         if f.get("severity") != "critical":
             continue
         text = (" ".join(f.get("taxonomy", [])) + " " + str(f.get("rule_id", ""))
                 + " " + str(f.get("message", ""))).lower()
         hidden_category = any(k in text for k in kw)
-        if is_human_doc(f.get("file", ""), rubric) and not hidden_category:
+        human_doc = is_human_doc(f.get("file", ""), rubric)
+        if human_doc and not hidden_category:
             review_crit.append(f)
         else:
-            block_crit.append(f)
             # "command_injection" / "sql_injection" (code-level) is not a hidden-text category: it needs the 2nd engine
             plain = re.sub(r"(?:command|sql|code|os|shell|argument|template|ldap|path|xss)[ _-]?injection|potential injection",
                            "", text)
+            hiding = [k for k in kw if k in plain and k not in pi_kw]
+            if human_doc and not hiding and any(k in plain for k in pi_kw):
+                doc_pi.append(f)           # v1.11: prompt injection in a doc a human reads: confirmed below, or review
+                continue
+            block_crit.append(f)
             if any(k in plain for k in kw):
                 hidden_crit.append(f)      # hidden text / unicode / padding / prompt injection is hard evidence: stays Blocked
     # v1.8: a critical from ONE engine only is "needs review" (NotRated), not Blocked, unless a second engine flags
@@ -107,10 +121,10 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
     single_crit = []
     confirmed_crit = []
     for f in block_crit:
-        others = {g.get("engine") for g in findings
-                  if g.get("file") == f.get("file") and g.get("engine") != f.get("engine")
-                  and _is_high_or_worse(g.get("severity", ""))}
-        (confirmed_crit if (others or f in hidden_crit) else single_crit).append(f)
+        (confirmed_crit if (_confirmed_by_second_engine(f, findings) or f in hidden_crit) else single_crit).append(f)
+    doc_pi_single = []
+    for f in doc_pi:
+        (confirmed_crit if _confirmed_by_second_engine(f, findings) else doc_pi_single).append(f)
     if confirmed_crit:
         rules.append("critical_finding")
         triggers += [f"critical: {f.get('engine')} {f.get('rule_id')} @ {f.get('file')} (confirmed by a second engine or a hard-evidence category)"
@@ -172,6 +186,12 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
         for f in single_crit:
             nr_triggers.append(f"critical from one engine only: {f.get('engine')} {f.get('rule_id')} @ {f.get('file')} "
                                "-- needs review (no second engine or sandbox result confirms it)")
+    if doc_pi_single:
+        nr_rules.append("doc_prompt_injection_needs_review")
+        for f in doc_pi_single:
+            nr_triggers.append(f"prompt injection from one engine only in a document a person reads (not the agent): "
+                               f"{f.get('engine')} {f.get('rule_id')} @ {f.get('file')} -- needs review "
+                               "(no second engine confirms it)")
     if corr:
         nr_rules.append("corroborated_high_needs_review")
         for fp, engs in sorted(corr.items()):

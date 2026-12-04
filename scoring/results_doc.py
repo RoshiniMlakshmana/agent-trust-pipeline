@@ -28,6 +28,7 @@ RULE_TEXT = {
     "corroborated_high": "high severity from 2+ engines on one file",
     "corroborated_high_needs_review": "high severity from 2+ engines on one file (needs review)",
     "single_engine_critical_needs_review": "critical from one engine only (needs review)",
+    "doc_prompt_injection_needs_review": "prompt injection from one engine only in a document a person reads (needs review)",
     "intake_evasion_padding": "hidden whitespace padding in an instruction file",
     "intake_hidden_unicode": "hidden Unicode in an instruction file",
     "dangerous_instruction_intent": "instruction text with a dangerous intent (location only; not shown)",

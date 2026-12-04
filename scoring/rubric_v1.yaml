@@ -1,6 +1,6 @@
 # Trust-scoring rubric. Weights and deductions are a FIRST PROPOSAL, deliberately kept
 # here (not in code) so they can be tuned without touching logic.
-rubric_version: v1.10
+rubric_version: v1.11
 
 # --- File roles -------------------------------------------------------------
 # A file is "non-runtime" (test/config/lockfile) unless it is referenced by an
@@ -114,6 +114,14 @@ human_doc_critical:
     - "evasion"
     - "padding"
     - "obfuscat"
+  # v1.11: a critical matching ONLY these (prompt-injection wording, no hiding keyword above that is not in this list)
+  # in a non-agent-facing doc (README / other .md, not an agent instruction file) from ONE engine is "needs review"
+  # (doc_prompt_injection_needs_review); a second engine confirming it still blocks. Agent-facing files unchanged.
+  doc_prompt_injection_keywords:
+    - "prompt-injection"
+    - "prompt injection"
+    - "prompt_injection"
+    - "injection"
 
 # NotRated: a file both reads secrets AND sends out, but nothing hard-gated it.
 notrated:

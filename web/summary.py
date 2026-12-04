@@ -20,6 +20,7 @@ RULE_SENTENCES = {
     "corroborated_high": "More than one scanner independently flagged a serious problem in the code that runs.",
     "corroborated_high_needs_review": "More than one scanner flagged a serious problem in the code that runs, so a person must review it.",
     "single_engine_critical_needs_review": "One scanner reported a critical problem that no second scanner or sandbox run confirms, so a person must review it.",
+    "doc_prompt_injection_needs_review": "One scanner reported prompt-injection wording in a document that a person reads, not the agent, and no second scanner confirms it, so a person must review it.",
     "intake_hidden_instruction": "Instructions were hidden in the files in a way a reader would not see.",
     "intake_hidden_unicode": "The files contain hidden or invisible characters that can disguise text.",
     "intake_evasion_padding": "The files are padded with blank space that can hide text.",
@@ -57,7 +58,7 @@ _PHASE_OF_RULE = {
     "intake_": "Phase 2 · Intake checks",
     "dangerous_instruction_intent": "Phase 3 · Static scans",
 }
-_STATIC_RULES = {"critical_finding", "corroborated_high", "corroborated_high_needs_review", "single_engine_critical_needs_review", "secrets_exfil", "suspicious_instruction",
+_STATIC_RULES = {"critical_finding", "corroborated_high", "corroborated_high_needs_review", "single_engine_critical_needs_review", "doc_prompt_injection_needs_review", "secrets_exfil", "suspicious_instruction",
                  "skillspector_needs_review", "needs_behaviour_check", "human_doc_critical_needs_review",
                  "incomplete_scan", "insufficient_code_coverage", "phase1_result_missing", "dangerous_instruction_intent",
                  "known_malware_signature", "malware_signature_needs_review"}
@@ -101,7 +102,7 @@ def _detail(scan: dict, rule: str) -> str:
     if rule == "corroborated_high_needs_review":
         found = [m.group(0) for t in trig for m in [re.match(r"high from \d+ engines on [^:]+", t)] if m]
         return f" ({found[0]}{' and others' if len(found) > 1 else ''})" if found else ""
-    if rule == "single_engine_critical_needs_review":
+    if rule in ("single_engine_critical_needs_review", "doc_prompt_injection_needs_review"):
         found = [m.group(1) for t in trig for m in [re.search(r"@ (\S+)", t)] if m]
         return f" (in {found[0]}{' and others' if len(found) > 1 else ''})" if found else ""
     if rule in ("known_malware_signature", "malware_signature_needs_review"):

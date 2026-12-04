@@ -136,4 +136,4 @@ def test_phase_bar_is_not_green():
 
 
 def test_rubric_version_bumped():
-    assert RUBRIC["rubric_version"] == "v1.10"
+    assert RUBRIC["rubric_version"] == "v1.11"
