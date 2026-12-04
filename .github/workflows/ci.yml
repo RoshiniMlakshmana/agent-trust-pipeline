@@ -25,9 +25,16 @@ jobs:
         with:
           python-version-file: .python-version
           cache: pip
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: |
+            pyproject.toml
+            docker/locks/ui.txt
+      # Same set as docker/Dockerfile.test (and the UI): the hash-locked UI dependencies, exact test-tool pins, then the
+      # project itself with --no-deps, so no upstream release changes what CI tests (tests/test_ci_workflow.py).
       - name: Install
-        run: pip install -e ".[ui,dev]"
+        run: |
+          pip install --require-hashes -r docker/locks/ui.txt
+          pip install pytest==9.2.0 jsonschema==4.26.0 pyyaml==6.0.3 httpx==0.28.1
+          pip install --no-deps -e .
       - name: Fast tests
         env:
           NVIDIA_API_KEY: ""
