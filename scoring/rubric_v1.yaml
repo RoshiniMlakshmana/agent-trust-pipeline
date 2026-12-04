@@ -1,6 +1,6 @@
 # Trust-scoring rubric. Weights and deductions are a FIRST PROPOSAL, deliberately kept
 # here (not in code) so they can be tuned without touching logic.
-rubric_version: v1.11
+rubric_version: v1.12
 
 # --- File roles -------------------------------------------------------------
 # A file is "non-runtime" (test/config/lockfile) unless it is referenced by an
@@ -122,6 +122,24 @@ human_doc_critical:
     - "prompt injection"
     - "prompt_injection"
     - "injection"
+
+# v1.12: a SECOND ENGINE confirms a critical (single-engine critical rule, v1.8; doc prompt injection, v1.11) only with
+# a high-or-worse finding in the same file AND at the same place (within line_window lines) or in the same risk
+# category. Categories are matched on taxonomy tags and rule id (case-insensitive; '-', '_' and spaces alike).
+confirmation:
+  line_window: 5
+  categories:
+    prompt_injection: [prompt injection, anti refusal, memory poisoning, owasp llm01, instruction override]
+    exfiltration: [exfil, exfiltration, data flow, credential leak, toxic flow, cwe 200]
+    command_execution: [command execution, command injection, dangerous code execution, tool misuse, cwe 78, cwe 95,
+                        shell]
+    supply_chain: [supply chain, concealed executable, cwe 494, third party content]
+    ssrf: [ssrf, server side request forgery, cwe 918]
+    secrets: [cwe 798, hardcoded secret, hard coded secret, secret]
+    obfuscation: [obfuscation, evasion, hidden unicode, zero width]
+    privilege_escalation: [privilege escalation, cwe 269]
+    mcp_attack: [mcp attack, tool poisoning]
+    vulnerable_dependency: [cve, ghsa, pysec, rustsec, gosec]   # two dependency scanners on one known vulnerability
 
 # NotRated: a file both reads secrets AND sends out, but nothing hard-gated it.
 notrated:

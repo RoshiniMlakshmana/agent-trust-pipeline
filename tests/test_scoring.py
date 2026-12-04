@@ -291,7 +291,7 @@ def test_not_evaluated_passed_through():
 
 def test_rubric_version_recorded():
     d = score_submission([], intake())
-    assert d["rubric_version"] == "v1.11"
+    assert d["rubric_version"] == "v1.12"
 
 
 def test_corroborated_high_in_ts_tests_does_not_block():

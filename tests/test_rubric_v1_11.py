@@ -27,7 +27,7 @@ def pi(engine, file, severity="critical", line=1):
 
 
 def test_rubric_version_is_v1_11():
-    assert RUBRIC["rubric_version"] == "v1.11"
+    assert RUBRIC["rubric_version"] in ("v1.11", "v1.12")
 
 
 def test_single_engine_prompt_injection_in_readme_is_needs_review():

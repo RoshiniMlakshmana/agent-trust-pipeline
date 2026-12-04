@@ -55,10 +55,32 @@ def corroborated_high_files(findings: list) -> dict:
     return {fp: eng for fp, eng in by_file.items() if len(eng) >= 2}
 
 
-def _confirmed_by_second_engine(f: dict, findings: list) -> bool:
-    """A different engine flags high-or-worse on the same file."""
-    return any(g.get("file") == f.get("file") and g.get("engine") != f.get("engine")
-               and _is_high_or_worse(g.get("severity", "")) for g in findings)
+def risk_categories(f: dict, rubric: dict) -> set:
+    """The finding's risk categories (rubric `confirmation.categories`), matched on its taxonomy tags and rule id,
+    case-insensitively, with '-', '_' and spaces treated alike. Unknown tags -> no category."""
+    def norm(s):
+        return re.sub(r"[\s_-]+", " ", str(s).lower()).strip()
+    text = " | ".join(norm(t) for t in list(f.get("taxonomy") or []) + [f.get("rule_id") or ""])
+    cats = (rubric.get("confirmation") or {}).get("categories") or {}
+    return {c for c, kws in cats.items()
+            if any(re.search(r"(?<![a-z0-9])" + re.escape(norm(k)) + r"(?![a-z0-9])", text) for k in kws)}
+
+
+def _confirmed_by_second_engine(f: dict, findings: list, rubric: dict) -> bool:
+    """v1.12: a different engine flags high-or-worse in the same file AND at the same location (within
+    `confirmation.line_window` lines) or in the same risk category."""
+    window = int((rubric.get("confirmation") or {}).get("line_window", 5))
+    mine = risk_categories(f, rubric)
+    for g in findings:
+        if (g.get("file") != f.get("file") or g.get("engine") == f.get("engine")
+                or not _is_high_or_worse(g.get("severity", ""))):
+            continue
+        a, b = f.get("line"), g.get("line")
+        if isinstance(a, int) and isinstance(b, int) and a > 0 and b > 0 and abs(a - b) <= window:
+            return True
+        if mine & risk_categories(g, rubric):
+            return True
+    return False
 
 
 def _licence_present(intake: dict) -> bool:
@@ -117,17 +139,17 @@ def evaluate_gate(findings: list, intake: dict, summaries: dict, rubric: dict, r
             if any(k in plain for k in kw):
                 hidden_crit.append(f)      # hidden text / unicode / padding / prompt injection is hard evidence: stays Blocked
     # v1.8: a critical from ONE engine only is "needs review" (NotRated), not Blocked, unless a second engine flags
-    # high-or-worse on the same file (the sandbox can still confirm it later: Blocked beats NotRated in phase2).
+    # high-or-worse on the same file (v1.12: within 5 lines or in the same risk category) (the sandbox can still confirm it later: Blocked beats NotRated in phase2).
     single_crit = []
     confirmed_crit = []
     for f in block_crit:
-        (confirmed_crit if (_confirmed_by_second_engine(f, findings) or f in hidden_crit) else single_crit).append(f)
+        (confirmed_crit if (_confirmed_by_second_engine(f, findings, rubric) or f in hidden_crit) else single_crit).append(f)
     doc_pi_single = []
     for f in doc_pi:
-        (confirmed_crit if _confirmed_by_second_engine(f, findings) else doc_pi_single).append(f)
+        (confirmed_crit if _confirmed_by_second_engine(f, findings, rubric) else doc_pi_single).append(f)
     if confirmed_crit:
         rules.append("critical_finding")
-        triggers += [f"critical: {f.get('engine')} {f.get('rule_id')} @ {f.get('file')} (confirmed by a second engine or a hard-evidence category)"
+        triggers += [f"critical: {f.get('engine')} {f.get('rule_id')} @ {f.get('file')} (confirmed by a second engine at the same place or in the same risk category, or a hard-evidence category)"
                      for f in confirmed_crit]
 
     reject_subs = rubric["hard_gate_rejection_reasons"]
