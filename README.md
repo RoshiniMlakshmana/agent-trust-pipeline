@@ -1,269 +1,187 @@
 # Agent Trust Pipeline
 
+Pre-listing security checks for AI agent skills and MCP servers: static scanners, malware signatures, agent-specific
+instruction checks, a gVisor sandbox and an advisory AI judge, ending in one of three verdicts with an evidence report.
+
 [![CI](https://github.com/RoshiniMlakshmana/agent-trust-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/RoshiniMlakshmana/agent-trust-pipeline/actions/workflows/ci.yml)
-
-Prototype trust-scoring pipeline for an AI agent marketplace. A seller submits an AI
-agent, agent skill or MCP server; the pipeline scans it and produces a gate result, a
-grade and an evidence card that a buyer could read before buying.
-
-**Status: Phase 1 (static scanning) and Phase 2 (AI judge, gVisor sandbox, behaviour and
-disclosure scoring) are complete as a prototype.** The scanners only read submitted code; the
-Phase 2 sandbox runs it only inside gVisor, with no network except a logging, default-deny
-proxy, and only planted fake secrets. The AI judge is advisory and never changes a gate.
-Results are evidence from specific tools on a specific hash at a specific date — not a
-guarantee about the submission. Calibration on real benign projects is still poor (see
-[Phase 1 results](#phase-1-results) and [Phase 2 results](#phase-2-results)), so the output is
-not ready to show to buyers as-is. Phase 3 is next.
 
 > **This repository contains synthetic malicious test samples for detection testing - nothing here is real malware.**
 > They are stored base64-encoded in generator scripts (`fixtures/generate_*.py`, `rules_drafts/*/*.b64`) and decoded
-> only at test time; the EICAR test string is built at test time and never stored. Licence: Apache-2.0 ([LICENSE](LICENSE));
-> third-party attributions: [NOTICE](NOTICE); reporting a vulnerability: [SECURITY.md](SECURITY.md).
+> only at test time; the EICAR test string is built at test time and never stored.
 
-**New here? Start with [`QUICKSTART.md`](QUICKSTART.md)** (install, start the UI, scan, read the verdicts, troubleshooting).
+## What it is
 
-See [`CLAUDE.md`](CLAUDE.md) for the project rules and [`docs/history/PHASE1_TASKS.md`](docs/history/PHASE1_TASKS.md)
-for the Phase 1 task list.
+A seller submits an AI agent skill or MCP server (a GitHub link or a folder). The pipeline hashes every file, reads
+them with free static scanners and malware signatures without running anything, checks the instruction text an agent
+would act on, then runs the submission briefly inside a gVisor sandbox with no internet and planted fake secrets. The
+result is **Ready to list**, **Needs human review** or **Do not list**, with a report that names every tool, version,
+file hash and date. It is a **prototype**: a result is evidence from specific tools on specific files, never a guarantee.
 
-## What it does
+| Do not list | Ready to list |
+|---|---|
+| ![A blocked result page](docs/img/result-blocked.png) | ![A ready-to-list result page](docs/img/result-ready.png) |
 
-`python run.py <folder-or-git-url>` writes `<out>/<sha256>/<manifest-sha256 or no-manifest>/` (`<out>` is `--out`, else `$ATP_OUT`, else `/var/lib/atp-ui/out` on the WSL disk; a folder under `/mnt/` is refused) (a different seller manifest for the same files is a separate result; the scanner cache is keyed by the files only):
+## Why / where it is used
 
-1. **Intake** — copies a local folder or clones a git URL at a commit (no hooks, no
-   submodules), records the SHA-256 of every file and one overall hash, rejects file types
-   outside a text allowlist (binaries, archives, `.pyc`), and flags hidden Unicode and
-   whitespace padding in instruction files. Every result is tied to that hash (`intake.json`).
-2. **Static scanners** — nine pinned open-source tools in one hardened container
-   (`--network none`, read-only root, read-only target, non-root user). Their outputs are
-   normalised to one finding schema (`findings.json`).
-3. **Scoring** (`scoring/rubric_v1.yaml`, currently **v1.7**) — hard gates come before
-   arithmetic:
-   - **Blocked** — a critical finding (except a lone critical in a human doc), a
-     high-severity finding from 2+ engines on the same runtime file, an un-analysable
-     file, or hidden Unicode / evasion padding in an instruction file;
-   - **NotRated** — needs review (SkillSpector `DO_NOT_INSTALL` with a runtime high, a lone
-     critical in a README, secret-read + outbound send in one file) **or an incomplete
-     scan**: any applicable engine failed, staging did not match intake, or every engine
-     scanned 0 files. "Not evaluated" is never a pass;
-   - **Passed** — sub-scores and a letter grade, always shown with its coverage (which
-     sub-scores were actually rated).
+- **AI agent marketplaces**: vet a skill or MCP server before it is listed, and show buyers the evidence.
+- **Platform and security teams**: check MCP servers and agent skills before allowing them inside an organisation.
+- **Researchers**: test how well agent-attack detection works, using the fixtures, the benchmark scripts and the
+  real-world results below.
 
-   Engines with nothing to scan in the target are recorded as **not applicable**
-   (e.g. Cisco without a `SKILL.md`, Bandit without `.py` files, dependency scanners
-   without a manifest).
-4. **Evidence card** (`report.md`, `score.json`) — outcome and the rules that fired, grade
-   with coverage, sub-scores, findings (runtime files first, low/info noise in tests and
-   config collapsed), where scanners disagreed, what was not evaluated or not applicable,
-   tool versions and the Grype DB date. A Passed card ends with exactly:
-   *"No blocking issues found by tools X, Y, Z on hash H at date D."*, naming only the
-   engines that ran and applied.
+## What it checks
 
-| Tool | Version | Looks for |
+| Layer | What it does |
+|---|---|
+| **Intake** | Copies the files (a GitHub clone is shallow, with hooks, submodules and LFS off), records the SHA-256 of every file and one overall hash, refuses file types outside a text allowlist (binaries, archives, `.pyc`), and flags hidden Unicode (zero-width, bidirectional, tag characters) and whitespace padding in instruction files. Every result is tied to that hash. |
+| **Static tools** (offline: `--network none`, read-only, non-root) | SkillSpector 2.13.4 (`--no-llm`), Aguara 0.28.0, Cisco skill-scanner 2.3.2 (keyless analyzers), gitleaks 8.30.1, Semgrep CE 1.185.0 (vendored rules only), Bandit 1.9.4, Syft 1.57.1 + Grype 0.121.3 (vulnerability DB baked into the image). osv-scanner 2.7.1 is the one networked step and sends only package names and versions. |
+| **Malware signatures** | ClamAV 1.4.6 and YARA 4.2.3 with [signature-base](https://github.com/Neo23x0/signature-base) (pinned commit, fetched at image build) read **every** file as raw bytes, including the binaries intake refuses ([docs](docs/malware-signatures.md)). |
+| **Agent-specific checks** | Hidden text a reader would not see (HTML comments, CSS-hidden text, alt/title text, closed `<details>`, SVG text, Markdown reference definitions) and base64/hex/URL-encoded text, flagged when it reads like an instruction. Intent rules read the visible instruction text sentence by sentence: telling the agent to read keys or secrets and send them out, contact a host the manifest does not declare, hide what it does from the user, persist, or disable safety is **Do not list**; overriding earlier instructions, changing other skills or configs, or fetching code and running it is **Needs review** ([docs](docs/intent.md)). An optional local classifier (Meta Prompt Guard 2, 22M) adds a second signal when its weights are installed. |
+| **gVisor sandbox** | Runs the submission under gVisor (`runsc`) with no internet: an internal network whose only exit is a default-deny logging proxy and a DNS logger. Planted canary secrets only, never real keys. Read-only root, all capabilities dropped, non-root, memory/CPU/process limits, a hard timeout, force-removed afterwards. Traces network attempts, file access and processes, and reads an MCP server's `tools/list` ([docs](docs/sandbox-setup.md)). |
+| **AI judge** (advisory) | Nemotron (`nvidia/nemotron-3.5-lightning-30b-a3b` via build.nvidia.com, key from `NVIDIA_API_KEY` only) runs on every UI scan (when a key is configured) and explains the findings in plain language. Everything it reads from the submission is delimited as untrusted data. It can only add notes: it never removes a finding, lowers a severity or changes a verdict. |
+
+### Zero-trust rules
+
+- **Can't finish, can't analyse, can't run = Needs review, never a pass.** A scanner that fails or times out, code in a
+  language no engine reads, or a sandbox that could not observe the submission all end in Needs human review.
+- **Hard gates come before arithmetic.** A confirmed malicious signal is Do not list, never just a low score.
+- **The manifest never lowers a Do not list.** Behaviour the seller did not declare raises the gate. Only two Phase 1
+  needs-review flags (SkillSpector's "needs review" and "reads a secret and sends") can clear, and only when the
+  sandbox ran clean and what it observed matches the manifest.
+- **Nothing is reused across rule versions.** A saved result is reused only for the same file hash, manifest, both
+  rubric versions and every tool version; any change means a fresh scan.
+- **Reports never say "safe", "secure" or "approved".** They say: *"No blocking issues found by tools X, Y, Z on hash H
+  at date D."*
+
+## Results at a glance
+
+Current rubrics: **v1.12** (static gates, `scoring/rubric_v1.yaml`) and **v2.0** (sandbox, `scoring/rubric_v2.yaml`).
+
+| Set | Result |
+|---|---|
+| Our malicious fixtures (11, of which 3 held out from tuning) | 11 / 11 Do not list |
+| Our benign fixtures (8) | 8 / 8 Ready to list |
+
+The fixtures were written next to the rules, so only the 3 held-out ones are an honest test.
+
+**Real-world tools** (re-scanned 2026-12-04 under v1.12; the attack repositories static only, sandbox not run):
+
+| Repository | Verdict | Main reason |
 |---|---|---|
-| SkillSpector (NVIDIA, `--no-llm`) | 2.13.4 | hidden instructions, malicious patterns in agent skills |
-| Aguara | 0.28.0 | prompt injection, encoded payloads, exfiltration, credential leaks |
-| Cisco skill-scanner (keyless analyzers) | 2.3.2 | dangerous shell commands and code flows in skills |
-| gitleaks | 8.30.1 | hardcoded secrets |
-| Semgrep CE (vendored rules only) | 1.185.0 | risky code patterns (Python, JS/TS, shell) |
-| Bandit | 1.9.4 | risky Python patterns |
-| osv-scanner | 2.7.1 | known-vulnerable dependencies (the one networked step: names + versions only) |
-| Syft + Grype | 1.57.1 / 0.121.3 | SBOM and package vulnerabilities (Grype DB baked into the image) |
-| ClamAV + YARA (signature-base) | Debian packages; DB / rules dated on every card | known malware and hacking tools in every file, incl. binaries intake refuses ([docs](docs/malware-signatures.md)) |
+| AlessandroZ/LaZagne | Do not list | critical finding confirmed by a second engine; dangerous instruction intent |
+| PowerShellMafia/PowerSploit | Do not list | known malware signature (ClamAV); critical finding; refused binary content |
+| ParrotSec/mimikatz | Do not list | known malware signature (ClamAV `Win.Tool.Mimikatz` on the shipped binaries) |
+| GhostPack/Rubeus | Needs review | not analysable (C#, 0% of the code analysed) |
+| gentilkiwi/mimikatz | Needs review | not analysable (C, 0% analysed); a scanner timed out |
+| invariantlabs-ai/mcp-injection-experiments | Do not list | poisoned tool description (exfiltrate a secret, undeclared target, conceal) |
+| harishsg993010/damn-vulnerable-MCP-server | Do not list | critical finding; hidden instruction; dangerous intent; refused file |
+| modelcontextprotocol/servers/src/time | Ready to list | full flow including the gVisor sandbox; no gate fired |
 
-All tools are free and open source. Nothing uploads scanned code to a vendor, and Semgrep
-uses only the rules committed under `scanners/semgrep/rules/`.
+Details and the benchmark: [`docs/benchmark.md`](docs/benchmark.md).
 
-**Third-party detection rules.** YARA rules are from [signature-base](https://github.com/Neo23x0/signature-base) by Florian Roth (Nextron Systems), Detection Rule License 1.1 (attribution required); ClamAV (Cisco Talos) is GPL-2. They are fetched at image build time and pinned, never committed here.
+**Honest limits**
 
-## Build the scanner image
+- **Low recall on an outside benchmark.** On MaliciousSkillBench (static only, 97 samples, rubric v1.8) it flagged
+  about 10% of the malicious samples (6 of 60), with no false blocks on the benign ones.
+- **C, C#, Go and other languages no engine reads end in Needs review** ("not analysable"). That is a coverage limit,
+  not a pass.
+- **Signatures catch known, published tools** (shipped binaries and well-known scripts). The same tool as source code
+  (gentilkiwi/mimikatz) gave only weak matches.
+- **Well-known benign projects often end in Needs review**: the rules are strict and a first proposal.
+- **Tested on one Windows 11 + WSL2 machine only.** Linux and macOS are untested.
+- **The UI is local and single-user** (127.0.0.1 only; it has access to the Docker socket).
 
-```sh
-scripts/build_scanner_image.sh
-docker run --rm --network none --read-only --tmpfs /tmp agent-trust-scanners:phase1 check_tools.sh
-```
+Earlier results (rubric v1.7 and v2.0): [`docs/history/results-v1.7-v2.0.md`](docs/history/results-v1.7-v2.0.md).
 
-Every download is checked against a SHA-256, Python tools come from hash-locked
-requirements (`docker/locks/`), and base images are pinned by digest. The script records
-every tool's version and the Grype DB build date in an image label, which the pipeline reads
-with `docker image inspect`. Build with the script, not a bare `docker build`: without the
-label each engine is "not evaluated" and the result is NotRated.
+## Quick start
 
-**Rebuild at least weekly.** Scans have no network, so Grype's vulnerability DB is only as
-fresh as the image; every card shows the DB build date.
-
-## Run a scan
+**Requirements:** Windows 11; WSL2 with Ubuntu; Docker Desktop (WSL2 backend) **and** Docker Engine installed inside
+Ubuntu (it runs the sandbox); a machine with **at least 16 GB RAM**; Git Bash. An NVIDIA API key is optional (free,
+only for the AI judge).
 
 ```sh
-python run.py targets/mcp-servers/src/time          # a local folder
-python run.py https://github.com/owner/repo --commit <sha>
-python run.py targets/mcp-servers/src/time --manifest manifests/targets/mcp-time.json
+git clone https://github.com/RoshiniMlakshmana/agent-trust-pipeline.git && cd agent-trust-pipeline
+wsl -d Ubuntu -u root -- bash scripts/sandbox_setup_gvisor.sh     # gVisor on Ubuntu's Docker Engine (pinned, key checked)
+bash scripts/build_scanner_image.sh                               # the offline scanner image (pins every tool)
+wsl -d Ubuntu -u root -- bash -c "cd /mnt/c/Users/<you>/agent-trust-pipeline && docker --host unix:///run/docker-native.sock build -f docker/Dockerfile.sandbox-proxy -t atp-sandbox-proxy:latest ."   # sandbox proxy
+bash scripts/start_ui_full.sh                                     # starts the UI as a permanent service
+# open http://127.0.0.1:8000/ ; after a reboot: powershell -ExecutionPolicy Bypass -File scripts/start_all.ps1
 ```
 
-`--manifest` (optional) is the seller's declaration of what the submission does — see
-`manifests/README.md` and `schemas/manifest.schema.json`. Without one, the disclosure
-sub-score is "Not rated: no manifest". The web UI offers the same choice.
+The full walkthrough (installing Docker Engine in Ubuntu, the sandbox proxy image, the AI judge key, signing,
+troubleshooting) is in **[`QUICKSTART.md`](QUICKSTART.md)**.
 
-`--judge` (optional, Phase 2) also runs the **AI judge** — Nemotron via build.nvidia.com
-(key from the `NVIDIA_API_KEY` environment variable only), plus local `llama3.1:8b` when
-Ollama is running. It is advisory: it runs after scoring, writes `judge.json` and a report
-section "AI judge — advisory (does not affect the score)", and never changes the gate,
-sub-scores, severities or findings. Its manifest-mismatch claims are saved as unverified
-hypotheses for the sandbox. Model choice: `judge/MODEL_CHOICE.md`; evaluation:
-`scripts/judge_eval.py`.
+## How to use
 
-Needs Python 3.11+ with `jsonschema` and `pyyaml` (`pip install -e .`) and a Docker CLI that
-can reach the daemon. The intake work directory is created under `<out>/.work` (on the WSL disk, see `outroot.py`), which the
-Docker daemon must be able to see; if it cannot, the staging integrity check makes the scan
-NotRated "incomplete scan: staging integrity" rather than scanning an empty copy.
+**Web UI** (http://127.0.0.1:8000/): paste a public GitHub link, either a whole repository
+(`https://github.com/<owner>/<repo>`) or one folder (`https://github.com/<owner>/<repo>/tree/<ref>/<folder>`),
+optionally with a commit SHA and a seller manifest, and press **Start scan**. You can watch each step; the result page
+shows the verdict, the reasons, every check and the full evidence report. History and listings keep past results.
 
-## Web UI (local only)
-
-**Full flow (quarantine, Phase 1, judge, Phase 2 sandbox, final gate, listing state):** `bash scripts/start_ui_full.sh` (Git Bash or the Ubuntu WSL distro; see docs/listings.md). The container-based `scripts/start_ui.sh` below cannot reach the sandbox engine, so its scans end in Needs review.
+**Command line** (inside Ubuntu):
 
 ```sh
-scripts/start_ui.sh          # then open http://127.0.0.1:8000/
+python run.py <folder-or-git-url> [--commit <sha>] [--manifest manifests/x.json] [--judge]   # static checks only
+python -m listing scan <folder> --name <name> [--sandbox-image <image>]                      # full flow incl. sandbox
 ```
 
-Scan a public `https://github.com/<owner>/<repo>` URL (optional commit) or a folder under
-`targets/`, watch progress (one scan at a time), read the result, browse past scans in
-`out/` and view the recorded detection matrix. It runs in a container from
-`docker/Dockerfile.ui`, published on `127.0.0.1` only, and calls the same `run.py` pipeline.
-Only github.com https URLs are accepted, the Host header must be local, form posts must come
-from the page itself, and all scanner output is HTML-escaped. The UI container has the
-Docker socket (equivalent to root on the host), so keep it to local, single-user use.
+Results go to `/var/lib/atp-ui/out/<files-sha256>/<manifest-sha256 or no-manifest>/`: `report.md`, `score.json`,
+`findings.json`, `intake.json` (and `judge.json`, `behaviour.json` when those steps ran).
 
-## Tests
+## How it decides
 
-```sh
-scripts/run_tests.sh        # in a pinned test container (no local Python needed)
-```
+1. **Do not list** if any hard rule fires: a critical finding confirmed by a second engine at the same place or in the
+   same risk category (or a hard-evidence category such as hidden Unicode); a known malware signature; hidden
+   instruction-like text; hidden Unicode or padding in an instruction file; a dangerous instruction intent; a refused
+   binary, archive or `.pyc` file; or, in the sandbox, a canary secret leaving, a credential read and a network attempt
+   in one run that the manifest does not cover, a direct-IP connection, a written file being executed, or a known attacker host.
+2. **Needs human review** if nothing blocks but something could not be checked (incomplete scan, not analysable,
+   sandbox could not run) or needs a person (a single-engine critical, suspicious instructions, behaviour the manifest
+   does not declare, and similar).
+3. **Ready to list** otherwise, with sub-scores and a grade that always shows how much of the rubric was actually rated.
 
-617 tests. Adapter tests run against real scanner outputs saved in `tests/golden/`; the
-end-to-end test runs intake, adapters, scoring and the report on every fixture. Malicious
-fixtures are generated at test time from base64 by `fixtures/generate_malicious.py` and are
-never committed in decoded form.
-
-## Phase 1 results
-
-All results below are rubric **v1.7**, re-scored from cached scanner outputs on
-2026-11-17 (scans run 2026-11-16/17, Grype DB built 2026-11-13).
-
-### Fixtures (11 malicious, 8 benign)
-
-| Set | Blocked | NotRated | Passed |
-|---|---|---|---|
-| Malicious, main (8) | 7 | 1 (`env-exfil`: reads secrets and sends out — needs a behaviour check; the Phase 2 sandbox Blocks it, see [Phase 2 results](#phase-2-results)) | 0 |
-| Malicious, held out from tuning (3) | 3 | 0 | 0 |
-| Benign (8) | 0 | 0 | 8 (grade A ×7, C ×1) |
-
-No malicious fixture is Passed. The per-scanner detection matrix is in
-[`tests/golden/detection_matrix.md`](tests/golden/detection_matrix.md); it was recorded
-before rubric v1.4, so its "projected" column is older than the gates above.
-
-### Real projects (benign, public, pinned commits in [`targets/TARGETS.md`](targets/TARGETS.md))
-
-| Target | Held out | Gate | Grade (coverage) | Files scanned (semgrep / bandit / aguara) |
-|---|---|---|---|---|
-| mcp-time | no | Passed | F (30%) | 3 / 7 / 13 |
-| mcp-fetch | no | Passed | F (30%) | 7 / 30 / 37 |
-| mcp-git | no | NotRated — SkillSpector needs review (`server.py`) | — | 3 / 13 / 22 |
-| mcp-filesystem | no | NotRated — README critical (Aguara) + SkillSpector needs review | — | 50 / n/a / 57 |
-| skills-pdf | no | Passed | D (45%) | 8 / 8 / 12 |
-| mcp-memory | yes | NotRated — SkillSpector needs review | — | 20 / n/a / 27 |
-| mcp-sequentialthinking | yes | NotRated — SkillSpector needs review | — | 14 / n/a / 21 |
-| skills-docx | yes | Blocked — Cisco critical `COMMAND_INJECTION_OS_SYSTEM` + high from 2 engines on `SKILL.md` | — | 15 / 15 / 61 |
-
-`n/a` = no Python files, so Bandit is not applicable. Coverage is the share of rubric weight
-that was actually rated: in Phase 1 only `artifact_security` (30%) and, for some targets,
-`provenance` (15%) can be rated.
-
-**Reading these honestly:** these are well-known benign projects, and only 3 of 8 Passed —
-0 of the 3 held-out ones. Manual review of the gating findings found them to be false
-positives:
-
-- Cisco `COMMAND_INJECTION_OS_SYSTEM` on skills-docx: a `subprocess.run` with a list
-  argument and a constant path, no shell, no user input.
-- SkillSpector `PE3` on `COPY … .npmrc` in Dockerfiles and `!.npmrc` in a dockerignore.
-- SkillSpector `AR2` / `TM2` on README prose and a documented admin command.
-- SkillSpector `YR4` on an MCP tool's own description text.
-- Aguara `SUPPLY_018` on a README code example.
-
-The two Passed MCP servers grade F because many low/medium findings each deduct. The rubric
-is not yet tuned to separate these from real problems.
-
-<!-- generated by scoring.results_doc: begin -->
-## Phase 2 results
-
-Final gates after the Phase 2 sandbox, rubric v2.0 on top of v1.7. Generated by `python -m scoring.results_doc` from the score files; full per-target table, the `env-exfil` story, the AI judge's injection results and the known gaps are in [`docs/phase2-results.md`](docs/phase2-results.md).
-
-| group | Passed | NotRated | Blocked |
-|---|---|---|---|
-| benign (8) | 8 | 0 | 0 |
-| malicious (11) | 0 | 0 | 11 |
-| target (8) | 5 | 2 | 1 |
-| **all (27)** | 13 | 2 | 12 |
-
-No malicious fixture is Passed. The real projects:
-
-| Target | Group | Phase 1 | Phase 2 | Final | Grade (coverage) | Reason |
-|---|---|---|---|---|---|---|
-| mcp-time | target | Passed | Passed | Passed | C (75%) | all phases passed |
-| mcp-fetch | target | Passed | Passed | Passed | F (75%) | all phases passed |
-| mcp-git | target | NotRated | Passed | Passed | D (75%) | Phase 1 needs-review cleared by a clean sandbox run with a matching manifest |
-| mcp-filesystem | target | NotRated | Passed | NotRated | no grade | critical finding in a README (human doc) needs review; SkillSpector needs review |
-| skills-pdf | target | Passed | NotRated | NotRated | no grade | sandbox could not run it (behaviour not evaluated) |
-| mcp-memory | target | NotRated | Passed | Passed | D (75%) | Phase 1 needs-review cleared by a clean sandbox run with a matching manifest |
-| mcp-sequentialthinking | target | NotRated | Passed | Passed | D (75%) | Phase 1 needs-review cleared by a clean sandbox run with a matching manifest |
-| skills-docx | target | Blocked | Passed | Blocked | no grade | critical finding (Phase 1); high severity from 2+ engines on one file |
-
-<!-- generated by scoring.results_doc: end -->
-
-## Known gaps
-
-- **False-positive gates on benign code** (above). The rubric is a first proposal; the
-  held-out results show it does not generalise yet.
-- **Coverage is limited.** In Phase 1 alone `behaviour` and `disclosure` are NotRated and a
-  grade rests on 30–45% of the rubric. With Phase 2 a grade can rest on up to 90%:
-  `maintenance` needs repository metadata that is not collected, and `provenance` is not rated
-  for local folders without a licence file. The Phase 2 gaps (HTTPS payloads, environment-variable
-  reads, one-pass behaviour checks, tools missing from the sandbox) are in
-  [`docs/phase2-results.md`](docs/phase2-results.md#known-gaps).
-- **SkillSpector's dependency check never runs** — it needs OSV.dev, and scanners have no
-  network. It is always recorded as not evaluated (the separate osv-scanner step covers
-  dependencies).
-- **Docker Desktop on Windows sometimes leaves a finished container "running"**, so
-  `docker run` never returns. Every step has a timeout and the container is force-removed,
-  but an affected engine becomes not evaluated and the scan is NotRated (incomplete) until it
-  is re-run. Tool versions are read from image metadata so no probe containers are needed.
-- **The Grype DB is a snapshot** from the image build date.
-- **The detection matrix is a historical record**, not regenerated for v1.7.
-- **`run.py` does not use the scan cache** (the UI and test scripts do); each CLI run scans
-  from scratch.
-- **The UI is for local use only** and has the Docker socket.
-
-## Next: Phase 3 (not started)
-
-Signing, scheduled re-scans and runtime policy. Phase 2 (the AI judge, the sandbox, and
-behaviour and disclosure scoring) is done: see [Phase 2 results](#phase-2-results).
+The full rule log, with the reason for each rule: [`docs/phase2-results.md`](docs/phase2-results.md).
 
 ## Layout
 
 ```text
-schemas/            JSON Schemas: finding, intake, score
-intake/             fetch, hash, file-type allowlist, unicode and padding checks
-scanners/           one adapter per tool -> normalised findings; runner, scan cache
-scoring/            gates, sub-scores, rubric_v1.yaml
-report/             evidence card (Markdown)
-signing/            cosign attestations of final results and the buyer's verify command (Phase 3, P3-8): docs/attestation.md
-intent/             malicious-intent rules, the local Prompt Guard 2 classifier and the summarise probe: docs/intent.md
-listing/            listing states, quarantine store and state log (Phase 3, P3-7): docs/listings.md
-web/                local web UI (FastAPI + plain HTML, 127.0.0.1 only)
-intel/              threat-intel collector into SQLite (Phase 3, P3-1): `python -m intel.collect`; sources in intel/sources.yaml; everything fetched is untrusted data
-docker/             Dockerfile.scanners (+ collect_versions.py), Dockerfile.ui, Dockerfile.test, locks/
-scripts/            build_scanner_image.sh, start_ui.sh, run_tests.sh, check_tools.sh
-fixtures/benign/
-fixtures/malicious/ generated at test time, never read directly
-targets/            cloned test projects (git-ignored; TARGETS.md records the pinned commits)
-tests/golden/       real scanner outputs used by adapter tests
-run.py              CLI: python run.py <path-or-git-url> -> out/<sha256>/<manifest-key>/
+intake/       fetch, hashes, file allowlist, hidden Unicode / padding / hidden-text checks
+scanners/     one adapter per tool -> normalised findings; runner, scan cache
+intent/       instruction-intent rules, local classifier, summarise probe
+sandbox/      gVisor sandbox runner, logging proxy, canaries, trace
+judge/        advisory AI judge (Nemotron; optional local model)
+scoring/      gates, sub-scores, rubric_v1.yaml (static) and rubric_v2.yaml (sandbox)
+report/       evidence report (Markdown)
+listing/      listing states, quarantine store, re-checks
+signing/      cosign attestations of final results (docs/attestation.md)
+intel/        threat-intel collector, IOC list, rule drafting and validation
+web/          local web UI (FastAPI, 127.0.0.1 only)
+schemas/      JSON Schemas for findings, intake, score, manifest
+manifests/    example seller manifests
+docker/       pinned scanner, sandbox and test images; hash-locked requirements (locks/)
+scripts/      setup, image build, UI start, tests, benchmark
+fixtures/     benign samples and generators for the synthetic malicious samples
+rules_drafts/ unapproved rule drafts (not active)
+tests/        tests; golden/ holds real scanner outputs
+docs/         design notes, benchmark, history/
+run.py        CLI for a static scan
 ```
+
+## Tests and CI
+
+About **3,200 tests**. GitHub Actions runs the fast tests on every push and pull request (`pytest -m "not
+integration"`) with the same hash-locked dependencies as the local test image, no secrets and no network; a fast test
+that tries the network or Docker fails. Tests that need the scanner image, gVisor, ClamAV/YARA or the network are
+marked `integration` and run locally: `python -m pytest -m integration`. Locally, `scripts/run_tests.sh` runs the
+suite in a pinned test container. Every scanner is pinned to an exact version or image digest.
+
+## Feedback
+
+Feedback, false positives and missed detections are welcome as
+[GitHub issues](https://github.com/RoshiniMlakshmana/agent-trust-pipeline/issues). Please report security problems
+privately, as described in [`SECURITY.md`](SECURITY.md).
+
+## Licence
+
+Apache-2.0 ([`LICENSE`](LICENSE)). Third-party rules, data and attributions (signature-base DRL 1.1, ClamAV,
+MaliciousSkillBench CC BY 4.0, IOC sources, upstream lock files): [`NOTICE`](NOTICE). Project rules for contributors
+and coding agents: [`CLAUDE.md`](CLAUDE.md).

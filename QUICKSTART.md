@@ -17,16 +17,50 @@ Developed and tested on **one Windows 11 machine**. Linux and macOS are untested
 |---|---|
 | Windows 11 with **WSL2** and an **Ubuntu** distro | `wsl --install -d Ubuntu`. The UI and the sandbox run inside Ubuntu (24.04 was used). |
 | **Docker Desktop** (WSL2 backend, Ubuntu integration on) | runs the offline scanner containers |
-| **Docker Engine installed inside Ubuntu** | a second, separate engine just for the sandbox (install it from Docker's apt instructions; the repo does not script this step) |
+| **Docker Engine installed inside Ubuntu** | a second, separate engine just for the sandbox; install it with step 0 below |
 | **gVisor (`runsc`)** on that Ubuntu engine | installed by `scripts/sandbox_setup_gvisor.sh` below |
 | Git Bash (comes with Git for Windows) | to run the `.sh` scripts from Windows |
 | **Python 3.11 or newer** | only needed inside Ubuntu (`python3`, `python3-venv`; Ubuntu 24.04's 3.12 works). Windows Python is optional |
-| Disk and RAM | the scanner image and the sandbox images are large downloads. Memory use is high while scanning: an out-of-memory kill happened on the dev machine, so give WSL as much RAM as you can (see Troubleshooting) |
+| RAM and disk | **a machine with at least 16 GB RAM**. Scanning is memory-hungry (Docker Desktop, WSL and the scanners together); close large apps while scanning. The scanner and sandbox images are large downloads |
 | NVIDIA API key | **optional**, free, only for the AI judge |
 
 ## 3. Install, step by step
 
-Run these from **Git Bash** in the repository folder unless it says otherwise.
+**Step 0: Docker Engine inside Ubuntu** (once). The sandbox runs on Ubuntu's own Docker Engine, separate from Docker
+Desktop. WSL must run systemd: in Ubuntu, `/etc/wsl.conf` needs
+
+```ini
+[boot]
+systemd=true
+```
+
+(then run `wsl --shutdown` in Windows and open Ubuntu again). Then install Docker Engine from Docker's official apt
+repository, as in [Docker's instructions for Ubuntu](https://docs.docker.com/engine/install/ubuntu/) (these are the
+commands used on the development machine, Ubuntu 24.04):
+
+```sh
+# inside Ubuntu
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources > /dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl status docker --no-pager        # should say active (running)
+```
+
+Step 1 below then moves this engine to its own socket (`/run/docker-native.sock`) so it never clashes with Docker
+Desktop, and adds gVisor to it.
+
+Run the remaining steps from **Git Bash** in the repository folder unless it says otherwise.
 
 ```sh
 git clone https://github.com/RoshiniMlakshmana/agent-trust-pipeline.git
@@ -80,12 +114,13 @@ systemd reads that file when it starts the UI; the key never appears in the repo
 ## 5. Start the UI
 
 ```sh
-# After a reboot, one step (Docker + UI + browser): Desktop shortcut "Start Agent Trust Pipeline", or powershell -ExecutionPolicy Bypass -File scripts/start_all.ps1
+# After a reboot, one step (Docker + UI + browser): powershell -ExecutionPolicy Bypass -File scripts/start_all.ps1
 bash scripts/start_ui_full.sh         # from Git Bash; it re-runs itself inside Ubuntu and sets up a dedicated UI user
 ```
 
 Open **http://127.0.0.1:8000/** in **Chrome or Edge** (a normal browser tab, not a preview pane inside another app).
-The UI is a permanent, enabled systemd unit (`atp-ui-web`): it keeps running after the terminal closes and starts with WSL. After a reboot run `scripts\start_all.ps1` (Desktop shortcut "Start Agent Trust UI"). It listens on 127.0.0.1 only. Stop it with
+The UI is a permanent, enabled systemd unit (`atp-ui-web`): it keeps running after the terminal closes and starts with WSL. After a reboot run `scripts\start_all.ps1`. Optional: make a Desktop shortcut named **Start Agent Trust Pipeline** that runs
+`powershell -ExecutionPolicy Bypass -File <repo>\scripts\start_all.ps1` (the repository does not create one). It listens on 127.0.0.1 only. Stop it with
 `wsl -d Ubuntu -u root -- systemctl stop atp-ui-web`. Another port: `PORT=8080 bash scripts/start_ui_full.sh`.
 
 ## 6. Scan something
@@ -93,8 +128,11 @@ The UI is a permanent, enabled systemd unit (`atp-ui-web`): it keeps running aft
 1. On the Scan page choose **Paste a GitHub link** and paste `https://github.com/<owner>/<repo>` (or a link to one folder, `.../tree/main/<folder>`) (a commit SHA is
    optional; use one if you can, results are tied to the exact files). Press **Start scan**.
 2. **A test you can rely on:** open **Advanced** and choose **Developer: scan a saved test sample**, then select `fixtures/benign/greeter` (with manifest
-   `benign/greeter.json`). Expect **Ready to list**. Then `fixtures/malicious/env-exfil` should end **Do not list**.
-   (Do not open the files under `fixtures/malicious/`; they are test payloads aimed at AI agents.)
+   `benign/greeter.json`). Expect **Ready to list**. For the malicious examples, first generate the synthetic test
+   samples (they are stored base64-encoded and are not in the repository as files), inside Ubuntu:
+   `wsl -d Ubuntu -- bash -c "cd /mnt/c/Users/<you>/agent-trust-pipeline && python3 fixtures/generate_malicious.py"`.
+   Then `fixtures/malicious/env-exfil` should end **Do not list**. (Do not open the files under `fixtures/malicious/`;
+   they are test payloads aimed at AI agents. Windows Defender may quarantine some of them, see Troubleshooting.)
 3. A scan runs in steps you can watch: intake checks, static scanners, optional judge, sandbox, final gate.
 
 A GitHub scan clones the repository into a work folder on Ubuntu's own disk (never on the Windows drive), shallow, with
@@ -130,9 +168,10 @@ list". Only public GitHub repositories, folders and zips are supported. Never ex
 
 ## 9. Troubleshooting
 
-- **Out of memory, scans killed, WSL unresponsive.** Run `wsl --shutdown` from Windows, wait a few seconds, then start
-  again. Run one scan at a time, and consider raising WSL's memory in `%UserProfile%\.wslconfig` (`[wsl2]` then
-  `memory=...`).
+- **Out of memory, scans killed, WSL unresponsive.** Use a machine with at least 16 GB RAM and close large apps
+  (browsers with many tabs) while scanning. Run `wsl --shutdown` from Windows, wait a few seconds, then start again
+  (`scripts/start_all.ps1` brings Docker, WSL and the UI back). Run one scan at a time. WSL's memory limit is set in
+  `%UserProfile%\.wslconfig` (`[wsl2]` then `memory=...`).
 - **"Cross-site requests are not accepted."** The form must be posted from the page itself. Open
   `http://127.0.0.1:8000/` or `http://localhost:8000/` in a normal browser tab, not through another host name or a
   preview pane, and reload the page before submitting.

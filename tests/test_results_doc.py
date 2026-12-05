@@ -237,3 +237,17 @@ def test_readme_block_has_counts_and_the_real_target_rows_and_a_link():
     t = rd.readme_block(ROWS)
     assert "| group | Passed | NotRated | Blocked |" in t and "docs/phase2-results.md" in t
     assert "| t | " in t and "| m | " not in t            # only the real targets are listed here
+
+
+def test_the_readme_block_is_only_updated_where_its_markers_already_are(tmp_path):
+    # The README no longer carries the generated results block (results moved to docs/history/); the generator must
+    # not append one to a file without markers, and still updates a file that has them.
+    plain = tmp_path / "README.md"
+    plain.write_text("# Title\n\n## Results at a glance\n\ntext\n", encoding="utf-8")
+    assert rd.update_readme_block(plain, "NEW") is False
+    assert plain.read_text(encoding="utf-8") == "# Title\n\n## Results at a glance\n\ntext\n"
+    marked = tmp_path / "M.md"
+    marked.write_text(f"a\n{rd.README_BEGIN}\nOLD\n{rd.README_END}\nb\n", encoding="utf-8")
+    assert rd.update_readme_block(marked, "NEW") is True
+    t = marked.read_text(encoding="utf-8")
+    assert "NEW" in t and "OLD" not in t
