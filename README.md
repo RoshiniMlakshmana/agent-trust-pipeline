@@ -3,6 +3,9 @@
 Pre-listing security checks for AI agent skills and MCP servers: static scanners, malware signatures, agent-specific
 instruction checks, a gVisor sandbox and an advisory AI judge, ending in one of three verdicts with an evidence report.
 
+<img width="770" height="642" alt="image" src="https://github.com/user-attachments/assets/0ceef823-2d1b-4917-8826-28ca4aa40059" />
+
+
 [![CI](https://github.com/RoshiniMlakshmana/agent-trust-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/RoshiniMlakshmana/agent-trust-pipeline/actions/workflows/ci.yml)
 
 > **This repository contains synthetic malicious test samples for detection testing - nothing here is real malware.**
@@ -19,7 +22,9 @@ file hash and date. It is a **prototype**: a result is evidence from specific to
 
 | Do not list | Ready to list |
 |---|---|
-| ![A blocked result page](docs/img/result-blocked.png) | ![A ready-to-list result page](docs/img/result-ready.png) |
+| ![A blocked result page] <img width="745" height="331" alt="image" src="https://github.com/user-attachments/assets/4fc6b2af-8a42-4608-b4f0-5195e961f412" />
+ | ![A ready-to-list result page]<img width="806" height="263" alt="image" src="https://github.com/user-attachments/assets/c195c5fb-6a90-4ce4-a00f-b457e6c2bf93" />
+|
 
 ## Why / where it is used
 
