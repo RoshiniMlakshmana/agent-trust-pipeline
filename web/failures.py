@@ -19,7 +19,8 @@ _REDACT = [
     (re.compile(r"(https?://)[^/\s@]+@"), r"\1[redacted]@"),                                  # user:token@host
     (re.compile(r"\b(?:gh[pousr]_|github_pat_|glpat-|xox[abprs]-|sk-|nvapi-)[A-Za-z0-9_\-]{8,}"), "[redacted]"),
     (re.compile(r"(?i)\b(bearer|token|password|passwd|secret|api[_-]?key|authorization)(\s*[=:]\s*|\s+)\S+"), r"\1=[redacted]"),
-    (re.compile(r"\b[A-Za-z0-9+/_\-]{40,}={0,2}"), "[redacted]"),                           # long opaque strings
+    # long opaque strings, checked per '/'-separated part so a long repository path (owner/repo/src/folder) stays readable
+    (re.compile(r"(?<![A-Za-z0-9+_\-])[A-Za-z0-9+_\-]{40,}={0,2}"), "[redacted]"),
 ]
 
 
@@ -69,6 +70,29 @@ def record(out_root, job, phase: str, step_label: str, number: int) -> dict:
              "job": job.id, "target": redact(job.label), "step": number, "step_name": step_label,
              "step_text": step_text(phase, step_label, number), "reason": plain_reason(job.error),
              "error": redact(job.error)}
+    try:
+        path = Path(out_root) / LOG_NAME
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with _LOCK, open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    return entry
+
+
+INTERRUPTED = "Interrupted by a service restart - please re-scan."
+
+
+def record_interrupted(out_root, job_id: str, target: str, phase: str) -> dict:
+    """A scan the service stopped in the middle of (a restart): it goes to History and the log like any failure."""
+    from . import steps
+    keys = [k for k, _, _ in steps.PHASES]
+    phase = phase if phase in keys else keys[0]
+    number = keys.index(phase) + 1
+    label = next(l for k, l, _ in steps.PHASES if k == phase)
+    entry = {"time": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()), "job": job_id, "target": redact(target),
+             "step": number, "step_name": label, "step_text": f"Step {number}, {label}: interrupted",
+             "reason": INTERRUPTED, "error": "the UI service restarted while this scan was running"}
     try:
         path = Path(out_root) / LOG_NAME
         path.parent.mkdir(parents=True, exist_ok=True)

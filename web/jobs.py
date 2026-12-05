@@ -4,6 +4,7 @@ finished scans are durable in out/<files-hash>/<manifest-key>/ and listed by the
 """
 from __future__ import annotations
 
+import json
 import shutil
 import threading
 import time
@@ -14,6 +15,10 @@ from dataclasses import dataclass, field
 from intake.agent_root import NeedsChoice
 
 from . import failures, steps
+
+# A running job's marker (target and step events only): removed when the job ends, so one left on disk at startup means
+# the service stopped mid-scan (tests/test_interrupted_jobs.py).
+RUNNING_DIR = ".jobs-running"
 
 # Adapter groups (run.py _ADAPTERS) -> what the progress page shows.
 ENGINE_LABELS = {
@@ -84,6 +89,7 @@ class ScanJobs:
         self._queue: list = []
         self._lock = threading.Lock()
         self._wake = threading.Condition(self._lock)
+        self._recover_interrupted()                     # before any new job can write a marker
         self._worker = threading.Thread(target=self._loop, name="scan-worker", daemon=True)
         self._worker.start()
 
@@ -108,6 +114,51 @@ class ScanJobs:
         with self._lock:
             return [self._jobs[j] for j in self._order]
 
+    # -- interrupted jobs ----------------------------------------------------
+    def _marker(self, job_id: str):
+        from pathlib import Path
+        return Path(self._out_root) / RUNNING_DIR / f"{job_id}.json"
+
+    def _write_marker(self, job: Job) -> None:
+        """Best effort: a marker that cannot be written only loses the restart record, never the scan."""
+        try:
+            p = self._marker(job.id)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"id": job.id, "label": failures.redact(job.label), "started": job.started,
+                                       "events": [list(ev) for ev in job.events]}), encoding="utf-8")
+            tmp.replace(p)
+        except OSError:
+            pass
+
+    def _clear_marker(self, job: Job) -> None:
+        try:
+            self._marker(job.id).unlink()
+        except OSError:
+            pass
+
+    def _recover_interrupted(self) -> None:
+        """Every marker left by a previous run of the service is a scan that never finished: record it as failed
+        (History + scan-failures.log) and remove the marker."""
+        from pathlib import Path
+        d = Path(self._out_root) / RUNNING_DIR
+        if not d.is_dir():
+            return
+        for p in sorted(d.glob("*.json")):
+            try:
+                m = json.loads(p.read_text(encoding="utf-8"))
+                if not isinstance(m, dict):
+                    raise ValueError("not an object")
+            except (OSError, ValueError):
+                m = {}
+            events = [tuple(ev) for ev in (m.get("events") or []) if isinstance(ev, (list, tuple)) and len(ev) == 3]
+            failures.record_interrupted(self._out_root, str(m.get("id") or p.stem), str(m.get("label") or "unknown"),
+                                        steps.failed_phase(events))
+            try:
+                p.unlink()
+            except OSError:
+                pass
+
     # -- worker ------------------------------------------------------------
     def _progress(self, job: Job):
         def cb(event, value):
@@ -115,6 +166,7 @@ class ScanJobs:
                 job.events.append((time.time(), event, str(value)))
                 if event == "stage":
                     job.stage = str(value)
+                    self._write_marker(job)
                 elif event == "engine_start":
                     label = ENGINE_LABELS.get(value, str(value))
                     if label not in job.running:
@@ -134,6 +186,7 @@ class ScanJobs:
                     self._wake.wait()
                 job = self._jobs[self._queue.pop(0)]
                 job.status, job.started = "running", time.time()
+            self._write_marker(job)
             try:
                 extra = {k: v for k, v in (("ref", job.ref), ("subpath", job.subpath), ("force", job.force)) if v}
                 result = self._runner(job.source, job.commit, self._out_root,
@@ -173,6 +226,7 @@ class ScanJobs:
                     with self._lock:
                         job.status = "error"
             finally:
+                self._clear_marker(job)
                 with self._lock:
                     job.finished = time.time()
                     job.running = []
