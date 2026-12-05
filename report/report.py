@@ -252,9 +252,11 @@ def _structured_view(st):
     """The consolidated judge summary, every text masked and capped; None for older judge.json files without one."""
     if not isinstance(st, dict) or not st.get("what_it_is"):
         return None
-    out = {"what_it_is": _judge_text(st.get("what_it_is"), 400)}
+    from judge.judge import _ITEM_MAX, _WHAT_MAX, _WHAT_SENTENCES, fit_text
+    # whole sentences only (older judge.json files may hold text that was cut mid-word)
+    out = {"what_it_is": _judge_text(fit_text(st.get("what_it_is"), _WHAT_SENTENCES, _WHAT_MAX), None)}
     for key in ("main_risks", "likely_false_alarms", "reviewer_checks"):
-        out[key] = [_judge_text(x, 200) for x in (st.get(key) or []) if x]
+        out[key] = [_judge_text(fit_text(x, 2, _ITEM_MAX), None) for x in (st.get(key) or []) if x]
     return out
 
 
