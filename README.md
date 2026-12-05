@@ -23,8 +23,8 @@ file hash and date. It is a **prototype**: a result is evidence from specific to
 | Do not list | Ready to list |
 |---|---|
 | ![A blocked result page] <img width="745" height="331" alt="image" src="https://github.com/user-attachments/assets/4fc6b2af-8a42-4608-b4f0-5195e961f412" />
- | ![A ready-to-list result page]<img width="806" height="263" alt="image" src="https://github.com/user-attachments/assets/c195c5fb-6a90-4ce4-a00f-b457e6c2bf93" />
-|
+| ![A ready-to-list result page]<img width="806" height="263" alt="image" src="https://github.com/user-attachments/assets/c195c5fb-6a90-4ce4-a00f-b457e6c2bf93" />
+
 
 ## Why / where it is used
 
