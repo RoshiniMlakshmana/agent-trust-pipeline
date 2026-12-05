@@ -1,4 +1,4 @@
-"""The counts in docs/p2-6-rescore.md come from a script that reads every score_v2.json, each
+"""The counts in docs/history/p2-6-rescore.md come from a script that reads every score_v2.json, each
 target exactly once -- never from hand-typed numbers."""
 import hashlib
 import json

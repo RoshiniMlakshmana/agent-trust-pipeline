@@ -1,6 +1,6 @@
 """Re-score saved results under rubric v2.0 (P2-6).
 
-    python -m scoring.rescore [--out out] [--summary docs/p2-6-rescore.md]
+    python -m scoring.rescore [--out out] [--summary docs/history/p2-6-rescore.md]
 
 For every fixture and target (the same list the sandbox run used) it reads, WITHOUT running
 anything: the saved sandbox result out/<files-sha256>/behaviour.json, the seller manifest

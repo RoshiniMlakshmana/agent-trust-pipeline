@@ -72,15 +72,6 @@ Docker Desktop 4.66.1 (222799)
 Windows-side `docker run --rm hello-world` (Docker Desktop) still works, and the scanner
 image `agent-trust-scanners:phase1` is present.
 
-## Other containers on the native engine
-
-Three containers from a separate project (`deeptempo-bifrost`, `deeptempo-postgres`,
-`deeptempo-redis`; compose project in `/home/linux/hackathon/vigil-workshop/infra/docker`,
-restart `unless-stopped`) were running on the native engine. They were stopped by the two
-engine restarts and came back healthy both times (checked with `docker --host
-unix:///run/docker-native.sock ps`, `pg_isready`, `redis-cli ping`, HTTP 200 on :8080).
-To manage them now: `docker --host unix:///run/docker-native.sock ...`.
-
 ## Rollback
 
 ```sh
@@ -131,13 +122,13 @@ fixtures/benign, fixtures/malicious (regenerate first with `python fixtures/gene
 never read them) and the targets in targets/TARGETS.md, and writes one behaviour.json each.
 The Python MCP targets need their images: `docker build -f docker/Dockerfile.sandbox-mcp
 --build-arg LOCK=mcp-time|mcp-fetch|mcp-git -t atp-sandbox-<LOCK>:latest .`. Results and
-limits: docs/p2-5c-sandbox-run.md.
+limits: docs/history/p2-5c-sandbox-run.md.
 
 ## P2-6: scoring (`scoring/phase2.py`, rubric v2.0)
 
 `python -m scoring.rescore` re-scores saved results (behaviour.json + manifest + saved Phase 1
 files) and writes `score_v2.json`; it stops with exit code 3 if any malicious fixture comes
-out Passed. Rules and the latest table: docs/p2-6-rescore.md.
+out Passed. Rules and the latest table: docs/history/p2-6-rescore.md.
 
 ## Node in the sandbox (`docker/Dockerfile.sandbox-node`)
 

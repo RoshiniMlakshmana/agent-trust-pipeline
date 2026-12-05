@@ -15,9 +15,14 @@ guarantee about the submission. Calibration on real benign projects is still poo
 [Phase 1 results](#phase-1-results) and [Phase 2 results](#phase-2-results)), so the output is
 not ready to show to buyers as-is. Phase 3 is next.
 
+> **This repository contains synthetic malicious test samples for detection testing - nothing here is real malware.**
+> They are stored base64-encoded in generator scripts (`fixtures/generate_*.py`, `rules_drafts/*/*.b64`) and decoded
+> only at test time; the EICAR test string is built at test time and never stored. Licence: Apache-2.0 ([LICENSE](LICENSE));
+> third-party attributions: [NOTICE](NOTICE); reporting a vulnerability: [SECURITY.md](SECURITY.md).
+
 **New here? Start with [`QUICKSTART.md`](QUICKSTART.md)** (install, start the UI, scan, read the verdicts, troubleshooting).
 
-See [`CLAUDE.md`](CLAUDE.md) for the project rules and [`PHASE1_TASKS.md`](PHASE1_TASKS.md)
+See [`CLAUDE.md`](CLAUDE.md) for the project rules and [`docs/history/PHASE1_TASKS.md`](docs/history/PHASE1_TASKS.md)
 for the Phase 1 task list.
 
 ## What it does

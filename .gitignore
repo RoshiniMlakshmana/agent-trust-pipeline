@@ -56,3 +56,10 @@ fixtures/malicious-intent/*
 # Local classifier weights (python -m intent fetch-classifier; see docs/intent.md): gated, never committed
 models/
 signing.env
+
+# secrets and keys: never commit (the UI reads judge.env / signing.env from /etc/atp-ui)
+judge.env
+*.key
+*.pem
+cosign.*
+!signing/cosign.py

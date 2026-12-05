@@ -7,7 +7,7 @@ AI agent, agent skill or MCP server; the pipeline scans it and produces a trust
 score plus an evidence report that buyers see before buying.
 
 Phase 1 (static scanning only, no LLM) is complete. We are now in **Phase 2: Nemotron
-judge and sandbox behaviour checks**, tracked task by task in `PHASE2_TASKS.md` — see
+judge and sandbox behaviour checks**, tracked task by task in `docs/history/PHASE2_TASKS.md` — see
 "Phase 2 rules" below. Phase 3 (signing, re-scans, runtime policy) comes later — do not
 start it unless asked.
 

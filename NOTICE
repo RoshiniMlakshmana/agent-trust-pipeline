@@ -1,0 +1,49 @@
+Agent Trust Pipeline
+Copyright 2026 Roshini Gowda
+
+This project's own code and documentation are licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party content and data used or referenced by this project
+================================================================
+
+1. signature-base (YARA rules)
+   Florian Roth / Nextron Systems, https://github.com/Neo23x0/signature-base
+   Licence: Detection Rule License (DRL) 1.1 (attribution required).
+   The rules are fetched at scanner-image build time at a pinned commit and are NOT committed to this repository.
+   Every evidence report names the rule commit and date (docs/malware-signatures.md).
+
+2. ClamAV and its signature database
+   Cisco Talos, https://www.clamav.net/ . ClamAV is GPL-2.0; it is installed from Debian packages in the scanner
+   image and is not distributed in this repository.
+
+3. MaliciousSkillBench (benchmark dataset)
+   MaliciousSkillBench, arXiv:2608.19901. The dataset's metadata and splits are CC BY 4.0; the skills inside it keep
+   their upstream licences. No dataset sample is stored here: scripts/benchmark_msb.py reads a local copy, and only
+   aggregate counts appear in docs/benchmark.md. Please cite the paper when using the benchmark.
+
+4. Indicators of compromise in intel/iocs_v1.json
+   302 indicators (IP addresses, domains, hashes) taken from the IOC sections of public Google Threat Intelligence
+   (Mandiant / GTIG) blog posts at https://cloud.google.com/blog/topics/threat-intelligence/ . Each indicator lists its
+   source post URL in its "sources" field. Indicators are factual data, cited here with their source; the report text
+   itself is not reproduced. Draft rules in rules_drafts/ cite their source post in meta.json the same way.
+
+5. Upstream lock files copied under docker/locks/ (pinning only; no upstream code is included)
+   - docker/locks/skillspector-upstream/ (pyproject.toml, uv.lock): NVIDIA SkillSpector v2.13.4,
+     https://github.com/NVIDIA/SkillSpector , licence Apache-2.0.
+   - docker/locks/cisco-skill-scanner.upstream-constraints.txt: Cisco AI Skill Scanner 2.3.2 release asset
+     requirements.txt, licence Apache-2.0 (package metadata of cisco-ai-skill-scanner 2.3.2).
+   - docker/locks/node/upstream/ (package.json, package-lock.json): modelcontextprotocol/servers,
+     https://github.com/modelcontextprotocol/servers . That project is moving from MIT to Apache-2.0 (new code
+     Apache-2.0, older contributions MIT until relicensed; documentation CC BY 4.0); see its LICENSE.
+   - docker/locks/mcp-time.txt, mcp-fetch.txt, mcp-git.txt: exported from those servers' own uv.lock files
+     (same project and licence as above).
+
+6. Scanners used by the pipeline (installed in the scanner image, not distributed here)
+   SkillSpector, Aguara, Cisco skill-scanner, gitleaks, Semgrep Community Edition, Bandit, osv-scanner, Syft, Grype,
+   ClamAV, YARA. Each keeps its own licence; versions are pinned in docker/Dockerfile.scanners. Semgrep uses only the
+   rules committed under scanners/semgrep/rules/ (authored here; see RULES.md).
+
+7. Test samples
+   fixtures/ and tests/ contain synthetic test samples written for this project, including synthetic malicious
+   samples stored base64-encoded in generator scripts. Nothing here is real malware. The EICAR anti-virus test string
+   is built at test time only and is not stored as a file.

@@ -1,7 +1,7 @@
 """Counts and the per-target list for the P2-6 re-score, generated from the score_v2.json files
 (each target read exactly once) rather than typed by hand.
 
-    python -m scoring.summary [--out out] [--doc docs/p2-6-rescore.md]
+    python -m scoring.summary [--out out] [--doc docs/history/p2-6-rescore.md]
 
 Targets come from the same list as the sandbox run (fixtures + targets/TARGETS.md). Each
 target's files hash and manifest select exactly one out/<hash>/<manifest sha256>/score_v2.json;
